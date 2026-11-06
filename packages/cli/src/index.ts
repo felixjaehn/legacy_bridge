@@ -10,6 +10,7 @@ import { commands, register, stdIo, type Io } from './registry.ts';
 import './gate.ts';
 import './haunt.ts';
 import './summon.ts';
+import './web.ts';
 
 export { commands, register, stdIo, type Io };
 

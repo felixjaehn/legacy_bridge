@@ -17,7 +17,8 @@ packages/
   adapter-rfc/      RFC/BAPI signature parser + transport interface (mock in repo, SDK local only)
   adapter-copybook/ COBOL copybook parser + fixed-length record codec (COMP-3, OCCURS, REDEFINES)
   cli/              `necro` command (summon, haunt, verify, exorcise, ir validate)
-  web/              approval screen, auditor view, generator assistant (React + Vite)
+  web/              approval screen, auditor view, generator assistant (server-rendered hono/jsx + small vanilla JS;
+                    React + Vite were planned but cannot be installed offline, see .kiro/specs/approval-ui/design.md)
   ui-kit/           design tokens and shared components (spooky + serious audit mode)
 mocks/              ghost-sap (OData + RFC), haunted-post (SOAP), cobol-batch (GnuCOBOL)
 apps/               price-ghost, customer-oracle – the two Skeleton Crew applications

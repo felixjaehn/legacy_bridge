@@ -197,6 +197,32 @@ describe('Gatekeeper.execute', () => {
     expect(t.invoke).toHaveBeenCalledOnce();
   });
 
+  it('records corrections as "agent proposed X, human set Y" and redacts sensitive values (audit rules)', async () => {
+    const { gate, approvals, book } = setup();
+    const r = await gate.execute(
+      writeCall({
+        params: { InfoRecord: '5300000123', Price: '13.10', Iban: 'XX00 1111 2222' },
+        sensitivity: { Iban: 'secret' },
+      }),
+      target(),
+    );
+    if (r.status !== 'pending') throw new Error('expected pending');
+    approvals.decide(r.approvalId, {
+      approver: 'bob',
+      verdict: 'approve',
+      corrections: { Price: '13.05', Iban: 'XX00 3333 4444' },
+    });
+    const entry = book.find((e) => e.kind === 'approval' && e.approval?.status === 'approved')[0]!;
+    const message = (entry.data as { message: string }).message;
+    expect(message).toContain('Price: agent proposed "13.10", human set "13.05"');
+    const raw = readFileSync(book.file, 'utf8');
+    expect(raw).not.toContain('XX00 1111 2222');
+    expect(raw).not.toContain('XX00 3333 4444');
+    expect(entry.approval!.corrections!.find((c) => c.field === 'Iban')!.approved).toMatch(/^\[redacted sha256:/);
+    // The approval file itself keeps the real values so the approved write can run.
+    expect(approvals.get(r.approvalId)!.approvedParams!.Iban).toBe('XX00 3333 4444');
+  });
+
   it('requires a second, different approver above the threshold (Req 2.5)', async () => {
     const { gate, approvals } = setup();
     const t = target();

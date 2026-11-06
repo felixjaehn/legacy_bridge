@@ -1,0 +1,20 @@
+{
+  "name": "@necro/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Approval screen for Necro-Bridge (server-rendered with hono/jsx).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@necro/book-of-the-dead": "workspace:*",
+    "@necro/gatekeeper": "workspace:*",
+    "@necro/runtime": "workspace:*",
+    "hono": "^4.13.16"
+  },
+  "devDependencies": {
+    "@necro/ir": "workspace:*"
+  }
+}

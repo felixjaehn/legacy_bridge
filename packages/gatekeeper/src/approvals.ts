@@ -41,6 +41,21 @@ export interface Verdict {
 
 const ID_RE = /^[0-9a-f-]{36}$/;
 
+/** Redacts sensitive fields wherever they appear as keys in a nested value (e.g. a dry-run result echoing params). */
+export function redactDeep(value: unknown, sensitivity: Record<string, FieldSensitivity>): unknown {
+  if (Array.isArray(value)) return value.map((v) => redactDeep(v, sensitivity));
+  if (value && typeof value === 'object') {
+    const shallow = redact(value as Record<string, unknown>, sensitivity);
+    return Object.fromEntries(
+      Object.entries(shallow).map(([k, v]) => [
+        k,
+        v === (value as Record<string, unknown>)[k] ? redactDeep(v, sensitivity) : v,
+      ]),
+    );
+  }
+  return value;
+}
+
 /**
  * File-based approval store shared by the MCP server and the approval UI (separate processes).
  * Every state change is written to the Book of the Dead *before* it is persisted (fail-closed).
@@ -162,6 +177,24 @@ export class ApprovalStore {
   }
 
   private record(a: Approval, message: string): void {
+    // Corrections go into the chain with the same redaction as parameters (no PII in the chain).
+    const corrections = a.corrections.map((c) => {
+      const r = redact(
+        { proposed: c.proposed, approved: c.approved },
+        {
+          proposed: a.sensitivity[c.field],
+          approved: a.sensitivity[c.field],
+        },
+      );
+      return { field: c.field, proposed: r.proposed, approved: r.approved };
+    });
+    const corrected = corrections.length
+      ? `; ${corrections
+          .map(
+            (c) => `${c.field}: agent proposed ${JSON.stringify(c.proposed)}, human set ${JSON.stringify(c.approved)}`,
+          )
+          .join('; ')}`
+      : '';
     this.book.append({
       kind: 'approval',
       correlationId: a.correlationId,
@@ -174,12 +207,12 @@ export class ApprovalStore {
         status: a.status === 'consumed' ? 'approved' : a.status,
         ...(a.approver ? { approver: a.approver } : {}),
         ...(a.decidedAt ? { at: a.decidedAt } : {}),
-        ...(a.dryRun !== undefined ? { dryRun: a.dryRun } : {}),
-        ...(a.corrections.length ? { corrections: a.corrections } : {}),
+        ...(a.dryRun !== undefined ? { dryRun: redactDeep(a.dryRun, a.sensitivity) } : {}),
+        ...(corrections.length ? { corrections } : {}),
         ...(a.reason ? { reason: a.reason } : {}),
       },
       data: {
-        message,
+        message: `${message}${corrected}`,
         ...(a.secondApprover ? { secondApprover: a.secondApprover } : {}),
         ...(a.status === 'consumed' ? { consumed: true } : {}),
       },

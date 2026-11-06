@@ -1,0 +1,63 @@
+import type { Approval, ApprovalStore } from '@necro/gatekeeper';
+import type { DemoUser } from './users.ts';
+import { checkCorrections } from './view.ts';
+
+export interface DecisionInput {
+  verdict: unknown;
+  corrections?: unknown;
+  reason?: unknown;
+}
+
+export type DecisionResult =
+  { ok: true; approval: Approval } | { ok: false; status: 400 | 403 | 404 | 409 | 500; message: string };
+
+const fail = (status: 400 | 403 | 404 | 409 | 500, message: string): DecisionResult => ({ ok: false, status, message });
+
+/**
+ * Validates a human decision and hands it to the ApprovalStore, which writes it to the Book of the Dead.
+ * The approver is always the logged-in user, never a value from the request body.
+ */
+export function decideApproval(store: ApprovalStore, user: DemoUser, id: string, input: DecisionInput): DecisionResult {
+  const a = store.get(id);
+  if (!a) return fail(404, `No approval ${id}. Check the link the agent gave you.`);
+  if (user.id === a.principal) return fail(403, 'You cannot approve your own request. A second person must decide.');
+  if (!user.roles.includes('approver'))
+    return fail(403, `${user.id} is not an approver. Ask an approver to review this change.`);
+  if (a.status !== 'pending') return fail(409, `This approval is already ${a.status}. Nothing was changed.`);
+  if (store.isExpired(a))
+    return fail(409, `This approval expired at ${a.expiresAt}. Ask the requester to start the change again.`);
+  if (a.approver === user.id)
+    return fail(403, 'You already gave the first approval. The second approval must come from a different person.');
+
+  const verdict = input.verdict;
+  if (verdict !== 'approve' && verdict !== 'reject') return fail(400, 'Choose approve or reject.');
+  const reason = typeof input.reason === 'string' ? input.reason.trim().slice(0, 500) : '';
+  if (verdict === 'reject' && !reason)
+    return fail(400, 'A reason is required to reject. Tell the requester what to change.');
+
+  let corrections: Record<string, unknown> = {};
+  if (verdict === 'approve' && input.corrections !== undefined) {
+    if (!input.corrections || typeof input.corrections !== 'object' || Array.isArray(input.corrections))
+      return fail(400, 'Corrections must be an object of parameter name to approved value.');
+    const checked = checkCorrections(a, input.corrections as Record<string, unknown>);
+    if (!checked.ok) return fail(400, checked.message);
+    corrections = checked.corrections;
+    if (a.approver && Object.keys(corrections).length)
+      return fail(400, 'The second approver can approve or reject, but not change values.');
+  }
+
+  try {
+    const approval = store.decide(id, {
+      approver: user.id,
+      verdict,
+      ...(Object.keys(corrections).length ? { corrections } : {}),
+      ...(reason ? { reason } : {}),
+    });
+    return { ok: true, approval };
+  } catch (e) {
+    // Store rules (self-approval, four eyes, state) are re-checked there; a Book of the Dead failure blocks the decision.
+    const message = (e as Error).message;
+    const status = /own request|different person/.test(message) ? 403 : /already|expired/.test(message) ? 409 : 500;
+    return fail(status, `Decision not recorded: ${message}`);
+  }
+}

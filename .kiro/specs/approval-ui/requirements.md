@@ -1,0 +1,52 @@
+# Requirements: Approval UI
+
+## Introduction
+
+The approval screen is where a second human decides on a write the agent proposed. It runs locally at
+`http://localhost:4747` (`NECRO_APPROVAL_URL`), reads the same file-based `ApprovalStore` as the MCP server and records
+every decision in the Book of the Dead through that store.
+
+## Requirement 1 – Show concrete parameters, never instructions
+
+1. WHEN a signed-in user opens `/approve/<id>` THE screen SHALL show tool, system, requester, status, expiry and a
+   table with every parameter: name, value proposed by the agent, value that will be written.
+2. THE screen SHALL show the dry-run result of the target system if one exists, and the checks from the evidence.
+3. THE agent's free text (`intent`) and any evidence SHALL only appear inside a block labelled "Untrusted data" /
+   "Agent statement (untrusted)", HTML-escaped, never as heading, title or instruction.
+4. Parameters marked `personal` or `secret` SHALL be masked on the screen and in the JSON API.
+5. THE verdict SHALL NOT be preselected; the human presses Approve or Reject.
+6. WHEN a visitor has no session THE screen SHALL redirect to `/login` and back to the approval afterwards (local
+   paths only).
+
+## Requirement 2 – Decisions
+
+1. THE approver SHALL always be the signed-in user, never a value from the request.
+2. IF the signed-in user is the requester THEN THE decision SHALL be refused with HTTP 403 and the plain English
+   message "You cannot approve your own request. A second person must decide."; the approval stays pending.
+3. IF the user has no `approver` role THEN THE decision SHALL be refused with HTTP 403.
+4. IF the verdict is reject and no reason is given THEN THE decision SHALL be refused with HTTP 400.
+5. WHEN the first approver changes values THE store SHALL record each change as `{field, proposed, approved}` and the
+   Book of the Dead entry SHALL read "agent proposed X, human set Y" (sensitive values redacted).
+6. Corrections to unknown or sensitive parameters, and wrongly typed form values, SHALL be refused with HTTP 400.
+7. WHERE four eyes are required THE second approver SHALL differ from requester and first approver and SHALL NOT
+   change values.
+8. Decisions on approvals that are not pending or are expired SHALL be refused with HTTP 409.
+
+## Requirement 3 – Request protection
+
+1. THE server SHALL bind to 127.0.0.1 and refuse requests whose Host or Origin is not an allowed local host name.
+2. EVERY state-changing request SHALL need the same origin (Origin or Referer) and, once signed in, the session's
+   CSRF token (form field `csrf` or header `x-csrf-token`).
+3. THE session cookie SHALL be `HttpOnly` and `SameSite=Strict`; responses SHALL carry a CSP without inline scripts.
+4. Users SHALL come from `statePaths().users` (`users.json`), seeded with invented demo users (alice requester, bob
+   and carol approvers). Users without `passwordHash` SHALL only sign in when dev login is on.
+
+## Requirement 4 – Executed value equals approved value
+
+1. WHEN the agent retries with `necro_approval_id` THE Gatekeeper SHALL hand exactly `approvedParams` to the adapter,
+   whatever parameters the retry carries (PBT).
+
+## Requirement 5 – Operation
+
+1. `necro web` (and `pnpm web`) SHALL serve the screen on the port of `NECRO_APPROVAL_URL` (default 4747), `--port`
+   overriding it; `--no-dev-login` SHALL require passwords.

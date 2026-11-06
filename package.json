@@ -19,7 +19,8 @@
     "format:check": "prettier --check .",
     "guard": "tsx scripts/submission-guard.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm guard",
-    "summon:setup": "tsx scripts/setup.ts"
+    "summon:setup": "tsx scripts/setup.ts",
+    "web": "tsx packages/cli/src/bin.ts web"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
