@@ -1,0 +1,14 @@
+{
+  "name": "@necro/adapter-odata",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@necro/ir": "workspace:*",
+    "fast-xml-parser": "^5.12.0"
+  }
+}

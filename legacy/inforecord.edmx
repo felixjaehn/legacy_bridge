@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Self-authored OData V2 description of a purchasing info record service, modelled on the public shape of
+  API_INFORECORD_PROCESS_SRV (entity and property names only). This is NOT SAP's original $metadata.
+  Use scripts/fetch-sap-metadata.ts to download the original with your own API key (kept out of git).
+-->
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"
+  xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
+  xmlns:sap="http://www.sap.com/Protocols/SAPData">
+  <edmx:DataServices m:DataServiceVersion="2.0">
+    <Schema Namespace="API_INFORECORD_PROCESS_SRV" xml:lang="en" sap:schema-version="1"
+      xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+
+      <EntityType Name="A_PurchasingInfoRecordType" sap:label="Purchasing Info Record" sap:content-version="1">
+        <Key>
+          <PropertyRef Name="PurchasingInfoRecord"/>
+        </Key>
+        <Property Name="PurchasingInfoRecord" Type="Edm.String" Nullable="false" MaxLength="10" sap:label="Info Record" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="Supplier" Type="Edm.String" MaxLength="10" sap:label="Supplier"/>
+        <Property Name="Material" Type="Edm.String" MaxLength="40" sap:label="Material"/>
+        <Property Name="MaterialGroup" Type="Edm.String" MaxLength="9" sap:label="Material Group"/>
+        <Property Name="PurchasingInfoRecordDesc" Type="Edm.String" MaxLength="40" sap:label="Short Text"/>
+        <Property Name="SupplierMaterialNumber" Type="Edm.String" MaxLength="35" sap:label="Supplier Material"/>
+        <Property Name="CreationDate" Type="Edm.DateTime" Precision="0" sap:display-format="Date" sap:label="Created On" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="IsDeleted" Type="Edm.Boolean" sap:label="Deletion Flag"/>
+        <NavigationProperty Name="to_PurgInfoRecdOrgPlantData" Relationship="API_INFORECORD_PROCESS_SRV.assoc_InfoRecord_OrgPlant" FromRole="FromRole_InfoRecord" ToRole="ToRole_OrgPlant"/>
+      </EntityType>
+
+      <EntityType Name="A_PurgInfoRecdOrgPlantDataType" sap:label="Purchasing Organization / Plant Data" sap:content-version="1">
+        <Key>
+          <PropertyRef Name="PurchasingInfoRecord"/>
+          <PropertyRef Name="PurchasingInfoRecordCategory"/>
+          <PropertyRef Name="PurchasingOrganization"/>
+          <PropertyRef Name="Plant"/>
+        </Key>
+        <Property Name="PurchasingInfoRecord" Type="Edm.String" Nullable="false" MaxLength="10" sap:label="Info Record"/>
+        <Property Name="PurchasingInfoRecordCategory" Type="Edm.String" Nullable="false" MaxLength="1" sap:label="Info Record Category"/>
+        <Property Name="PurchasingOrganization" Type="Edm.String" Nullable="false" MaxLength="4" sap:label="Purchasing Organization"/>
+        <Property Name="Plant" Type="Edm.String" Nullable="false" MaxLength="4" sap:label="Plant"/>
+        <Property Name="PurchasingGroup" Type="Edm.String" MaxLength="3" sap:label="Purchasing Group"/>
+        <Property Name="Currency" Type="Edm.String" MaxLength="5" sap:label="Currency" sap:semantics="currency-code"/>
+        <Property Name="NetPriceAmount" Type="Edm.Decimal" Precision="12" Scale="3" sap:unit="Currency" sap:label="Net Price"/>
+        <Property Name="MaterialPriceUnitQty" Type="Edm.Decimal" Precision="5" Scale="0" sap:label="Price Unit"/>
+        <Property Name="PurchaseOrderPriceUnit" Type="Edm.String" MaxLength="3" sap:label="Order Price Unit" sap:semantics="unit-of-measure"/>
+        <Property Name="MinimumPurchaseOrderQuantity" Type="Edm.Decimal" Precision="13" Scale="3" sap:label="Minimum Quantity"/>
+        <Property Name="StandardPurchaseOrderQuantity" Type="Edm.Decimal" Precision="13" Scale="3" sap:label="Standard Quantity"/>
+        <Property Name="MaterialPlannedDeliveryDurn" Type="Edm.Decimal" Precision="3" Scale="0" sap:label="Planned Delivery Time (Days)"/>
+        <NavigationProperty Name="to_PurInfoRecdPrcgCndnValidity" Relationship="API_INFORECORD_PROCESS_SRV.assoc_OrgPlant_Validity" FromRole="FromRole_OrgPlant" ToRole="ToRole_Validity"/>
+      </EntityType>
+
+      <EntityType Name="A_PurInfoRecdPrcgCndnValidityType" sap:label="Price Condition Validity" sap:content-version="1">
+        <Key>
+          <PropertyRef Name="ConditionRecord"/>
+          <PropertyRef Name="ConditionValidityEndDate"/>
+        </Key>
+        <Property Name="ConditionRecord" Type="Edm.String" Nullable="false" MaxLength="10" sap:label="Condition Record" sap:creatable="false" sap:updatable="false"/>
+        <Property Name="ConditionValidityEndDate" Type="Edm.DateTime" Nullable="false" Precision="0" sap:display-format="Date" sap:label="Valid To"/>
+        <Property Name="ConditionValidityStartDate" Type="Edm.DateTime" Nullable="false" Precision="0" sap:display-format="Date" sap:label="Valid From"/>
+        <Property Name="PurchasingInfoRecord" Type="Edm.String" Nullable="false" MaxLength="10" sap:label="Info Record"/>
+        <Property Name="PurchasingOrganization" Type="Edm.String" Nullable="false" MaxLength="4" sap:label="Purchasing Organization"/>
+        <Property Name="Plant" Type="Edm.String" Nullable="false" MaxLength="4" sap:label="Plant"/>
+        <Property Name="PurchasingInfoRecordCategory" Type="Edm.String" MaxLength="1" sap:label="Info Record Category"/>
+        <Property Name="ConditionType" Type="Edm.String" Nullable="false" MaxLength="4" sap:label="Condition Type"/>
+        <Property Name="ConditionRateValue" Type="Edm.Decimal" Nullable="false" Precision="24" Scale="9" sap:unit="ConditionRateValueUnit" sap:label="Amount"/>
+        <Property Name="ConditionRateValueUnit" Type="Edm.String" Nullable="false" MaxLength="5" sap:label="Currency" sap:semantics="currency-code"/>
+        <Property Name="ConditionQuantity" Type="Edm.Decimal" Precision="5" Scale="0" sap:label="Pricing Unit"/>
+        <Property Name="ConditionQuantityUnit" Type="Edm.String" MaxLength="3" sap:label="Unit of Measure" sap:semantics="unit-of-measure"/>
+        <Property Name="CreatedByUser" Type="Edm.String" MaxLength="12" sap:label="Created By" sap:creatable="false" sap:updatable="false"/>
+      </EntityType>
+
+      <Association Name="assoc_InfoRecord_OrgPlant" sap:content-version="1">
+        <End Type="API_INFORECORD_PROCESS_SRV.A_PurchasingInfoRecordType" Multiplicity="1" Role="FromRole_InfoRecord"/>
+        <End Type="API_INFORECORD_PROCESS_SRV.A_PurgInfoRecdOrgPlantDataType" Multiplicity="*" Role="ToRole_OrgPlant"/>
+      </Association>
+      <Association Name="assoc_OrgPlant_Validity" sap:content-version="1">
+        <End Type="API_INFORECORD_PROCESS_SRV.A_PurgInfoRecdOrgPlantDataType" Multiplicity="1" Role="FromRole_OrgPlant"/>
+        <End Type="API_INFORECORD_PROCESS_SRV.A_PurInfoRecdPrcgCndnValidityType" Multiplicity="*" Role="ToRole_Validity"/>
+      </Association>
+
+      <EntityContainer Name="API_INFORECORD_PROCESS_SRV_Entities" m:IsDefaultEntityContainer="true" sap:supported-formats="atom json xlsx">
+        <EntitySet Name="A_PurchasingInfoRecord" EntityType="API_INFORECORD_PROCESS_SRV.A_PurchasingInfoRecordType" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1"/>
+        <EntitySet Name="A_PurgInfoRecdOrgPlantData" EntityType="API_INFORECORD_PROCESS_SRV.A_PurgInfoRecdOrgPlantDataType" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1"/>
+        <EntitySet Name="A_PurInfoRecdPrcgCndnValidity" EntityType="API_INFORECORD_PROCESS_SRV.A_PurInfoRecdPrcgCndnValidityType" sap:updatable="false" sap:deletable="false" sap:content-version="1"/>
+        <AssociationSet Name="assoc_InfoRecord_OrgPlant" Association="API_INFORECORD_PROCESS_SRV.assoc_InfoRecord_OrgPlant" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1">
+          <End EntitySet="A_PurchasingInfoRecord" Role="FromRole_InfoRecord"/>
+          <End EntitySet="A_PurgInfoRecdOrgPlantData" Role="ToRole_OrgPlant"/>
+        </AssociationSet>
+        <FunctionImport Name="CheckPriceConditionValidity" ReturnType="API_INFORECORD_PROCESS_SRV.A_PurInfoRecdPrcgCndnValidityType" EntitySet="A_PurInfoRecdPrcgCndnValidity" m:HttpMethod="GET" sap:label="Dry run: check a new price validity">
+          <Parameter Name="PurchasingInfoRecord" Type="Edm.String" Mode="In" MaxLength="10"/>
+          <Parameter Name="ConditionValidityStartDate" Type="Edm.DateTime" Mode="In" Precision="0"/>
+          <Parameter Name="ConditionRateValue" Type="Edm.Decimal" Mode="In" Precision="24" Scale="9"/>
+          <Parameter Name="ConditionRateValueUnit" Type="Edm.String" Mode="In" MaxLength="5"/>
+        </FunctionImport>
+      </EntityContainer>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

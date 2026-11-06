@@ -1,0 +1,51 @@
+import { readFileSync } from 'node:fs';
+import { basename, extname, relative } from 'node:path';
+import { parseODataMetadata } from '@necro/adapter-odata';
+import type { NecroIR } from '@necro/ir';
+
+export type Format = 'odata' | 'soap' | 'rfc' | 'copybook';
+
+export interface DescribeOptions {
+  systemId?: string;
+  cwd?: string;
+}
+
+type Parser = (text: string, file: string, o: DescribeOptions) => NecroIR;
+
+const parsers = new Map<Format, Parser>([
+  [
+    'odata',
+    (text, file, o) =>
+      parseODataMetadata(text, {
+        ...(o.systemId ? { systemId: o.systemId } : {}),
+        sourceFile: relative(o.cwd ?? process.cwd(), file),
+      }),
+  ],
+]);
+
+/** Adapters for other formats register their parser here (keeps the generator free of format specifics). */
+export function registerParser(format: Format, p: Parser): void {
+  parsers.set(format, p);
+}
+
+/** Detects the description format from file name and content. */
+export function detectFormat(file: string, text: string): Format {
+  const ext = extname(file).toLowerCase();
+  if (/<(\w+:)?Edmx\b/.test(text)) return 'odata';
+  if (/<(\w+:)?definitions\b[^>]*wsdl|<wsdl:definitions\b/i.test(text) || ext === '.wsdl') return 'soap';
+  if (basename(file).toLowerCase().endsWith('.rfc.json') || /"functionModule"\s*:/.test(text)) return 'rfc';
+  if (['.cpy', '.cbl', '.cob', '.copy'].includes(ext) || /^\s*\d{2}\s+[A-Z0-9-]+(\s+PIC\b|\s*\.)/im.test(text))
+    return 'copybook';
+  throw new Error(
+    `Cannot tell what ${basename(file)} describes. Supported: OData $metadata (.edmx/.xml), WSDL (.wsdl), RFC signature (.rfc.json), COBOL copybook (.cpy).`,
+  );
+}
+
+/** Reads a legacy description and returns Necro-IR. */
+export function describeFile(file: string, o: DescribeOptions = {}): { format: Format; ir: NecroIR; source: string } {
+  const source = readFileSync(file, 'utf8');
+  const format = detectFormat(file, source);
+  const parse = parsers.get(format);
+  if (!parse) throw new Error(`The ${format} adapter is not installed yet.`);
+  return { format, ir: parse(source, file, o), source };
+}

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Self-authored OData V4 service for customer complaints (test fixture). -->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+  <edmx:Reference Uri="https://oasis-tcs.github.io/odata-vocabularies/vocabularies/Org.OData.Capabilities.V1.xml">
+    <edmx:Include Namespace="Org.OData.Capabilities.V1" Alias="Capabilities"/>
+  </edmx:Reference>
+  <edmx:DataServices>
+    <Schema Namespace="com.example.complaints" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+      <ComplexType Name="ContactInfo">
+        <Property Name="Email" Type="Edm.String" MaxLength="241"/>
+        <Property Name="Phone" Type="Edm.String" MaxLength="30"/>
+      </ComplexType>
+      <EntityType Name="Complaint">
+        <Key>
+          <PropertyRef Name="ComplaintID"/>
+        </Key>
+        <Property Name="ComplaintID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Customer" Type="Edm.String" MaxLength="10" Nullable="false"/>
+        <Property Name="SalesOrder" Type="Edm.String" MaxLength="10"/>
+        <Property Name="Status" Type="Edm.String" MaxLength="20"/>
+        <Property Name="OpenedAt" Type="Edm.DateTimeOffset" Precision="0"/>
+        <Property Name="DueDate" Type="Edm.Date"/>
+        <Property Name="Amount" Type="Edm.Decimal" Precision="15" Scale="2"/>
+        <Property Name="Priority" Type="Edm.Int32"/>
+        <Property Name="Contact" Type="com.example.complaints.ContactInfo"/>
+        <Property Name="CustomerIBAN" Type="Edm.String" MaxLength="34"/>
+        <NavigationProperty Name="Notes" Type="Collection(com.example.complaints.Note)"/>
+      </EntityType>
+      <EntityType Name="Note">
+        <Key>
+          <PropertyRef Name="NoteID"/>
+        </Key>
+        <Property Name="NoteID" Type="Edm.Int64" Nullable="false"/>
+        <Property Name="Text" Type="Edm.String"/>
+      </EntityType>
+      <Action Name="CloseComplaint" IsBound="true">
+        <Parameter Name="Complaint" Type="com.example.complaints.Complaint"/>
+        <Parameter Name="Resolution" Type="Edm.String" MaxLength="200"/>
+      </Action>
+      <Function Name="OpenComplaintCount">
+        <Parameter Name="Customer" Type="Edm.String" MaxLength="10"/>
+        <ReturnType Type="Edm.Int32"/>
+      </Function>
+      <EntityContainer Name="Container">
+        <EntitySet Name="Complaints" EntityType="com.example.complaints.Complaint">
+          <Annotation Term="Capabilities.DeleteRestrictions">
+            <Record><PropertyValue Property="Deletable" Bool="false"/></Record>
+          </Annotation>
+        </EntitySet>
+        <EntitySet Name="Notes" EntityType="com.example.complaints.Note">
+          <Annotation Term="Capabilities.InsertRestrictions">
+            <Record><PropertyValue Property="Insertable" Bool="false"/></Record>
+          </Annotation>
+          <Annotation Term="Capabilities.UpdateRestrictions">
+            <Record><PropertyValue Property="Updatable" Bool="false"/></Record>
+          </Annotation>
+        </EntitySet>
+        <FunctionImport Name="OpenComplaintCount" Function="com.example.complaints.OpenComplaintCount"/>
+      </EntityContainer>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

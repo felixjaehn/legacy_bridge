@@ -15,6 +15,7 @@
     "@necro/book-of-the-dead": "workspace:*",
     "@necro/gatekeeper": "workspace:*",
     "@necro/runtime": "workspace:*",
+    "@necro/generator": "workspace:*",
     "@hono/node-server": "^2.1.6",
     "@modelcontextprotocol/server": "^2.4.0"
   }
