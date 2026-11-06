@@ -1,0 +1,313 @@
+import { chmodSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { BookOfTheDead } from '@necro/book-of-the-dead';
+import fc from 'fast-check';
+import { describe, expect, it, vi } from 'vitest';
+import { ApprovalStore, Gatekeeper, KillSwitch, PolicyEngine, type GateCall, type GateTarget } from '../src/index.ts';
+
+const PERMIT_ALL = '@id("test-permit-all")\npermit (principal, action, resource);';
+const PROCUREMENT = `
+@id("procurement-read")
+permit (principal in Group::"procurement", action == Action::"read", resource in System::"inforecord");
+@id("procurement-write")
+permit (principal in Group::"procurement", action == Action::"write", resource in System::"inforecord");
+`;
+
+function setup(policies = PROCUREMENT) {
+  const dir = mkdtempSync(join(tmpdir(), 'gate-'));
+  const book = BookOfTheDead.open(join(dir, 'book'));
+  const approvals = new ApprovalStore(join(dir, 'approvals'), book);
+  const killSwitch = new KillSwitch(join(dir, 'kill-switch.json'));
+  const engine = PolicyEngine.load({ appPolicies: [policies] });
+  const gate = new Gatekeeper({
+    engine,
+    book,
+    approvals,
+    killSwitch,
+    approvalUrl: (id) => `http://localhost/approve/${id}`,
+  });
+  return { dir, book, approvals, killSwitch, engine, gate };
+}
+
+function target(): GateTarget & { invoke: ReturnType<typeof vi.fn>; dryRun: ReturnType<typeof vi.fn> } {
+  return {
+    invoke: vi.fn(async (p: Record<string, unknown>) => ({ data: { echoed: p }, documentNumber: '5300000123' })),
+    dryRun: vi.fn(async (p: Record<string, unknown>) => ({ ok: true, wouldChange: p })),
+  } as never;
+}
+
+const alice = { id: 'alice', groups: ['procurement'] };
+const bob = { id: 'bob', groups: ['procurement'] };
+
+const writeCall = (over: Partial<GateCall> = {}): GateCall => ({
+  principal: alice,
+  system: 'inforecord',
+  tool: 'inforecord_create_price_validity',
+  classification: 'write',
+  params: { InfoRecord: '5300000123', Price: '13.10' },
+  intent: 'Apply new supplier price from mail',
+  ...over,
+});
+
+describe('PolicyEngine', () => {
+  it('validates base policies against the schema', () => {
+    expect(PolicyEngine.load({ appPolicies: [PROCUREMENT] }).validationErrors()).toEqual([]);
+  });
+
+  it('denies by default and names determining policies (Req 1.2, 1.4)', () => {
+    const engine = PolicyEngine.load({ appPolicies: [PROCUREMENT] });
+    const base = { system: 'inforecord', tool: 't', context: PolicyEngine.emptyContext() };
+    expect(engine.decide({ ...base, principal: { id: 'eve', groups: [] }, action: 'read' }).effect).toBe('deny');
+    const ok = engine.decide({ ...base, principal: alice, action: 'read' });
+    expect(ok).toMatchObject({ effect: 'allow', policies: ['procurement-read'] });
+  });
+
+  it('denies when a policy errors at evaluation time (Req 1.3)', () => {
+    const engine = PolicyEngine.load({
+      appPolicies: ['@id("weird")\npermit (principal, action, resource) when { principal.nope == 1 };'],
+      validate: false,
+    });
+    const d = engine.decide({
+      principal: alice,
+      action: 'read',
+      system: 's',
+      tool: 't',
+      context: PolicyEngine.emptyContext(),
+    });
+    expect(d.effect).toBe('deny');
+  });
+
+  it('rejects app policies that try to reuse a base policy id', () => {
+    expect(() =>
+      PolicyEngine.load({
+        appPolicies: ['@id("base-write-needs-other-approver")\npermit (principal, action, resource);'],
+      }),
+    ).toThrow(/reserved/);
+  });
+
+  it('never allows a write without a distinct approver, even with permit-all (Req 2.1, 2.2, 2.5, 4) – PBT', () => {
+    const engine = PolicyEngine.load({ appPolicies: [PERMIT_ALL] });
+    const person = fc.constantFrom('alice', 'bob', 'carol', '');
+    fc.assert(
+      fc.property(
+        fc.constantFrom('alice', 'bob', 'carol'),
+        fc.constantFrom('read', 'write', 'critical') as fc.Arbitrary<'read' | 'write' | 'critical'>,
+        fc.constantFrom('none', 'pending', 'approved', 'rejected', 'expired'),
+        person,
+        person,
+        fc.boolean(),
+        fc.boolean(),
+        fc.boolean(),
+        (principalId, action, status, approver, secondApprover, requiresSecondApproval, toolKilled, writesKilled) => {
+          const d = engine.decide({
+            principal: { id: principalId, groups: [] },
+            action,
+            system: 's',
+            tool: 't',
+            context: {
+              approval: { status, approver, secondApprover },
+              requiresSecondApproval,
+              toolKilled,
+              writesKilled,
+            },
+          });
+          if (d.effect !== 'allow') return;
+          expect(toolKilled).toBe(false);
+          if (action === 'read') return;
+          expect(writesKilled).toBe(false);
+          expect(status).toBe('approved');
+          expect(approver).not.toBe('');
+          expect(approver).not.toBe(principalId);
+          if (requiresSecondApproval) {
+            expect(secondApprover).not.toBe('');
+            expect(secondApprover).not.toBe(principalId);
+            expect(secondApprover).not.toBe(approver);
+          }
+        },
+      ),
+      { numRuns: 1000 },
+    );
+  });
+});
+
+describe('Gatekeeper.execute', () => {
+  it('lets reads through and records intent + outcome', async () => {
+    const { gate, book } = setup();
+    const t = target();
+    const r = await gate.execute({ ...writeCall(), classification: 'read', tool: 'inforecord_read' }, t);
+    expect(r.status).toBe('ok');
+    expect(t.invoke).toHaveBeenCalledOnce();
+    const entries = book.byCorrelation(r.correlationId);
+    expect(entries.map((e) => e.kind)).toEqual(['intent', 'outcome']);
+    expect(entries[0]!.decision).toMatchObject({ effect: 'allow', policies: ['procurement-read'] });
+    expect(entries[1]!.result).toMatchObject({ status: 'ok', documentNumber: '5300000123' });
+    expect(entries[1]!.result!.responseHash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('blocks unknown principals and writes a blocked outcome (Req 3.3)', async () => {
+    const { gate, book } = setup();
+    const t = target();
+    const r = await gate.execute(writeCall({ principal: { id: 'eve', groups: [] } }), t);
+    expect(r.status).toBe('blocked');
+    expect(t.invoke).not.toHaveBeenCalled();
+    expect(t.dryRun).not.toHaveBeenCalled();
+    expect(book.byCorrelation(r.correlationId).at(-1)!.result!.status).toBe('blocked');
+  });
+
+  it('turns an unapproved write into a pending approval with dry run (Req 2.3)', async () => {
+    const { gate, approvals, book } = setup();
+    const t = target();
+    const r = await gate.execute(writeCall(), t);
+    expect(r.status).toBe('pending');
+    if (r.status !== 'pending') return;
+    expect(t.invoke).not.toHaveBeenCalled();
+    expect(t.dryRun).toHaveBeenCalledOnce();
+    expect(r.approvalUrl).toBe(`http://localhost/approve/${r.approvalId}`);
+    const a = approvals.get(r.approvalId)!;
+    expect(a).toMatchObject({ status: 'pending', principal: 'alice', params: writeCall().params });
+    expect(book.byCorrelation(r.correlationId).map((e) => e.kind)).toEqual(['intent', 'approval', 'outcome']);
+  });
+
+  it('rejects self-approval (Req 2.4)', async () => {
+    const { gate, approvals } = setup();
+    const r = await gate.execute(writeCall(), target());
+    if (r.status !== 'pending') throw new Error('expected pending');
+    expect(() => approvals.decide(r.approvalId, { approver: 'alice', verdict: 'approve' })).toThrow(/own request/);
+  });
+
+  it('executes after approval with the approved (corrected) params, exactly once (Req 2.6, 2.7)', async () => {
+    const { gate, approvals, book } = setup();
+    const t = target();
+    const first = await gate.execute(writeCall(), t);
+    if (first.status !== 'pending') throw new Error('expected pending');
+    approvals.decide(first.approvalId, { approver: 'bob', verdict: 'approve', corrections: { Price: '13.05' } });
+
+    const retry = await gate.execute(
+      writeCall({ approvalId: first.approvalId, params: { InfoRecord: 'X', Price: '99' } }),
+      t,
+    );
+    expect(retry.status).toBe('ok');
+    expect(t.invoke).toHaveBeenCalledWith({ InfoRecord: '5300000123', Price: '13.05' });
+    const approvalEntry = book.find((e) => e.kind === 'approval' && e.approval?.status === 'approved')[0]!;
+    expect(approvalEntry.approval!.corrections).toEqual([{ field: 'Price', proposed: '13.10', approved: '13.05' }]);
+
+    const again = await gate.execute(writeCall({ approvalId: first.approvalId }), t);
+    expect(again.status).toBe('blocked');
+    expect(t.invoke).toHaveBeenCalledOnce();
+  });
+
+  it('requires a second, different approver above the threshold (Req 2.5)', async () => {
+    const { gate, approvals } = setup();
+    const t = target();
+    const call = writeCall({ requiresSecondApproval: true });
+    const r = await gate.execute(call, t);
+    if (r.status !== 'pending') throw new Error('expected pending');
+    approvals.decide(r.approvalId, { approver: 'bob', verdict: 'approve' });
+    expect((await gate.execute({ ...call, approvalId: r.approvalId }, t)).status).toBe('pending');
+    expect(() => approvals.decide(r.approvalId, { approver: 'bob', verdict: 'approve' })).toThrow(/different/);
+    approvals.decide(r.approvalId, { approver: 'carol', verdict: 'approve' });
+    expect((await gate.execute({ ...call, approvalId: r.approvalId }, t)).status).toBe('ok');
+  });
+
+  it('rejects approvals used for another tool or principal', async () => {
+    const { gate, approvals } = setup();
+    const t = target();
+    const r = await gate.execute(writeCall(), t);
+    if (r.status !== 'pending') throw new Error('expected pending');
+    approvals.decide(r.approvalId, { approver: 'bob', verdict: 'approve' });
+    const other = await gate.execute(
+      writeCall({ approvalId: r.approvalId, tool: 'inforecord_delete', principal: bob }),
+      t,
+    );
+    expect(other.status).toBe('blocked');
+    expect(t.invoke).not.toHaveBeenCalled();
+  });
+
+  it('expires approvals (Req 2.7)', async () => {
+    const { gate, approvals } = setup();
+    const r = await gate.execute(writeCall(), target());
+    if (r.status !== 'pending') throw new Error('expected pending');
+    approvals.decide(r.approvalId, { approver: 'bob', verdict: 'approve' });
+    approvals.now = () => Date.now() + 25 * 3600_000;
+    const t = target();
+    expect((await gate.execute(writeCall({ approvalId: r.approvalId }), t)).status).toBe('blocked');
+    expect(t.invoke).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when the Book of the Dead cannot be written (Req 3.2)', async () => {
+    const { gate, book } = setup();
+    const t = target();
+    await gate.execute({ ...writeCall(), classification: 'read' }, t); // creates the file
+    t.invoke.mockClear();
+    chmodSync(book.file, 0o444);
+    try {
+      const r = await gate.execute({ ...writeCall(), classification: 'read' }, t);
+      expect(r.status).toBe('error');
+      expect(t.invoke).not.toHaveBeenCalled();
+    } finally {
+      chmodSync(book.file, 0o644);
+    }
+  });
+
+  it('honours the kill switch for one tool and for all writes (Req 4)', async () => {
+    const { gate, killSwitch } = setup();
+    const t = target();
+    killSwitch.exorcise('inforecord_read');
+    expect((await gate.execute({ ...writeCall(), classification: 'read', tool: 'inforecord_read' }, t)).status).toBe(
+      'blocked',
+    );
+    killSwitch.release('inforecord_read');
+    killSwitch.setWritesKilled(true);
+    expect((await gate.execute({ ...writeCall(), classification: 'read', tool: 'inforecord_read' }, t)).status).toBe(
+      'ok',
+    );
+    expect((await gate.execute(writeCall(), t)).status).toBe('blocked');
+  });
+
+  it('redacts sensitive params in the chain', async () => {
+    const { gate, book } = setup();
+    await gate.execute(
+      {
+        ...writeCall(),
+        classification: 'read',
+        params: { iban: 'DE89370400440532013000' },
+        sensitivity: { iban: 'personal' },
+      },
+      target(),
+    );
+    expect(readFileSync(book.file, 'utf8')).not.toMatch(/DE8937/);
+  });
+
+  it('only invokes the target after approval and with the approved params (PBT)', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.dictionary(fc.constantFrom('Price', 'Currency', 'ValidFrom'), fc.string({ maxLength: 8 }), { minKeys: 1 }),
+        fc.option(fc.dictionary(fc.constantFrom('Price', 'Currency', 'ValidFrom'), fc.string({ maxLength: 8 })), {
+          nil: undefined,
+        }),
+        fc.constantFrom('approve', 'reject', 'none'),
+        fc.dictionary(fc.constantFrom('Price', 'Currency', 'Evil'), fc.string({ maxLength: 8 })),
+        async (params, corrections, verdict, retryParams) => {
+          const { gate, approvals } = setup();
+          const t = target();
+          const r = await gate.execute(writeCall({ params }), t);
+          if (r.status !== 'pending') throw new Error('expected pending');
+          if (verdict !== 'none') {
+            approvals.decide(r.approvalId, { approver: 'bob', verdict, ...(corrections ? { corrections } : {}) });
+          }
+          const retry = await gate.execute(writeCall({ approvalId: r.approvalId, params: retryParams }), t);
+          if (verdict !== 'approve') {
+            expect(retry.status).not.toBe('ok');
+            expect(t.invoke).not.toHaveBeenCalled();
+            return;
+          }
+          expect(retry.status).toBe('ok');
+          const allowedCorrections = Object.fromEntries(Object.entries(corrections ?? {}).filter(([k]) => k in params));
+          expect(t.invoke).toHaveBeenCalledWith({ ...params, ...allowedCorrections });
+        },
+      ),
+      { numRuns: 40 },
+    );
+  });
+});

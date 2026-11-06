@@ -1,0 +1,30 @@
+// Cedar schema for Necro-Bridge. Every request carries the full context so forbid policies can never error.
+
+entity Group in [Group];
+entity User in [Group] {
+  id: String,
+};
+entity System;
+entity Tool in [System] {
+  classification: String,
+  system: String,
+};
+
+type Approval = {
+  status: String,
+  approver: String,
+  secondApprover: String,
+};
+
+type GateContext = {
+  approval: Approval,
+  requiresSecondApproval: Bool,
+  toolKilled: Bool,
+  writesKilled: Bool,
+};
+
+action read, write, critical appliesTo {
+  principal: [User],
+  resource: [Tool],
+  context: GateContext,
+};

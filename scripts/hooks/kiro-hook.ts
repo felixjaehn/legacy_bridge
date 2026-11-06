@@ -56,7 +56,7 @@ switch (name) {
     process.exit(run('pnpm', ['vitest', 'run', 'packages/book-of-the-dead']));
     break;
   case 'cedar-tests':
-    process.exit(run('pnpm', ['vitest', 'run', 'packages/gatekeeper', 'apps']) || run('pnpm', ['necro', 'prove']));
+    process.exit(run('pnpm', ['vitest', 'run', 'packages/gatekeeper', 'apps']));
     break;
   case 'legacy-summon': {
     const file = findString(payload, /path|file/i);

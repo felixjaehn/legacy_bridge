@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "cedar-policy-tests",
+      "description": "Whenever a Cedar policy changes, re-run the policy property tests and check that no policy allows a write without a second person.",
+      "trigger": "PostFileSave",
+      "matcher": "\\.cedar(schema)?$",
+      "action": {
+        "type": "command",
+        "command": "pnpm -s exec tsx scripts/hooks/kiro-hook.ts cedar-tests"
+      }
+    }
+  ]
+}

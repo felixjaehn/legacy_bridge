@@ -224,7 +224,12 @@ export class BookOfTheDead {
           return fail(a.seq, 0, `anchor of ${a.date} has an invalid signature`, anchorsChecked);
         }
         if (hashesBySeq.get(a.seq) !== a.hash) {
-          return fail(a.seq, 0, `anchor of ${a.date} does not match entry ${a.seq} (file replaced or truncated)`, anchorsChecked);
+          return fail(
+            a.seq,
+            0,
+            `anchor of ${a.date} does not match entry ${a.seq} (file replaced or truncated)`,
+            anchorsChecked,
+          );
         }
       }
     }

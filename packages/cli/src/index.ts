@@ -6,20 +6,10 @@ import { summarize, validateIR } from '@necro/ir';
 import { BookOfTheDead, loadOrCreateAnchorKey } from '@necro/book-of-the-dead';
 import { paths } from './state.ts';
 
-export interface Io {
-  out: (line: string) => void;
-  err: (line: string) => void;
-}
+import { commands, register, stdIo, type Io } from './registry.ts';
+import './gate.ts';
 
-export const stdIo: Io = { out: (l) => console.log(l), err: (l) => console.error(l) };
-
-export type Command = (args: string[], io: Io) => Promise<number> | number;
-
-export const commands: Record<string, { summary: string; run: Command }> = {};
-
-export function register(name: string, summary: string, run: Command): void {
-  commands[name] = { summary, run };
-}
+export { commands, register, stdIo, type Io };
 
 register('ir validate', 'Validate a Necro-IR JSON file', (args, io) => {
   const file = args[0];
@@ -56,9 +46,13 @@ register('verify', 'Recompute the Book of the Dead hash chain and check signed a
     io.err(`  ${r.count} entries before the break are intact. File: ${book.file}`);
     return 1;
   }
-  io.out(`✔ Book of the Dead intact: ${r.count} entries, head ${r.head.hash.slice(0, 12)}…, ${r.anchorsChecked} anchor(s) valid`);
+  io.out(
+    `✔ Book of the Dead intact: ${r.count} entries, head ${r.head.hash.slice(0, 12)}…, ${r.anchorsChecked} anchor(s) valid`,
+  );
   if (r.openCorrelations.length) {
-    io.out(`  ${r.openCorrelations.length} call(s) without outcome (crashed or pending): ${r.openCorrelations.join(', ')}`);
+    io.out(
+      `  ${r.openCorrelations.length} call(s) without outcome (crashed or pending): ${r.openCorrelations.join(', ')}`,
+    );
   }
   return 0;
 });

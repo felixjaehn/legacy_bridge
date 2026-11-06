@@ -106,7 +106,9 @@ export const NecroIRSchema = z.object({
 export type NecroIR = z.infer<typeof NecroIRSchema>;
 
 /** Unknown classification source always means critical (Req 2.2). */
-export function effectiveClassification(op: Pick<Operation, 'classification' | 'classificationSource'>): Classification {
+export function effectiveClassification(
+  op: Pick<Operation, 'classification' | 'classificationSource'>,
+): Classification {
   return op.classificationSource === 'unknown' ? 'critical' : op.classification;
 }
 
@@ -195,7 +197,8 @@ function duplicateToolNames(names: string[]): string[] {
   const problems: string[] = [];
   names.forEach((n, i) => {
     const prev = seen.get(n);
-    if (prev !== undefined) problems.push(`operations.${i}.toolName: duplicate tool name "${n}" (also operations.${prev})`);
+    if (prev !== undefined)
+      problems.push(`operations.${i}.toolName: duplicate tool name "${n}" (also operations.${prev})`);
     else seen.set(n, i);
   });
   return problems;

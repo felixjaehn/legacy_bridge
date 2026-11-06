@@ -3,14 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  BookOfTheDead,
-  GENESIS_HASH,
-  PiiVault,
-  canonicalJson,
-  generateAnchorKey,
-  redact,
-} from '../src/index.ts';
+import { BookOfTheDead, GENESIS_HASH, PiiVault, canonicalJson, generateAnchorKey, redact } from '../src/index.ts';
 
 const fresh = () => mkdtempSync(join(tmpdir(), 'botd-'));
 

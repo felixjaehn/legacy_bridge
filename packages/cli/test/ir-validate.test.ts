@@ -20,10 +20,25 @@ describe('necro ir validate', () => {
         irVersion: '1',
         system: { id: 'echo', kind: 'echo', name: 'Echo', sourceHash: '0'.repeat(64) },
         operations: [
-          { id: 'a', toolName: 'echo_read', title: 'a', description: 'a', classification: 'read',
-            classificationSource: 'confirmed', input: [], output: { kind: 'boolean' } },
-          { id: 'b', toolName: 'echo_write', title: 'b', description: 'b', classification: 'write',
-            input: [], output: { kind: 'boolean' } },
+          {
+            id: 'a',
+            toolName: 'echo_read',
+            title: 'a',
+            description: 'a',
+            classification: 'read',
+            classificationSource: 'confirmed',
+            input: [],
+            output: { kind: 'boolean' },
+          },
+          {
+            id: 'b',
+            toolName: 'echo_write',
+            title: 'b',
+            description: 'b',
+            classification: 'write',
+            input: [],
+            output: { kind: 'boolean' },
+          },
         ],
       }),
     );
@@ -35,7 +50,14 @@ describe('necro ir validate', () => {
 
   it('prints path-prefixed problems for an invalid file', async () => {
     const f = join(dir, 'bad.ir.json');
-    writeFileSync(f, JSON.stringify({ irVersion: '1', system: { id: 'X', kind: 'odata', name: '', sourceHash: 'nope' }, operations: [] }));
+    writeFileSync(
+      f,
+      JSON.stringify({
+        irVersion: '1',
+        system: { id: 'X', kind: 'odata', name: '', sourceHash: 'nope' },
+        operations: [],
+      }),
+    );
     const io = capture();
     expect(await main(['ir', 'validate', f], io)).toBe(1);
     const text = io.lines.join('\n');

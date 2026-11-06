@@ -36,7 +36,12 @@ export class PiiVault {
     const cipher = createCipheriv('aes-256-gcm', key, iv);
     cipher.setAAD(Buffer.from(`${subject}:${id}`));
     const data = Buffer.concat([cipher.update(canonicalJson(value), 'utf8'), cipher.final()]);
-    const rec: VaultRecord = { id, iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data: data.toString('base64') };
+    const rec: VaultRecord = {
+      id,
+      iv: iv.toString('base64'),
+      tag: cipher.getAuthTag().toString('base64'),
+      data: data.toString('base64'),
+    };
     appendFileSync(join(this.dataDir, `${subject}.jsonl`), JSON.stringify(rec) + '\n', { mode: 0o600 });
     return `pii:${subject}:${id}`;
   }

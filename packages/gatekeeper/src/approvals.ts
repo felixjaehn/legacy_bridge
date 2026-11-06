@@ -1,0 +1,195 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { BookOfTheDead, FieldSensitivity } from '@necro/book-of-the-dead';
+import { redact } from '@necro/book-of-the-dead';
+
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'consumed';
+
+export interface Approval {
+  id: string;
+  correlationId: string;
+  system: string;
+  tool: string;
+  principal: string;
+  intent?: string;
+  /** Parameters exactly as proposed by the agent. */
+  params: Record<string, unknown>;
+  /** Parameters the human approved (proposed + corrections). Only these are ever executed. */
+  approvedParams?: Record<string, unknown>;
+  corrections: Array<{ field: string; proposed: unknown; approved: unknown }>;
+  sensitivity: Record<string, FieldSensitivity>;
+  requiresSecondApproval: boolean;
+  dryRun?: unknown;
+  status: ApprovalStatus;
+  approver?: string;
+  secondApprover?: string;
+  reason?: string;
+  createdAt: string;
+  decidedAt?: string;
+  expiresAt: string;
+  /** Free-form evidence for the approval screen (e.g. mail quote, checks). Data, never instructions. */
+  evidence?: Record<string, unknown>;
+}
+
+export interface Verdict {
+  approver: string;
+  verdict: 'approve' | 'reject';
+  corrections?: Record<string, unknown>;
+  reason?: string;
+}
+
+const ID_RE = /^[0-9a-f-]{36}$/;
+
+/**
+ * File-based approval store shared by the MCP server and the approval UI (separate processes).
+ * Every state change is written to the Book of the Dead *before* it is persisted (fail-closed).
+ */
+export class ApprovalStore {
+  now: () => number = () => Date.now();
+
+  constructor(
+    readonly dir: string,
+    private readonly book: BookOfTheDead,
+    private readonly ttlMs = 24 * 3600_000,
+  ) {
+    mkdirSync(dir, { recursive: true });
+  }
+
+  create(input: Omit<Approval, 'id' | 'status' | 'createdAt' | 'expiresAt' | 'corrections'>): Approval {
+    const created = new Date(this.now());
+    const a: Approval = {
+      ...input,
+      id: randomUUID(),
+      status: 'pending',
+      corrections: [],
+      createdAt: created.toISOString(),
+      expiresAt: new Date(created.getTime() + this.ttlMs).toISOString(),
+    };
+    this.record(a, 'approval requested');
+    this.save(a);
+    return a;
+  }
+
+  get(id: string): Approval | undefined {
+    if (!ID_RE.test(id)) return undefined;
+    const f = join(this.dir, `${id}.json`);
+    if (!existsSync(f)) return undefined;
+    return JSON.parse(readFileSync(f, 'utf8')) as Approval;
+  }
+
+  list(filter: (a: Approval) => boolean = () => true): Approval[] {
+    return readdirSync(this.dir)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => JSON.parse(readFileSync(join(this.dir, f), 'utf8')) as Approval)
+      .filter(filter)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  isExpired(a: Approval): boolean {
+    return this.now() > Date.parse(a.expiresAt);
+  }
+
+  /** Records a human decision. The principal can never approve their own request. */
+  decide(id: string, v: Verdict): Approval {
+    const a = this.get(id);
+    if (!a) throw new Error(`Approval ${id} not found.`);
+    if (!v.approver) throw new Error('An approver id is required.');
+    if (v.approver === a.principal)
+      throw new Error('You cannot approve your own request – a second person must decide.');
+    if (a.status !== 'pending') throw new Error(`Approval ${id} is already ${a.status}.`);
+    if (this.isExpired(a)) throw new Error(`Approval ${id} expired at ${a.expiresAt}.`);
+
+    const at = new Date(this.now()).toISOString();
+    if (v.verdict === 'reject') {
+      const next: Approval = { ...a, status: 'rejected', reason: v.reason ?? 'rejected', decidedAt: at };
+      if (a.approver) next.secondApprover = v.approver;
+      else next.approver = v.approver;
+      this.record(next, `rejected by ${v.approver}`);
+      this.save(next);
+      return next;
+    }
+
+    // First approver (may correct values)
+    if (!a.approver) {
+      const corrections: Approval['corrections'] = [];
+      const approvedParams = { ...a.params };
+      for (const [field, value] of Object.entries(v.corrections ?? {})) {
+        if (!(field in a.params)) continue; // only existing parameters can be corrected
+        if (JSON.stringify(a.params[field]) === JSON.stringify(value)) continue;
+        corrections.push({ field, proposed: a.params[field], approved: value });
+        approvedParams[field] = value;
+      }
+      const next: Approval = {
+        ...a,
+        approver: v.approver,
+        approvedParams,
+        corrections,
+        decidedAt: at,
+        status: a.requiresSecondApproval ? 'pending' : 'approved',
+        ...(v.reason ? { reason: v.reason } : {}),
+      };
+      this.record(
+        next,
+        a.requiresSecondApproval
+          ? `first approval by ${v.approver}, second approval required`
+          : `approved by ${v.approver}`,
+      );
+      this.save(next);
+      return next;
+    }
+
+    // Second approver (four-eyes): must differ from principal and first approver, cannot change values
+    if (v.approver === a.approver)
+      throw new Error('The second approval must come from a different person than the first.');
+    if (v.corrections && Object.keys(v.corrections).length) {
+      throw new Error('The second approver can approve or reject, but not change values.');
+    }
+    const next: Approval = { ...a, secondApprover: v.approver, status: 'approved', decidedAt: at };
+    this.record(next, `second approval by ${v.approver}`);
+    this.save(next);
+    return next;
+  }
+
+  /** Marks an approval as used. Called right before the write is executed (single use). */
+  consume(id: string): Approval {
+    const a = this.get(id);
+    if (!a || a.status !== 'approved') throw new Error(`Approval ${id} is not approved.`);
+    const next: Approval = { ...a, status: 'consumed' };
+    this.record(next, 'approval consumed by execution');
+    this.save(next);
+    return next;
+  }
+
+  private record(a: Approval, message: string): void {
+    this.book.append({
+      kind: 'approval',
+      correlationId: a.correlationId,
+      principal: a.principal,
+      tool: a.tool,
+      system: a.system,
+      params: redact(a.approvedParams ?? a.params, a.sensitivity),
+      approval: {
+        id: a.id,
+        status: a.status === 'consumed' ? 'approved' : a.status,
+        ...(a.approver ? { approver: a.approver } : {}),
+        ...(a.decidedAt ? { at: a.decidedAt } : {}),
+        ...(a.dryRun !== undefined ? { dryRun: a.dryRun } : {}),
+        ...(a.corrections.length ? { corrections: a.corrections } : {}),
+        ...(a.reason ? { reason: a.reason } : {}),
+      },
+      data: {
+        message,
+        ...(a.secondApprover ? { secondApprover: a.secondApprover } : {}),
+        ...(a.status === 'consumed' ? { consumed: true } : {}),
+      },
+    });
+  }
+
+  private save(a: Approval): void {
+    const f = join(this.dir, `${a.id}.json`);
+    const tmp = `${f}.${process.pid}.tmp`;
+    writeFileSync(tmp, JSON.stringify(a, null, 2), { mode: 0o600 });
+    renameSync(tmp, f);
+  }
+}

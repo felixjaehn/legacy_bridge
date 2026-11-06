@@ -13,7 +13,8 @@ export interface GuardResult {
 }
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage', '.necro', 'playwright-report', 'test-results']);
-const TEXT_EXT = /\.(ts|tsx|js|mjs|cjs|json|md|ya?ml|txt|cedar|edmx|xml|wsdl|xsd|cpy|cbl|cob|env|pem|key|html|css|sh|toml|ini|eml)$/i;
+const TEXT_EXT =
+  /\.(ts|tsx|js|mjs|cjs|json|md|ya?ml|txt|cedar|edmx|xml|wsdl|xsd|cpy|cbl|cob|env|pem|key|html|css|sh|toml|ini|eml)$/i;
 
 const SECRET_PATTERNS: Array<[string, RegExp]> = [
   ['AWS access key', /\b(AKIA|ASIA)[0-9A-Z]{16}\b/],
@@ -93,9 +94,7 @@ export function runGuard(root: string): GuardResult {
 
   check('two app folders', () => {
     const apps = join(root, 'apps');
-    const dirs = existsSync(apps)
-      ? readdirSync(apps).filter((d) => existsSync(join(apps, d, 'package.json')))
-      : [];
+    const dirs = existsSync(apps) ? readdirSync(apps).filter((d) => existsSync(join(apps, d, 'package.json'))) : [];
     if (dirs.length < 2) failures.push(`Skeleton Crew needs two app folders in apps/, found ${dirs.length}.`);
   });
 

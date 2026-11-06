@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@necro/ir": "workspace:*",
-    "@necro/book-of-the-dead": "workspace:*"
+    "@necro/book-of-the-dead": "workspace:*",
+    "@necro/gatekeeper": "workspace:*"
   }
 }

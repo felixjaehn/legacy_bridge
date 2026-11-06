@@ -1,0 +1,290 @@
+import { randomUUID } from 'node:crypto';
+import {
+  canonicalJson,
+  redact,
+  sha256Hex,
+  type BookOfTheDead,
+  type Decision,
+  type FieldSensitivity,
+} from '@necro/book-of-the-dead';
+import type { Approval, ApprovalStore } from './approvals.ts';
+import type { KillSwitch } from './kill-switch.ts';
+import { PolicyEngine, type Action, type GateContext, type Principal } from './policy.ts';
+
+export interface GateCall {
+  principal: Principal;
+  agent?: { client: string; model?: string };
+  intent?: string;
+  system: string;
+  tool: string;
+  /** Effective classification from the IR (unknown ⇒ critical). */
+  classification: Action;
+  descriptionHash?: string;
+  params: Record<string, unknown>;
+  sensitivity?: Record<string, FieldSensitivity>;
+  approvalId?: string;
+  requiresSecondApproval?: boolean;
+  correlationId?: string;
+  /** Evidence shown on the approval screen (data only). */
+  evidence?: Record<string, unknown>;
+}
+
+export interface GateTarget {
+  invoke(params: Record<string, unknown>): Promise<{ data: unknown; documentNumber?: string }>;
+  dryRun?(params: Record<string, unknown>): Promise<unknown>;
+}
+
+export type GateResult =
+  | { status: 'ok'; correlationId: string; data: unknown; documentNumber?: string; approvalId?: string }
+  | {
+      status: 'pending';
+      correlationId: string;
+      approvalId: string;
+      approvalUrl: string;
+      dryRun?: unknown;
+      message: string;
+    }
+  | { status: 'blocked'; correlationId: string; reason: string; policies: string[] }
+  | { status: 'error'; correlationId: string; message: string };
+
+export interface GatekeeperOptions {
+  engine: PolicyEngine;
+  book: BookOfTheDead;
+  approvals: ApprovalStore;
+  killSwitch: KillSwitch;
+  approvalUrl: (approvalId: string) => string;
+}
+
+/** The single path from an MCP tool call to a legacy system. */
+export class Gatekeeper {
+  constructor(private readonly o: GatekeeperOptions) {}
+
+  get book(): BookOfTheDead {
+    return this.o.book;
+  }
+
+  get approvals(): ApprovalStore {
+    return this.o.approvals;
+  }
+
+  async execute(call: GateCall, target: GateTarget): Promise<GateResult> {
+    const isWrite = call.classification !== 'read';
+    let approval: Approval | undefined;
+    let approvalProblem: string | undefined;
+    if (call.approvalId) {
+      approval = this.o.approvals.get(call.approvalId);
+      approvalProblem = this.checkApproval(approval, call);
+      if (approvalProblem) approval = undefined;
+    }
+    const correlationId = approval?.correlationId ?? call.correlationId ?? randomUUID();
+    const sensitivity = call.sensitivity ?? {};
+    const kill = this.o.killSwitch.state();
+    const context: GateContext = {
+      approval: {
+        status: approval?.status ?? 'none',
+        approver: approval?.approver ?? '',
+        secondApprover: approval?.secondApprover ?? '',
+      },
+      requiresSecondApproval: approval?.requiresSecondApproval ?? call.requiresSecondApproval ?? false,
+      toolKilled: kill.tools.includes(call.tool),
+      writesKilled: kill.writesKilled,
+    };
+    const request = {
+      principal: call.principal,
+      action: call.classification,
+      system: call.system,
+      tool: call.tool,
+      context,
+    };
+    let decision: Decision = this.o.engine.decide(request);
+
+    // Belt and braces: the kill switch is also enforced in code, independent of policies.
+    if (decision.effect === 'allow' && (context.toolKilled || (isWrite && context.writesKilled))) {
+      decision = { effect: 'deny', policies: ['kill-switch'], reason: 'tool is exorcised (kill switch)' };
+    }
+    if (approvalProblem) decision = { effect: 'deny', policies: decision.policies, reason: approvalProblem };
+
+    const effectiveParams = approval?.approvedParams ?? call.params;
+    const common = {
+      correlationId,
+      principal: call.principal.id,
+      ...(call.agent ? { agent: call.agent } : {}),
+      tool: call.tool,
+      system: call.system,
+      ...(call.descriptionHash ? { descriptionHash: call.descriptionHash } : {}),
+    };
+
+    try {
+      this.o.book.append({
+        ...common,
+        kind: 'intent',
+        ...(call.intent ? { intent: call.intent } : {}),
+        params: redact(effectiveParams, sensitivity),
+        decision,
+        ...(approval
+          ? {
+              approval: {
+                id: approval.id,
+                status: approval.status === 'consumed' ? ('approved' as const) : approval.status,
+                ...(approval.approver ? { approver: approval.approver } : {}),
+              },
+            }
+          : {}),
+      });
+    } catch (e) {
+      // Fail-closed: no entry, no action.
+      return { status: 'error', correlationId, message: `Call refused: ${(e as Error).message}` };
+    }
+
+    if (decision.effect === 'allow') {
+      if (isWrite) {
+        if (!approval) return this.outcomeBlocked(common, 'write without approval', decision.policies);
+        try {
+          this.o.approvals.consume(approval.id);
+        } catch (e) {
+          return this.outcomeBlocked(common, (e as Error).message, decision.policies);
+        }
+      }
+      try {
+        const res = await target.invoke(effectiveParams);
+        this.o.book.append({
+          ...common,
+          kind: 'outcome',
+          result: {
+            status: 'ok',
+            ...(res.documentNumber ? { documentNumber: res.documentNumber } : {}),
+            responseHash: sha256Hex(canonicalJson(res.data ?? null)),
+          },
+        });
+        return {
+          status: 'ok',
+          correlationId,
+          data: res.data,
+          ...(res.documentNumber ? { documentNumber: res.documentNumber } : {}),
+          ...(approval ? { approvalId: approval.id } : {}),
+        };
+      } catch (e) {
+        const message = (e as Error).message ?? String(e);
+        return this.safeOutcome(common, { status: 'error', message }, { status: 'error', correlationId, message });
+      }
+    }
+
+    // Denied. If an approval by someone else would make it pass, open (or report) an approval request.
+    if (isWrite && !approvalProblem) {
+      const existingPending = call.approvalId ? this.o.approvals.get(call.approvalId) : undefined;
+      if (existingPending?.status === 'pending' && !this.checkBinding(existingPending, call)) {
+        return this.pendingResult(existingPending, 'Still waiting for approval.', common);
+      }
+      if (!call.approvalId && this.requestable(request)) {
+        let dryRun: unknown;
+        if (target.dryRun) {
+          try {
+            dryRun = await target.dryRun(call.params);
+          } catch (e) {
+            dryRun = { error: (e as Error).message };
+          }
+        }
+        let created: Approval;
+        try {
+          created = this.o.approvals.create({
+            correlationId,
+            system: call.system,
+            tool: call.tool,
+            principal: call.principal.id,
+            ...(call.intent ? { intent: call.intent } : {}),
+            params: call.params,
+            sensitivity,
+            requiresSecondApproval: call.requiresSecondApproval ?? false,
+            ...(dryRun !== undefined ? { dryRun } : {}),
+            ...(call.evidence ? { evidence: call.evidence } : {}),
+          });
+        } catch (e) {
+          return { status: 'error', correlationId, message: `Call refused: ${(e as Error).message}` };
+        }
+        return this.pendingResult(created, 'A second person must approve this change.', common);
+      }
+    }
+    return this.outcomeBlocked(common, decision.reason ?? 'denied', decision.policies);
+  }
+
+  /** Would the request pass with a valid approval by other people? Evaluated by Cedar, not duplicated in code. */
+  private requestable(req: Parameters<PolicyEngine['decide']>[0]): boolean {
+    const others = ['\u0000approver-a', '\u0000approver-b'];
+    const hypothetical: GateContext = {
+      ...req.context,
+      approval: { status: 'approved', approver: others[0]!, secondApprover: others[1]! },
+    };
+    return this.o.engine.decide({ ...req, context: hypothetical }).effect === 'allow';
+  }
+
+  private checkBinding(a: Approval, call: GateCall): string | undefined {
+    if (a.tool !== call.tool || a.system !== call.system) return `Approval ${a.id} belongs to a different tool.`;
+    if (a.principal !== call.principal.id) return `Approval ${a.id} belongs to a different principal.`;
+    return undefined;
+  }
+
+  private checkApproval(a: Approval | undefined, call: GateCall): string | undefined {
+    if (!a) return `Approval ${call.approvalId} not found.`;
+    const binding = this.checkBinding(a, call);
+    if (binding) return binding;
+    if (a.status === 'pending') return undefined;
+    if (a.status === 'rejected') return `Approval ${a.id} was rejected: ${a.reason ?? 'no reason given'}.`;
+    if (a.status === 'consumed') return `Approval ${a.id} was already used.`;
+    if (this.o.approvals.isExpired(a)) return `Approval ${a.id} expired at ${a.expiresAt}.`;
+    return undefined;
+  }
+
+  private pendingResult(
+    a: Approval,
+    message: string,
+    common: { correlationId: string; principal: string; tool: string; system: string },
+  ): GateResult {
+    const url = this.o.approvalUrl(a.id);
+    return this.safeOutcome(
+      { ...common, correlationId: a.correlationId },
+      { status: 'pending', message: `approval ${a.id}` },
+      {
+        status: 'pending',
+        correlationId: a.correlationId,
+        approvalId: a.id,
+        approvalUrl: url,
+        ...(a.dryRun !== undefined ? { dryRun: a.dryRun } : {}),
+        message,
+      },
+    );
+  }
+
+  private outcomeBlocked(
+    common: { correlationId: string; principal: string; tool: string; system: string },
+    reason: string,
+    policies: string[],
+  ): GateResult {
+    return this.safeOutcome(
+      common,
+      { status: 'blocked', message: reason },
+      {
+        status: 'blocked',
+        correlationId: common.correlationId,
+        reason,
+        policies,
+      },
+    );
+  }
+
+  private safeOutcome(
+    common: { correlationId: string; principal: string; tool: string; system: string },
+    result: { status: 'ok' | 'error' | 'blocked' | 'pending'; message?: string },
+    ret: GateResult,
+  ): GateResult {
+    try {
+      this.o.book.append({ ...common, kind: 'outcome', result });
+      return ret;
+    } catch (e) {
+      return {
+        status: 'error',
+        correlationId: common.correlationId,
+        message: `Outcome not recorded: ${(e as Error).message}`,
+      };
+    }
+  }
+}

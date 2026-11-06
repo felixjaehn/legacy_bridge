@@ -15,7 +15,10 @@ import {
 const ident = fc.stringMatching(/^[a-z][a-z0-9_]{0,15}$/);
 
 const leafType: fc.Arbitrary<TypeRef> = fc.oneof(
-  fc.record({ kind: fc.constant('string' as const), maxLength: fc.option(fc.integer({ min: 1, max: 255 }), { nil: undefined }) }),
+  fc.record({
+    kind: fc.constant('string' as const),
+    maxLength: fc.option(fc.integer({ min: 1, max: 255 }), { nil: undefined }),
+  }),
   fc.record({ kind: fc.constant('integer' as const) }),
   fc.record({
     kind: fc.constant('number' as const),
@@ -79,8 +82,20 @@ const sample: NecroIR = {
       classification: 'read',
       classificationSource: 'inferred',
       input: [
-        { name: 'Supplier', type: { kind: 'string', maxLength: 10 }, required: true, key: false, sensitivity: 'internal' },
-        { name: 'Material', type: { kind: 'string', maxLength: 40 }, required: false, key: false, sensitivity: 'public' },
+        {
+          name: 'Supplier',
+          type: { kind: 'string', maxLength: 10 },
+          required: true,
+          key: false,
+          sensitivity: 'internal',
+        },
+        {
+          name: 'Material',
+          type: { kind: 'string', maxLength: 40 },
+          required: false,
+          key: false,
+          sensitivity: 'public',
+        },
       ],
       output: { kind: 'array', items: { kind: 'object', fields: [] } },
       paging: { style: 'skiptoken', defaultPageSize: 50 },

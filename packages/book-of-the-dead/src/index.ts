@@ -14,7 +14,8 @@ export function redact(
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(params)) {
     const s = sensitivity[k];
-    out[k] = s === 'personal' || s === 'secret' ? `[redacted sha256:${sha256Hex(canonicalJson(v ?? null)).slice(0, 12)}]` : v;
+    out[k] =
+      s === 'personal' || s === 'secret' ? `[redacted sha256:${sha256Hex(canonicalJson(v ?? null)).slice(0, 12)}]` : v;
   }
   return out;
 }
