@@ -38,7 +38,7 @@ describe('Haunted Post SOAP mock', () => {
     expect(xml).toContain('<hp:status>DELIVERED</hp:status>');
   });
 
-  it('has invented shipments for customer 1000 (used by Customer Oracle)', () => {
+  it('has invented shipments for customer 1000 (cross-system demo data)', () => {
     const { shipments } = createHauntedPost();
     expect(shipments.filter((s) => s.customerId === '1000').length).toBeGreaterThanOrEqual(3);
   });

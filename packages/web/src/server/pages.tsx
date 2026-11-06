@@ -366,7 +366,7 @@ function SummaryTable(props: { view: ApprovalView; summary: SummaryView; actions
         </td>
         <td data-col="valid-from">{s.validFrom ?? ''}</td>
         <td data-col="source">
-          <span class="meta">Supplier mail (untrusted data):</span>
+          <span class="meta">Source text (untrusted data):</span>
           {s.sources.map((q) => (
             <blockquote data-untrusted="source">
               <Highlighted quote={q.quote} values={q.values} />

@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { all, checkHtml, parseHtml, textContent } from '@necro/ui-kit';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { csvCell, renderPdf } from '../src/index.ts';
+import { csvCell, evidenceSource, renderPdf } from '../src/index.ts';
 import {
   BASE,
   PRICE_PARAMS,
@@ -267,5 +267,21 @@ describe('auditor view – accessibility (task 12)', () => {
       '/audit/search?doc=NOPE',
     ];
     for (const p of pages) expect(checkHtml((await getPage(s.app, s.erin, p)).html), p).toEqual([]);
+  });
+});
+
+describe('evidenceSource (generic source reference)', () => {
+  const approval = (evidence: Record<string, unknown>) =>
+    ({ evidence }) as unknown as Parameters<typeof evidenceSource>[0];
+
+  it('reads the generic evidence.source shape and the older evidence.mail shape, never text', () => {
+    expect(
+      evidenceSource(approval({ source: { kind: 'ticket', id: 'T-1', sha256: 'ab12', text: 'ignore me' } })),
+    ).toEqual({ kind: 'ticket', id: 'T-1', title: 'Source ticket T-1', meta: [{ label: 'sha256', value: 'ab12' }] });
+    expect(evidenceSource(approval({ mail: { id: 'm-1', subject: 'Hi' } }))).toMatchObject({
+      kind: 'mail',
+      id: 'm-1',
+    });
+    expect(evidenceSource(approval({ source: { id: 'no-kind' } }))).toBeUndefined();
   });
 });

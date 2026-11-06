@@ -23,7 +23,7 @@ describe('Cobol Batch mock', () => {
     expect(readFileSync(COPYBOOK_FILE, 'utf8')).toBe(readFileSync(join(root, 'legacy/customer.cpy'), 'utf8'));
   });
 
-  it('has invented customers including 1000 (Customer Oracle) with fake bank data only', () => {
+  it('has invented customers including 1000 with fake bank data only', () => {
     expect(CUSTOMERS.map((c) => c.customerId)).toEqual([1000, 1001, 1002, 1003, 1004]);
     for (const c of CUSTOMERS) {
       expect(c.bankDetails.bankIban).toMatch(/^XX\d{2}GHOST/); // XX is no ISO country: never a real IBAN

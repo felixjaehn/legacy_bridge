@@ -250,6 +250,13 @@ importers:
       '@necro/web':
         specifier: workspace:*
         version: link:../web
+    devDependencies:
+      '@modelcontextprotocol/client':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@necro/ghost-sap':
+        specifier: workspace:*
+        version: link:../../mocks/ghost-sap
 
   packages/gatekeeper:
     dependencies:

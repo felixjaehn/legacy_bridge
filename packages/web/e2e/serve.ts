@@ -1,7 +1,7 @@
 /**
  * Test server for the Playwright + axe specs (not part of the product). Serves the approval app on 127.0.0.1:4799
  * with a temporary NECRO_HOME and two extra routes that only exist here:
- *   POST /__e2e/seed    {"newPrice":"14.5","second":true}  -> {"id": "<approval id>"}  (Price Ghost shaped request)
+ *   POST /__e2e/seed    {"newPrice":"14.5","second":true}  -> {"id": "<approval id>"}  (price-condition shaped request)
  *   POST /__e2e/tamper  -> changes one line of the Book of the Dead file, so the chain light must turn red
  * Run by playwright.config.ts (`webServer`); start it by hand with `node --import tsx packages/web/e2e/serve.ts`.
  */
@@ -17,8 +17,8 @@ import { createApprovalApp } from '../src/index.ts';
 export const E2E_PORT = Number(process.env.E2E_PORT ?? 4799);
 
 const POLICIES = `
-@id("clerks-write") permit (principal in Group::"clerks", action == Action::"write", resource in System::"price-ghost");
-@id("approvers-reveal") permit (principal in Group::"approver", action == Action::"revealSensitive", resource in System::"price-ghost");
+@id("clerks-write") permit (principal in Group::"clerks", action == Action::"write", resource in System::"demo-system");
+@id("approvers-reveal") permit (principal in Group::"approver", action == Action::"revealSensitive", resource in System::"demo-system");
 `;
 
 /** Invented IBAN with a valid checksum (no real account). */
@@ -42,7 +42,7 @@ export function createE2eServer(home = mkdtempSync(join(tmpdir(), 'necro-e2e-'))
     const r = await env.gatekeeper.execute(
       {
         principal: { id: 'alice', groups: ['clerks'] },
-        system: 'price-ghost',
+        system: 'demo-system',
         tool: 'inforecord_create_pur_info_recd_prcg_cndn_validity',
         classification: 'write',
         intent: 'Supplier announced a new price.',
@@ -96,7 +96,7 @@ export function createE2eServer(home = mkdtempSync(join(tmpdir(), 'necro-e2e-'))
     const r = await env.gatekeeper.execute(
       {
         principal: { id: 'alice', groups: ['clerks'] },
-        system: 'price-ghost',
+        system: 'demo-system',
         tool: 'supplier_change_bank_account',
         classification: 'write',
         intent: 'Supplier asked to change the bank account.',
@@ -113,7 +113,7 @@ export function createE2eServer(home = mkdtempSync(join(tmpdir(), 'necro-e2e-'))
     const r = await env.gatekeeper.execute(
       {
         principal: { id: 'alice', groups: ['clerks'] },
-        system: 'price-ghost',
+        system: 'demo-system',
         tool: 'inforecord_create_pur_info_recd_prcg_cndn_validity',
         classification: 'write',
         params: {},

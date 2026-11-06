@@ -4,9 +4,10 @@
 
 Necro-Bridge turns a legacy interface description – SAP OData `$metadata`, SOAP WSDL, RFC/BAPI signatures or COBOL
 copybooks – into a typed MCP server. Every call passes the **Gatekeeper** (Cedar policies, default-deny, every write
-waits for a second human) and lands in the **Book of the Dead** (hash-chained, tamper-evident audit log).
+waits for a second human), personal data reaches the model only as placeholders (**PII Guard**), and every call lands
+in the **Book of the Dead** (hash-chained, tamper-evident audit log).
 
-Built with [Kiro](https://kiro.dev) for Kiroween 2026 – category *Skeleton Crew*.
+Built with [Kiro](https://kiro.dev) for Kiroween 2026 – category _Skeleton Crew_.
 
 > Necro-Bridge is an independent open-source project and is not affiliated with, endorsed by or sponsored by SAP SE.
 > "SAP", "S/4HANA" and related names are used descriptively only.
@@ -19,14 +20,23 @@ pnpm summon:setup
 pnpm check
 ```
 
+The core path is two commands (see [docs/skeleton.md](docs/skeleton.md) for every extension point):
+
+```bash
+pnpm necro summon legacy/inforecord.edmx --system inforecord        # description -> generated/inforecord/
+NECRO_PRINCIPAL=alice NECRO_GROUPS=inforecord-readers pnpm necro haunt generated/inforecord   # MCP over stdio
+```
+
 ## Testing instructions
 
 Detailed judge instructions follow once the demo apps are complete (see [KIRO_LOG.md](KIRO_LOG.md)).
 
 ## Repository layout
 
-- `packages/` – the skeleton (IR, Book of the Dead, Gatekeeper, runtime, generator, adapters, CLI, UI)
-- `apps/price-ghost` – procurement: supplier price mail → approved SAP price condition
+- `packages/` – the skeleton (IR, Book of the Dead, Gatekeeper, PII Guard, runtime, generator, adapters, CLI, UI);
+  how apps plug in: [docs/skeleton.md](docs/skeleton.md)
+- `apps/price-ghost` – purchasing over MCP: price validities, quantity scales, purchase orders with test run,
+  approval and commit (being reworked from the earlier mail-based version)
 - `apps/payroll-phantom` – payroll: master data changes (IBAN, salaries) with pseudonymised data and four-eyes
   approval (placeholder, built next)
 - `.kiro/` – specs, steering, hooks, agents and workflows used to build it

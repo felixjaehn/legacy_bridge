@@ -64,7 +64,7 @@ describe('approval screen – change summary (task 11)', () => {
     expect(html).toContain(
       '<blockquote data-untrusted="source">The new price is <mark>13.10</mark> <mark>EUR</mark> per <mark>100</mark> pieces.</blockquote>',
     );
-    expect(textContent(cell(html, 'source'))).toMatch(/^Supplier mail \(untrusted data\):/);
+    expect(textContent(cell(html, 'source'))).toMatch(/^Source text \(untrusted data\):/);
     expect(trustedPart(html)).not.toContain(PRICE_SENTENCE);
     expect(trustedPart(html)).not.toContain('Supplier announced a new price.');
     // Checks: traffic light plus the status word and the reason.

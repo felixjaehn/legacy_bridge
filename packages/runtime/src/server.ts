@@ -93,7 +93,7 @@ export interface OperationCall {
 }
 
 /**
- * Runs IR operations through the Gatekeeper. Apps that add their own tools (e.g. Price Ghost) use this instead of
+ * Runs IR operations through the Gatekeeper. Apps that add their own tools (see docs/skeleton.md) use this instead of
  * the adapter, so every call keeps the policy check, the approval, the two audit entries and the PII guard.
  */
 export function createOperationRunner(o: {

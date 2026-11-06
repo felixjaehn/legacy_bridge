@@ -15,5 +15,11 @@ inclusion: always
   reports the first broken entry. A daily Ed25519-signed anchor detects replacement of the whole file.
 - **PII** never goes into the chain. It is encrypted next to it (AES-256-GCM, one key per data subject) and only
   referenced. GDPR erasure = destroy the key (crypto-shredding); the chain stays verifiable.
+- **Pseudonyms and fingerprints only.** Parameters, results and intents in the chain hold PII Guard placeholders or
+  `[redacted sha256:…]` fingerprints; a book filter refuses any clear value the guard has seen (nothing is written).
+- **Reveals** of sensitive values are events (`pii-revealed` / `pii-reveal-denied`: who, approval, field, category,
+  placeholder or fingerprint, policy) written before the value is sent; no entry, no value.
+- **Field-semantics confirmations** (`field-semantics-confirmed`) and classification confirmations record
+  "agent proposed X, human set Y" with the person who confirmed.
 - **Human corrections** are recorded as "agent proposed X, human set Y".
 - Retention periods are configuration, not code.

@@ -24,8 +24,8 @@ rate-limited per person (`revealRateLimit`, default burst 10, 6 per minute). Loa
 "agent proposed [[IBAN_a]], human set [[IBAN_b]]". JSON: `POST /api/approvals/:id/reveal` with `{"ref": "…"}` and the
 `x-csrf-token` header.
 
-Start it with `pnpm web` (or `necro web`, port from `NECRO_APPROVAL_URL`, default 4747). The Price Ghost demo
-(`pnpm demo:price-ghost`) starts it together with Ghost SAP and the MCP server.
+Start it with `pnpm web` (or `necro web`, port from `NECRO_APPROVAL_URL`, default 4747). Apps mount it with
+`createApprovalApp({ env, sources })`; see [docs/skeleton.md](../../docs/skeleton.md) for the extension points.
 
 Styles and components come from [`@necro/ui-kit`](../ui-kit) in audit mode.
 

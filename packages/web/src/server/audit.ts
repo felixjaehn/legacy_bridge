@@ -149,7 +149,7 @@ export function matches(c: AuditCase, f: AuditFilter): boolean {
   );
 }
 
-/** A source document behind a case, e.g. the supplier mail of a Price Ghost price change. Text is untrusted data. */
+/** A source document behind a case (a ticket, a request form, an uploaded file ...). Text is untrusted data. */
 export interface SourceDocument {
   kind: string;
   id: string;
@@ -158,11 +158,25 @@ export interface SourceDocument {
   text?: string;
 }
 
-/** Apps resolve the source of an approval (Price Ghost: evidence.mail.id -> stored mail). */
+/** Apps resolve the source of an approval, e.g. an id in `evidence.source` -> the app's own document store. */
 export type SourceResolver = (approval: Approval) => SourceDocument | undefined;
 
-/** Fallback when no resolver is configured: the source reference stored in the approval evidence, without text. */
+const SOURCE_META = ['title', 'from', 'receivedAt', 'sha256'] as const;
+
+/**
+ * Fallback when no resolver is configured: the source reference stored in the approval evidence, without text.
+ * Generic shape `evidence.source = {kind, id, title?, from?, receivedAt?, sha256?}`; the older `evidence.mail`
+ * shape (`{id, subject, ...}`) is still read.
+ */
 export function evidenceSource(a: Approval): SourceDocument | undefined {
+  const source = a.evidence?.source as Record<string, unknown> | undefined;
+  if (source && typeof source.id === 'string' && typeof source.kind === 'string') {
+    const meta = SOURCE_META.filter((k) => typeof source[k] === 'string' && source[k]).map((k) => ({
+      label: k,
+      value: String(source[k]),
+    }));
+    return { kind: source.kind, id: source.id, title: `Source ${source.kind} ${source.id}`, meta };
+  }
   const mail = a.evidence?.mail as Record<string, unknown> | undefined;
   if (!mail || typeof mail.id !== 'string') return undefined;
   const meta = (['subject', 'from', 'receivedAt', 'sha256'] as const)

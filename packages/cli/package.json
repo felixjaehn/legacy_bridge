@@ -20,5 +20,9 @@
     "@modelcontextprotocol/server": "^2.4.0",
     "@necro/adapters": "workspace:*",
     "@necro/web": "workspace:*"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@necro/ghost-sap": "workspace:*"
   }
 }

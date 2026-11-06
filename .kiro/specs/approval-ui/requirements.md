@@ -61,7 +61,7 @@ every decision in the Book of the Dead through that store.
 2. WHEN the deviation is above the threshold THE Deviation cell SHALL be coloured and SHALL say "above the N %
    threshold" in words (colour is never the only signal).
 3. THE Source cell SHALL show the mail sentences from `evidence.quotes` with every quoted value highlighted, inside an
-   element labelled "Supplier mail (untrusted data)".
+   element labelled "Source text (untrusted data)".
 4. THE Checks cell SHALL show a traffic light with the status word and the reason for every check.
 5. THE Action cell SHALL offer approve, reject with reason and correction of the new value and the start date.
    Nothing SHALL be preselected: the default submit button is disabled, so Enter in a field never decides, and a

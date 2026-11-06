@@ -117,7 +117,7 @@ export const getPage = async (app: App, who: { cookie: string }, path: string) =
   return { status: res.status, html: await res.text(), res };
 };
 
-/** Parameters and evidence shaped like a Price Ghost proposal (invented data). */
+/** Parameters and evidence shaped like a purchasing price-condition write (invented data). */
 export const PRICE_PARAMS = {
   PurchasingInfoRecord: '5300000123',
   PurchasingOrganization: '1010',

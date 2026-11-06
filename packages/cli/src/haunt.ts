@@ -24,23 +24,37 @@ export function approvalBaseUrl(): string {
   return process.env.NECRO_APPROVAL_URL ?? 'http://localhost:4747';
 }
 
-register('haunt', 'Start a generated MCP server (stdio by default, --http [--port 4800])', async (args, io) => {
-  const target = args.find((a, i) => !a.startsWith('--') && !['--port', '--policies'].includes(args[i - 1] ?? ''));
-  if (!target) {
-    io.err('Usage: necro haunt <generated/<name>|ir.json> [--http] [--port 4800] [--policies extra.cedar]');
-    return 2;
-  }
-  const t = loadTarget(target, flags(args, '--policies'));
-  if (!t.policies.length) io.err('⚠ no app policies loaded – every call will be denied (default deny).');
+/**
+ * Everything `necro haunt` wires before it opens a transport: the generated target, the environment (Book of the
+ * Dead, Gatekeeper, PII guard under NECRO_HOME) and the MCP server factory. `adapter` overrides adapter settings
+ * from necro.config.json (tests pass an in-process `fetch` here).
+ */
+export async function prepareHaunt(
+  targetPath: string,
+  o: { policyFiles?: string[]; adapter?: Record<string, unknown> } = {},
+) {
+  const t = loadTarget(targetPath, o.policyFiles ?? []);
   const env = NecroEnvironment.open({ policies: t.policies, approvalBaseUrl: approvalBaseUrl() });
-  const adapter = await createAdapter(t);
+  const adapter = await createAdapter(
+    o.adapter ? { ...t, config: { ...t.config, adapter: { ...t.config.adapter, ...o.adapter } } } : t,
+  );
   const factory = createNecroServerFactory({
     ir: t.ir,
     adapter,
     env,
     ...(t.config.maxResults ? { maxResults: t.config.maxResults } : {}),
   });
+  return { target: t, env, adapter, factory };
+}
 
+register('haunt', 'Start a generated MCP server (stdio by default, --http [--port 4800])', async (args, io) => {
+  const target = args.find((a, i) => !a.startsWith('--') && !['--port', '--policies'].includes(args[i - 1] ?? ''));
+  if (!target) {
+    io.err('Usage: necro haunt <generated/<name>|ir.json> [--http] [--port 4800] [--policies extra.cedar]');
+    return 2;
+  }
+  const { target: t, factory } = await prepareHaunt(target, { policyFiles: flags(args, '--policies') });
+  if (!t.policies.length) io.err('⚠ no app policies loaded – every call will be denied (default deny).');
   if (args.includes('--http')) {
     const port = Number(flag(args, '--port') ?? 4800);
     const audience = `necro:${t.ir.system.id}`;

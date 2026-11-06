@@ -11,10 +11,12 @@ import './data-map.ts';
 import './enrich.ts';
 import './gate.ts';
 import './haunt.ts';
+import './new-app.ts';
 import './summon.ts';
 import './web.ts';
 
 export { commands, register, stdIo, type Io };
+export { prepareHaunt } from './haunt.ts';
 
 register('ir validate', 'Validate a Necro-IR JSON file', (args, io) => {
   const file = args[0];

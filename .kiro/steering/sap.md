@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ["packages/adapter-*/**", "mocks/ghost-sap/**", "apps/price-ghost/**", "apps/customer-oracle/**", "legacy/**"]
+fileMatchPattern: ["packages/adapter-*/**", "mocks/ghost-sap/**", "apps/price-ghost/**", "legacy/**"]
 ---
 
 # SAP-specific rules

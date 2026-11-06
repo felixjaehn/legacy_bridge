@@ -18,8 +18,9 @@ inclusion: always
 - **Crypto:** `node:crypto` only (SHA-256, AES-256-GCM, Ed25519). No home-grown primitives.
 - **Tests:** Vitest + `fast-check` for property-based tests (PBT). Playwright + axe for UIs.
   - Every package has `test/`. Write the failing test first (TDD).
-  - PBT is mandatory for codecs (roundtrips), the hash chain (tamper detection) and the Gatekeeper (no write
-    without approval).
+  - PBT is mandatory for codecs (roundtrips), the hash chain (tamper detection), the Gatekeeper (no write
+    without approval) and the PII Guard (no clear personal value reaches the client or the chain, placeholders
+    roundtrip, foreign sessions are rejected).
 - **Style:** small pure functions, explicit types at package boundaries, errors in plain English that tell the
   user what to do next. Log to stderr in MCP stdio servers (stdout is the protocol channel).
 - Before finishing a task run `pnpm check` (typecheck, lint, test, submission guard).

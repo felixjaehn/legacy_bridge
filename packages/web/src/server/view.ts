@@ -70,7 +70,7 @@ export interface ApprovalView {
 }
 
 /**
- * Optional business summary an app puts into `evidence.summary` (server-computed, e.g. by Price Ghost from the
+ * Optional business summary an app puts into `evidence.summary` (server-computed, e.g. by an app from the
  * target system, never taken from the agent). Values are rendered as text only.
  */
 export interface ChangeSummary {

@@ -164,5 +164,6 @@ describe('Gatekeeper with the PII guard', () => {
       }),
       { numRuns: 60 },
     );
-  });
+    // ~7 s alone; under the full parallel suite it once exceeded the 30 s default, so give it room.
+  }, 120_000);
 });

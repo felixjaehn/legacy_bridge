@@ -39,7 +39,7 @@ export interface ApprovalAppOptions {
   /** Host names accepted in Host/Origin (DNS-rebinding protection). Default localhost, 127.0.0.1, [::1]. */
   allowedHosts?: string[];
   sessionTtlMs?: number;
-  /** Resolves the source document of an approval for the auditor view (e.g. Price Ghost's stored mail). */
+  /** Resolves the source document of an approval for the auditor view (e.g. an app's stored request document). */
   sources?: SourceResolver;
   /** Enables the generator assistant at /assistant (drop folder and generated/ live under `root`). */
   assistant?: AssistantOptions;
