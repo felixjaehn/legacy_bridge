@@ -13,6 +13,9 @@
   "dependencies": {
     "@necro/ir": "workspace:*",
     "@necro/book-of-the-dead": "workspace:*",
-    "@necro/gatekeeper": "workspace:*"
+    "@necro/gatekeeper": "workspace:*",
+    "@necro/runtime": "workspace:*",
+    "@hono/node-server": "^2.1.6",
+    "@modelcontextprotocol/server": "^2.4.0"
   }
 }

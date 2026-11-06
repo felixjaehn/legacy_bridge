@@ -1,0 +1,35 @@
+{
+  "irVersion": "1",
+  "system": {
+    "id": "echo",
+    "kind": "echo",
+    "name": "Echo system",
+    "description": "In-memory system used to test the runtime without any legacy backend.",
+    "sourceHash": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "types": {},
+  "operations": [
+    {
+      "id": "echo.read",
+      "toolName": "echo_read_message",
+      "title": "Read a message",
+      "description": "Returns the message you send. Read-only.",
+      "classification": "read",
+      "classificationSource": "confirmed",
+      "input": [{ "name": "message", "type": { "kind": "string", "maxLength": 200 }, "required": true }],
+      "output": { "kind": "object", "fields": [{ "name": "message", "type": { "kind": "string" } }] },
+      "supportsDryRun": false
+    },
+    {
+      "id": "echo.write",
+      "toolName": "echo_store_message",
+      "title": "Store a message",
+      "description": "Stores a message. Requires approval by a second person.",
+      "classification": "write",
+      "classificationSource": "confirmed",
+      "input": [{ "name": "message", "type": { "kind": "string", "maxLength": 200 }, "required": true }],
+      "output": { "kind": "object", "fields": [{ "name": "documentNumber", "type": { "kind": "string" } }] },
+      "supportsDryRun": true
+    }
+  ]
+}

@@ -1,14 +1,11 @@
-import { join, resolve } from 'node:path';
+import { statePaths } from '@necro/runtime';
 
-/** Local state root (`NECRO_HOME`, default `./.necro`). Never committed. */
-export function necroHome(): string {
-  return resolve(process.env.NECRO_HOME ?? join(process.cwd(), '.necro'));
-}
+export { necroHome } from '@necro/runtime';
 
+/** Lazily resolved so tests can change NECRO_HOME between runs. */
 export const paths = {
-  book: () => join(necroHome(), 'book-of-the-dead'),
-  anchorKey: () => join(necroHome(), 'keys', 'anchor.ed25519.pem'),
-  vaultKeys: () => join(necroHome(), 'keys', 'vault'),
-  approvals: () => join(necroHome(), 'approvals'),
-  killSwitch: () => join(necroHome(), 'kill-switch.json'),
+  book: () => statePaths().book,
+  anchorKey: () => statePaths().anchorKey,
+  approvals: () => statePaths().approvals,
+  killSwitch: () => statePaths().killSwitch,
 };

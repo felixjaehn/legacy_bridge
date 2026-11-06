@@ -1,0 +1,46 @@
+import type { NecroIR, Operation } from '@necro/ir';
+
+export interface InvokeContext {
+  /** Pseudonymous principal on whose behalf the agent acts. Adapters must use their own credentials. */
+  principal: string;
+  correlationId?: string;
+}
+
+export interface InvokeResult {
+  data: unknown;
+  /** Document number in the target system (e.g. SAP condition record) – stored in the audit log. */
+  documentNumber?: string;
+  /** Opaque cursor for the next page, if any. */
+  nextCursor?: string;
+}
+
+/**
+ * The adapter contract – the whole skeleton in three functions.
+ * Adapters never talk to the Gatekeeper or the Book of the Dead; the runtime wraps every call.
+ */
+export interface Adapter {
+  describe(): NecroIR | Promise<NecroIR>;
+  invoke(op: Operation, input: Record<string, unknown>, ctx: InvokeContext): Promise<InvokeResult>;
+  dryRun?(op: Operation, input: Record<string, unknown>, ctx: InvokeContext): Promise<unknown>;
+}
+
+/** In-memory adapter for tests and demos: reads echo, writes are stored with ECHO-<n> document numbers. */
+export class EchoAdapter implements Adapter {
+  readonly stored: unknown[] = [];
+
+  constructor(private readonly ir: NecroIR) {}
+
+  describe(): NecroIR {
+    return this.ir;
+  }
+
+  async invoke(op: Operation, input: Record<string, unknown>): Promise<InvokeResult> {
+    if (op.classification === 'read') return { data: { message: input.message } };
+    this.stored.push(input.message);
+    return { data: { stored: input.message }, documentNumber: `ECHO-${this.stored.length}` };
+  }
+
+  async dryRun(_op: Operation, input: Record<string, unknown>): Promise<unknown> {
+    return { wouldStore: input.message, valid: typeof input.message === 'string' };
+  }
+}

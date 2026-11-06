@@ -1,0 +1,12 @@
+# Tasks: MCP runtime
+
+- [x] 1. Failing tests: tool listing, read/write/blocked flows, both approval paths, architecture test, HTTP auth
+  - _Requirements: 1.1–1.5, 2.1, 2.2, 3.1–3.4, 4.2_
+- [x] 2. Adapter interface + echo adapter
+- [x] 3. `createNecroServerFactory` with Gatekeeper wiring and helper tools
+  - _Requirements: 1.1–1.5, 2.1, 2.2, 3.4_
+- [x] 4. URL elicitation with HMAC request state; text fallback
+  - _Requirements: 3.1–3.3_
+- [x] 5. `TokenRegistry`, HTTP fetch handler with host/origin/audience checks
+  - _Requirements: 4.1–4.3_
+- [x] 6. `necro haunt` (stdio + `--http`), `necro token issue`

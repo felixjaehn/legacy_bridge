@@ -1,0 +1,271 @@
+import {
+  CLIENT_CAPABILITIES_META_KEY,
+  CLIENT_INFO_META_KEY,
+  McpServer,
+  inputRequired,
+  inputResponse,
+  type CallToolResult,
+  type InputRequiredResult,
+  type ServerContext,
+} from '@modelcontextprotocol/server';
+import type { FieldSensitivity } from '@necro/book-of-the-dead';
+import type { GateResult, GateTarget, Principal } from '@necro/gatekeeper';
+import { effectiveClassification, toZodInput, type NecroIR, type Operation } from '@necro/ir';
+import * as z from 'zod/v4';
+import type { Adapter, InvokeContext } from './adapter.ts';
+import type { NecroEnvironment } from './env.ts';
+
+export interface Identity {
+  principal: Principal;
+}
+
+export interface ServerOptions {
+  ir: NecroIR;
+  adapter: Adapter;
+  env: NecroEnvironment;
+  /** Cap for list results (default 200). */
+  maxResults?: number;
+  /** App hook: does this write need a second approver (four-eyes threshold)? */
+  requiresSecondApproval?: (op: Operation, params: Record<string, unknown>) => boolean;
+  /** App hook: evidence shown on the approval screen (data only, never instructions). */
+  evidence?: (op: Operation, params: Record<string, unknown>) => Record<string, unknown> | undefined;
+  serverName?: string;
+}
+
+const AUDIT_PARAMS = ['necro_intent', 'necro_approval_id'] as const;
+
+/**
+ * The only place that touches the adapter's invoke/dry-run functions. The returned target is handed to
+ * Gatekeeper.execute, so no call can reach the legacy system without policy check and audit entry.
+ */
+function makeTarget(op: Operation, adapter: Adapter, ctx: InvokeContext): GateTarget {
+  return {
+    invoke: async (params) => {
+      const r = await adapter.invoke(op, params, ctx);
+      return {
+        data: r.nextCursor ? { items: r.data, nextCursor: r.nextCursor } : r.data,
+        ...(r.documentNumber ? { documentNumber: r.documentNumber } : {}),
+      };
+    },
+    ...(op.supportsDryRun && adapter.dryRun ? { dryRun: (params) => adapter.dryRun!(op, params, ctx) } : {}),
+  };
+}
+// end makeTarget
+
+function capResults(data: unknown, max: number): { data: unknown; truncated: boolean } {
+  if (Array.isArray(data) && data.length > max) return { data: data.slice(0, max), truncated: true };
+  if (data && typeof data === 'object' && Array.isArray((data as { items?: unknown }).items)) {
+    const items = (data as { items: unknown[] }).items;
+    if (items.length > max) return { data: { ...(data as object), items: items.slice(0, max) }, truncated: true };
+  }
+  return { data, truncated: false };
+}
+
+function sensitivityOf(op: Operation): Record<string, FieldSensitivity> {
+  return Object.fromEntries(op.input.map((f) => [f.name, f.sensitivity]));
+}
+
+const ok = (text: string, structured?: Record<string, unknown>): CallToolResult => ({
+  content: [{ type: 'text', text }],
+  ...(structured ? { structuredContent: structured } : {}),
+});
+const fail = (text: string): CallToolResult => ({ content: [{ type: 'text', text }], isError: true });
+
+function clientOf(server: McpServer, ctx: ServerContext): { info: string; supportsUrlElicitation: boolean } {
+  const env = (ctx.mcpReq.envelope ?? {}) as Record<string, unknown>;
+  const caps = (env[CLIENT_CAPABILITIES_META_KEY] ?? server.server.getClientCapabilities() ?? {}) as {
+    elicitation?: { url?: unknown };
+  };
+  const info = (env[CLIENT_INFO_META_KEY] ?? server.server.getClientVersion()) as
+    { name?: string; version?: string } | undefined;
+  return {
+    info: info?.name ? `${info.name}${info.version ? ` ${info.version}` : ''}` : 'unknown client',
+    supportsUrlElicitation: Boolean(caps.elicitation?.url),
+  };
+}
+
+/** Builds a fresh McpServer for one identity. Use with `serveStdio` or `createMcpHandler`. */
+export function createNecroServerFactory(o: ServerOptions): (identity: Identity) => McpServer {
+  const { ir, adapter, env } = o;
+  const maxResults = o.maxResults ?? 200;
+
+  return (identity: Identity) => {
+    const server = new McpServer(
+      { name: o.serverName ?? `necro-${ir.system.id}`, version: '0.1.0' },
+      { requestState: { verify: env.stateCodec.verify } },
+    );
+
+    for (const op of ir.operations) {
+      const classification = effectiveClassification(op);
+      const isWrite = classification !== 'read';
+      let schema = toZodInput(ir, op).extend({
+        necro_intent: z
+          .string()
+          .max(500)
+          .optional()
+          .describe('Why you are calling this tool, in one sentence (recorded in the audit log).'),
+      });
+      if (isWrite) {
+        schema = schema.extend({
+          necro_approval_id: z
+            .string()
+            .optional()
+            .describe('Approval id returned by an earlier call of this tool, once a second person approved it.'),
+        });
+      }
+      const description = [
+        op.description,
+        isWrite
+          ? `\n\n⚠ ${classification.toUpperCase()} operation: it is never executed directly. The first call returns an approval link for a second person; after approval call again with necro_approval_id.`
+          : '',
+        `\n\nSystem: ${ir.system.name}. Every call is recorded in the Book of the Dead.`,
+      ].join('');
+
+      server.registerTool(
+        op.toolName,
+        {
+          title: op.title,
+          description,
+          inputSchema: schema,
+          annotations: {
+            title: op.title,
+            readOnlyHint: !isWrite,
+            destructiveHint: isWrite,
+            idempotentHint: !isWrite,
+            openWorldHint: true,
+          },
+        },
+        async (args: Record<string, unknown>, ctx: ServerContext): Promise<CallToolResult | InputRequiredResult> => {
+          const client = clientOf(server, ctx);
+          const params = Object.fromEntries(
+            Object.entries(args).filter(([k]) => !(AUDIT_PARAMS as readonly string[]).includes(k)),
+          );
+          const state = ctx.mcpReq.requestState<{ approvalId: string }>();
+          const approvalId = state?.approvalId ?? (args.necro_approval_id as string | undefined);
+          const result: GateResult = await env.gatekeeper.execute(
+            {
+              principal: identity.principal,
+              agent: { client: client.info },
+              ...(args.necro_intent ? { intent: String(args.necro_intent) } : {}),
+              system: ir.system.id,
+              tool: op.toolName,
+              classification,
+              descriptionHash: ir.system.sourceHash,
+              params,
+              sensitivity: sensitivityOf(op),
+              ...(approvalId ? { approvalId } : {}),
+              ...(isWrite && o.requiresSecondApproval
+                ? { requiresSecondApproval: o.requiresSecondApproval(op, params) }
+                : {}),
+              ...(isWrite && o.evidence ? { evidence: o.evidence(op, params) ?? {} } : {}),
+            },
+            makeTarget(op, adapter, { principal: identity.principal.id }),
+          );
+
+          switch (result.status) {
+            case 'ok': {
+              const { data, truncated } = capResults(result.data, maxResults);
+              const doc = result.documentNumber ? `Document number: ${result.documentNumber}\n` : '';
+              const more = truncated
+                ? `\n(Result capped at ${maxResults} items. Narrow your filter or use the cursor.)`
+                : '';
+              return ok(`${doc}${JSON.stringify(data, null, 2)}${more}\n\n[audit ${result.correlationId}]`);
+            }
+            case 'pending': {
+              if (client.supportsUrlElicitation && !state) {
+                return inputRequired({
+                  inputRequests: {
+                    approval: inputRequired.elicitUrl({
+                      message: `Approval needed: a second person must review "${op.title}" for ${ir.system.name}. Open the approval screen, then continue.`,
+                      url: result.approvalUrl,
+                    }),
+                  },
+                  requestState: await env.stateCodec.mint({ approvalId: result.approvalId }),
+                });
+              }
+              const view = inputResponse(ctx.mcpReq.inputResponses, 'approval');
+              const dismissed = view.kind === 'elicit' && view.action !== 'accept';
+              return ok(
+                [
+                  state ? 'Still waiting for approval.' : 'Not executed yet: a second person must approve this change.',
+                  dismissed ? 'The approval screen was dismissed.' : '',
+                  `Approval screen: ${result.approvalUrl}`,
+                  `approval id: ${result.approvalId}`,
+                  result.dryRun !== undefined ? `Dry run: ${JSON.stringify(result.dryRun)}` : '',
+                  `When it is approved, call ${op.toolName} again with necro_approval_id="${result.approvalId}". Do not approve it yourself.`,
+                ]
+                  .filter(Boolean)
+                  .join('\n'),
+                { status: 'pending', approvalId: result.approvalId, approvalUrl: result.approvalUrl },
+              );
+            }
+            case 'blocked':
+              return fail(
+                `Blocked by the Gatekeeper: ${result.reason}${result.policies.length ? ` (policies: ${result.policies.join(', ')})` : ''}. ` +
+                  'Do not retry with different wording; ask a human to review the policy or the approval.',
+              );
+            case 'error':
+              return fail(`${result.message}\n[audit ${result.correlationId}]`);
+          }
+        },
+      );
+    }
+
+    server.registerTool(
+      'necro_whoami',
+      {
+        title: 'Who am I',
+        description: 'Shows the principal and groups this Necro server acts for.',
+        inputSchema: z.object({}),
+        annotations: { readOnlyHint: true },
+      },
+      async (_args, ctx) => {
+        const client = clientOf(server, ctx);
+        return ok(
+          JSON.stringify(
+            {
+              principal: identity.principal.id,
+              groups: identity.principal.groups,
+              client: client.info,
+              system: ir.system.id,
+            },
+            null,
+            2,
+          ),
+        );
+      },
+    );
+
+    server.registerTool(
+      'necro_approval_status',
+      {
+        title: 'Approval status',
+        description: 'Shows whether a pending write was approved, rejected or is still waiting.',
+        inputSchema: z.object({ approval_id: z.string().describe('The approval id returned by a write tool') }),
+        annotations: { readOnlyHint: true },
+      },
+      async ({ approval_id }) => {
+        const a = env.approvals.get(approval_id);
+        if (!a || a.principal !== identity.principal.id)
+          return fail(`No approval ${approval_id} for ${identity.principal.id}.`);
+        return ok(
+          JSON.stringify(
+            {
+              status: env.approvals.isExpired(a) && a.status === 'pending' ? 'expired' : a.status,
+              tool: a.tool,
+              approver: a.approver,
+              secondApprover: a.secondApprover,
+              corrections: a.corrections,
+              reason: a.reason,
+              expiresAt: a.expiresAt,
+            },
+            null,
+            2,
+          ),
+        );
+      },
+    );
+
+    return server;
+  };
+}

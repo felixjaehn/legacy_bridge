@@ -1,0 +1,76 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { dirname, join, resolve } from 'node:path';
+import { createRequestStateCodec, type RequestStateCodec } from '@modelcontextprotocol/server';
+import { BookOfTheDead } from '@necro/book-of-the-dead';
+import { ApprovalStore, Gatekeeper, KillSwitch, PolicyEngine } from '@necro/gatekeeper';
+
+/** Local state root (`NECRO_HOME`, default `./.necro`). Never committed. */
+export function necroHome(): string {
+  return resolve(process.env.NECRO_HOME ?? join(process.cwd(), '.necro'));
+}
+
+export function statePaths(home = necroHome()) {
+  return {
+    home,
+    book: join(home, 'book-of-the-dead'),
+    approvals: join(home, 'approvals'),
+    killSwitch: join(home, 'kill-switch.json'),
+    anchorKey: join(home, 'keys', 'anchor.ed25519.pem'),
+    requestStateKey: join(home, 'keys', 'request-state.key'),
+    tokens: join(home, 'tokens.json'),
+    users: join(home, 'users.json'),
+  };
+}
+
+function loadOrCreateSecret(file: string, bytes = 32): Uint8Array {
+  if (existsSync(file)) return new Uint8Array(readFileSync(file));
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  const key = randomBytes(bytes);
+  writeFileSync(file, key, { mode: 0o600 });
+  return new Uint8Array(key);
+}
+
+export interface EnvironmentOptions {
+  home?: string;
+  /** App policy texts (Cedar). Base policies are always added. */
+  policies: string[];
+  /** Base URL of the approval UI, e.g. http://localhost:4747 */
+  approvalBaseUrl: string;
+  approvalTtlMs?: number;
+}
+
+/** Everything a Necro server needs at runtime, wired against one state directory. */
+export class NecroEnvironment {
+  private constructor(
+    readonly paths: ReturnType<typeof statePaths>,
+    readonly book: BookOfTheDead,
+    readonly approvals: ApprovalStore,
+    readonly killSwitch: KillSwitch,
+    readonly engine: PolicyEngine,
+    readonly gatekeeper: Gatekeeper,
+    readonly stateCodec: RequestStateCodec<{ approvalId: string }>,
+    readonly approvalBaseUrl: string,
+  ) {}
+
+  static open(o: EnvironmentOptions): NecroEnvironment {
+    const paths = statePaths(o.home ?? necroHome());
+    const book = BookOfTheDead.open(paths.book);
+    const approvals = new ApprovalStore(paths.approvals, book, o.approvalTtlMs);
+    const killSwitch = new KillSwitch(paths.killSwitch);
+    const engine = PolicyEngine.load({ appPolicies: o.policies });
+    const base = o.approvalBaseUrl.replace(/\/$/, '');
+    const gatekeeper = new Gatekeeper({
+      engine,
+      book,
+      approvals,
+      killSwitch,
+      approvalUrl: (id) => `${base}/approve/${id}`,
+    });
+    const stateCodec = createRequestStateCodec<{ approvalId: string }>({
+      key: loadOrCreateSecret(paths.requestStateKey),
+      ttlSeconds: 24 * 3600,
+    });
+    return new NecroEnvironment(paths, book, approvals, killSwitch, engine, gatekeeper, stateCodec, base);
+  }
+}

@@ -8,6 +8,7 @@ import { paths } from './state.ts';
 
 import { commands, register, stdIo, type Io } from './registry.ts';
 import './gate.ts';
+import './haunt.ts';
 
 export { commands, register, stdIo, type Io };
 
