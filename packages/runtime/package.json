@@ -13,6 +13,7 @@
     "@necro/book-of-the-dead": "workspace:*",
     "@necro/gatekeeper": "workspace:*",
     "@necro/ir": "workspace:*",
+    "@necro/pii-guard": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

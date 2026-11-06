@@ -232,7 +232,8 @@ describe('threat: plaintext secrets', () => {
         vi.restoreAllMocks();
         const all = [...results.map((r) => JSON.stringify(r)), stderr.join(''), stateText(home)].join('\n');
         expect(all).not.toContain(secret);
-        expect(stderr.join('')).toContain('[secret removed]');
+        // Scrubbed first; the PII guard may then pseudonymise the scrubbed echo it already saw in a personal field.
+        expect(stderr.join('')).toMatch(/\[secret removed\]|\[\[TEXT_[0-9a-f]{4,8}\]\]/);
         await closers.pop()!();
         await closers.pop()!();
         forgetSecrets();
@@ -243,18 +244,24 @@ describe('threat: plaintext secrets', () => {
 });
 
 describe('threat: data exfiltration', () => {
-  it('masks personal and secret result fields unless a Cedar policy permits readSensitive', async () => {
+  it('pseudonymises personal and secret result fields unless a Cedar policy permits readSensitive', async () => {
     const { factory, env } = setup();
     const client = await connect(inProcess(factory));
     const r = await client.callTool({ name: 'crm_list_customers', arguments: { city: 'Gloomhaven' } });
     const t = text(r);
     expect(t).not.toContain('Invented Person');
     expect(t).not.toContain('XX00');
-    expect(t).toContain('[masked: personal]');
-    expect(t).toContain('[masked: secret]');
+    expect(t).toMatch(/"name": "\[\[PERSON_[0-9a-f]{4,8}\]\]"/);
+    expect(t).toMatch(/"iban": "\[\[SECRET_[0-9a-f]{4,8}\]\]"|"iban": "\[\[BANK_[0-9a-f]{4,8}\]\]"/);
     expect(t).toContain('Gloomhaven');
     expect(t).not.toContain('key=');
-    expect(env.book.entries().at(-1)!.data).toEqual({ maskedFields: ['iban', 'name', 'note'] });
+    expect(env.book.entries().at(-1)!.data).toEqual({
+      pseudonymised: [
+        { path: '[].iban', label: expect.stringMatching(/^(SECRET|BANK)$/) },
+        { path: '[].name', label: 'PERSON' },
+        { path: '[].note', label: 'TEXT' },
+      ],
+    });
 
     const pii = setup({ policies: [POLICIES, PII_POLICY] });
     const reader = await connect(

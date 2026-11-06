@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
   canonicalJson,
-  redact,
   scrubSecrets,
   scrubText,
   sha256Hex,
@@ -9,9 +8,9 @@ import {
   type Decision,
   type FieldSensitivity,
 } from '@necro/book-of-the-dead';
-import type { Approval, ApprovalStore } from './approvals.ts';
+import { PiiGuard, PlaceholderError, type PseudonymSession, type Replacement } from '@necro/pii-guard';
+import { recordableParams, type Approval, type ApprovalStore } from './approvals.ts';
 import type { KillSwitch } from './kill-switch.ts';
-import { isSensitive, maskResult } from './mask.ts';
 import type { RateLimiter } from './rate-limit.ts';
 import { PolicyEngine, type Action, type GateContext, type Principal } from './policy.ts';
 
@@ -24,10 +23,20 @@ export interface GateCall {
   /** Effective classification from the IR (unknown ⇒ critical). */
   classification: Action;
   descriptionHash?: string;
+  /** Agent's parameters. Placeholders like [[IBAN_20c2]] are resolved only right before the adapter call. */
   params: Record<string, unknown>;
   sensitivity?: Record<string, FieldSensitivity>;
-  /** Sensitivity of result fields (from the IR output type). personal/secret are masked unless Cedar permits readSensitive. */
+  /**
+   * Sensitivity of result fields (from the IR output type). personal/secret values are pseudonymised unless Cedar
+   * permits readSensitive; free-text detectors run on every string regardless.
+   */
   resultSensitivity?: Record<string, FieldSensitivity>;
+  /** Data categories of result fields (placeholder labels, e.g. person-name → PERSON). */
+  resultCategories?: Record<string, string>;
+  /** Data categories of input fields (labels for clear values recorded in the Book of the Dead). */
+  categories?: Record<string, string>;
+  /** Pseudonym session of the caller. Default: the Gatekeeper's PII guard session of the principal. */
+  pii?: PseudonymSession;
   approvalId?: string;
   requiresSecondApproval?: boolean;
   correlationId?: string;
@@ -73,11 +82,36 @@ export interface GatekeeperOptions {
   approvalUrl: (approvalId: string) => string;
   /** Per principal and tool. Rate-limited calls are recorded and blocked. */
   rateLimiter?: RateLimiter;
+  /** Pseudonymisation of results and placeholder resolution. Default: an in-memory guard (always on). */
+  piiGuard?: PiiGuard;
+}
+
+/** Book of the Dead summary of what was pseudonymised: generic paths (`[].iban`) and labels, no values. */
+export function pseudonymisedSummary(replaced: readonly Replacement[]): Array<{ path: string; label: string }> {
+  const seen = new Map<string, { path: string; label: string }>();
+  for (const r of replaced) {
+    const path = r.path.replace(/\[\d+\]/g, '[]');
+    seen.set(`${path}\u0000${r.label}`, { path, label: r.label });
+  }
+  return [...seen.values()].sort((a, b) => a.path.localeCompare(b.path) || a.label.localeCompare(b.label));
+}
+
+/** Pseudonymised text, or a fixed sentence if that fails: a raw legacy message never leaves unchecked. */
+function safeText(pii: PseudonymSession, text: string): string {
+  try {
+    return pii.pseudonymiseText(text).text;
+  } catch {
+    return 'The legacy system returned an error; its message was withheld because it could not be pseudonymised.';
+  }
 }
 
 /** The single path from an MCP tool call to a legacy system. */
 export class Gatekeeper {
-  constructor(private readonly o: GatekeeperOptions) {}
+  readonly piiGuard: PiiGuard;
+
+  constructor(private readonly o: GatekeeperOptions) {
+    this.piiGuard = o.piiGuard ?? new PiiGuard();
+  }
 
   get book(): BookOfTheDead {
     return this.o.book;
@@ -129,6 +163,7 @@ export class Gatekeeper {
     if (limited) decision = { effect: 'deny', policies: ['rate-limit'], reason: limited };
 
     const effectiveParams = approval?.approvedParams ?? call.params;
+    const pii = call.pii ?? this.piiGuard.session(call.principal.id);
     const common = {
       correlationId,
       principal: call.principal.id,
@@ -139,11 +174,15 @@ export class Gatekeeper {
     };
 
     try {
+      // Recorded with placeholders (as the agent sent them) or fingerprints, never with clear personal values.
+      const recorded = pii.pseudonymise(recordableParams(effectiveParams, sensitivity), {
+        ...(call.categories ? { categories: call.categories } : {}),
+      }).data;
       this.o.book.append({
         ...common,
         kind: 'intent',
-        ...(call.intent ? { intent: call.intent } : {}),
-        params: redact(effectiveParams, sensitivity),
+        ...(call.intent ? { intent: pii.pseudonymiseText(call.intent).text } : {}),
+        params: recorded,
         decision,
         ...(approval
           ? {
@@ -169,6 +208,10 @@ export class Gatekeeper {
           return this.outcomeBlocked(common, (e as Error).message, decision.policies);
         }
       }
+      // Placeholders become real values only here, after the approval was consumed and right before the call.
+      const resolved = this.resolveParams(pii, effectiveParams, common, decision.policies);
+      if ('blocked' in resolved) return resolved.blocked;
+      let res: { data: unknown; documentNumber?: string };
       try {
         // Only a consumed write approval is passed on; reads never look approved to the adapter.
         const execution: GateExecution = {
@@ -183,43 +226,44 @@ export class Gatekeeper {
               }
             : {}),
         };
-        const raw = await target.invoke(effectiveParams, execution);
         // Secrets this process loaded never leave it, not even when a legacy system echoes them.
-        const res = scrubSecrets(raw);
-        const resultSensitivity = call.resultSensitivity ?? {};
-        const sensitiveFields = Object.keys(resultSensitivity).filter((k) => isSensitive(resultSensitivity[k]));
-        let data = res.data;
-        let masking: Record<string, unknown> | undefined;
-        if (sensitiveFields.length) {
-          const unmask = this.o.engine.decide({ ...request, action: 'readSensitive' });
-          if (unmask.effect === 'allow') masking = { unmaskedBy: unmask.policies };
-          else {
-            const m = maskResult(data, resultSensitivity);
-            data = m.data;
-            if (m.fields.length) masking = { maskedFields: m.fields };
-          }
-        }
+        res = scrubSecrets(await target.invoke(resolved.params, execution));
+      } catch (e) {
+        const message = safeText(pii, scrubText((e as Error).message ?? String(e)));
+        return this.safeOutcome(common, { status: 'error', message }, { status: 'error', correlationId, message });
+      }
+      const result = {
+        ...(res.documentNumber ? { documentNumber: res.documentNumber } : {}),
+        responseHash: sha256Hex(canonicalJson(res.data ?? null)),
+      };
+      let out: { data: unknown; info?: Record<string, unknown> };
+      try {
+        out = this.protectResult(request, pii, res.data, call);
+      } catch (e) {
+        const message = `The call was executed, but its result was withheld because it could not be pseudonymised: ${(e as Error).message}`;
+        return this.safeOutcome(
+          common,
+          { status: 'error', ...result, message },
+          { status: 'error', correlationId, message },
+        );
+      }
+      try {
         this.o.book.append({
           ...common,
           kind: 'outcome',
-          result: {
-            status: 'ok',
-            ...(res.documentNumber ? { documentNumber: res.documentNumber } : {}),
-            responseHash: sha256Hex(canonicalJson(res.data ?? null)),
-          },
-          ...(masking ? { data: masking } : {}),
+          result: { status: 'ok', ...result },
+          ...(out.info ? { data: out.info } : {}),
         });
-        return {
-          status: 'ok',
-          correlationId,
-          data,
-          ...(res.documentNumber ? { documentNumber: res.documentNumber } : {}),
-          ...(approval ? { approvalId: approval.id } : {}),
-        };
       } catch (e) {
-        const message = scrubText((e as Error).message ?? String(e));
-        return this.safeOutcome(common, { status: 'error', message }, { status: 'error', correlationId, message });
+        return { status: 'error', correlationId, message: `Outcome not recorded: ${(e as Error).message}` };
       }
+      return {
+        status: 'ok',
+        correlationId,
+        data: out.data,
+        ...(res.documentNumber ? { documentNumber: res.documentNumber } : {}),
+        ...(approval ? { approvalId: approval.id } : {}),
+      };
     }
 
     // Denied. If an approval by someone else would make it pass, open (or report) an approval request.
@@ -229,12 +273,23 @@ export class Gatekeeper {
         return this.pendingResult(existingPending, 'Still waiting for approval.', common);
       }
       if (!call.approvalId && this.requestable(request)) {
+        // No human should approve something that cannot run: placeholders must resolve in this session now.
+        const resolved = this.resolveParams(pii, call.params, common, decision.policies);
+        if ('blocked' in resolved) return resolved.blocked;
         let dryRun: unknown;
         if (target.dryRun) {
           try {
-            dryRun = scrubSecrets(await target.dryRun(call.params));
+            dryRun = scrubSecrets(await target.dryRun(resolved.params));
           } catch (e) {
             dryRun = { error: scrubText((e as Error).message) };
+          }
+          try {
+            dryRun = pii.pseudonymise(dryRun, {
+              sensitivity,
+              ...(call.categories ? { categories: call.categories } : {}),
+            }).data;
+          } catch {
+            dryRun = { error: 'The dry-run result was withheld because it could not be pseudonymised.' };
           }
         }
         let created: Approval;
@@ -248,6 +303,7 @@ export class Gatekeeper {
             params: call.params,
             sensitivity,
             requiresSecondApproval: call.requiresSecondApproval ?? false,
+            piiSession: pii.id,
             ...(dryRun !== undefined ? { dryRun } : {}),
             ...(call.evidence ? { evidence: call.evidence } : {}),
           });
@@ -258,6 +314,41 @@ export class Gatekeeper {
       }
     }
     return this.outcomeBlocked(common, decision.reason ?? 'denied', decision.policies);
+  }
+
+  /**
+   * Clear values unless Cedar permits readSensitive. Without the permit every personal/secret field, every known
+   * value and every detector hit becomes a placeholder; with it, the outcome records which policies unmasked what.
+   */
+  private protectResult(
+    request: Parameters<PolicyEngine['decide']>[0],
+    pii: PseudonymSession,
+    data: unknown,
+    call: GateCall,
+  ): { data: unknown; info?: Record<string, unknown> } {
+    const fields = { sensitivity: call.resultSensitivity ?? {}, categories: call.resultCategories ?? {} };
+    const unmask = this.o.engine.decide({ ...request, action: 'readSensitive' });
+    if (unmask.effect === 'allow')
+      return pii.scan(data, fields).length ? { data, info: { unmaskedBy: unmask.policies } } : { data };
+    const p = pii.pseudonymise(data, fields);
+    return p.replaced.length ? { data: p.data, info: { pseudonymised: pseudonymisedSummary(p.replaced) } } : { data };
+  }
+
+  private resolveParams(
+    pii: PseudonymSession,
+    params: Record<string, unknown>,
+    common: { correlationId: string; principal: string; tool: string; system: string },
+    policies: string[],
+  ): { params: Record<string, unknown> } | { blocked: GateResult } {
+    try {
+      return { params: pii.resolve(params).data };
+    } catch (e) {
+      const reason =
+        e instanceof PlaceholderError
+          ? e.message
+          : `The placeholders in the parameters could not be resolved (${(e as Error).message}). Try again later or ask a human to enter the values.`;
+      return { blocked: this.outcomeBlocked(common, reason, [...policies, 'pii-guard']) };
+    }
   }
 
   /** Would the request pass with a valid approval by other people? Evaluated by Cedar, not duplicated in code. */

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { join } from 'node:path';
 import type { BookOfTheDead, FieldSensitivity } from '@necro/book-of-the-dead';
 import { redact } from '@necro/book-of-the-dead';
+import { PLACEHOLDER_RE, fingerprintPii, findPlaceholders } from '@necro/pii-guard';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'consumed';
 
@@ -30,6 +31,8 @@ export interface Approval {
   expiresAt: string;
   /** Free-form evidence for the approval screen (e.g. mail quote, checks). Data, never instructions. */
   evidence?: Record<string, unknown>;
+  /** PII guard session that minted the placeholders in `params` (for an audited reveal on the approval screen). */
+  piiSession?: string;
 }
 
 export interface Verdict {
@@ -40,6 +43,22 @@ export interface Verdict {
 }
 
 const ID_RE = /^[0-9a-f-]{36}$/;
+
+/** True if a value is a string made only of placeholders (and whitespace), e.g. "[[IBAN_20c2]]". */
+const onlyPlaceholders = (v: unknown): boolean =>
+  typeof v === 'string' && findPlaceholders(v).length > 0 && v.replace(PLACEHOLDER_RE, '').trim() === '';
+
+/**
+ * Parameters as they may enter the Book of the Dead: placeholders stay as the agent sent them (they carry no
+ * clear value), other personal/secret fields become fingerprints.
+ */
+export function recordableParams(
+  params: Record<string, unknown>,
+  sensitivity: Record<string, FieldSensitivity | undefined>,
+): Record<string, unknown> {
+  const kept = Object.keys(params).filter((k) => onlyPlaceholders(params[k]));
+  return redact(params, { ...sensitivity, ...Object.fromEntries(kept.map((k) => [k, undefined])) });
+}
 
 /** Redacts sensitive fields wherever they appear as keys in a nested value (e.g. a dry-run result echoing params). */
 export function redactDeep(value: unknown, sensitivity: Record<string, FieldSensitivity>): unknown {
@@ -177,16 +196,15 @@ export class ApprovalStore {
   }
 
   private record(a: Approval, message: string): void {
-    // Corrections go into the chain with the same redaction as parameters (no PII in the chain).
+    // Corrections go into the chain with the same redaction as parameters (no PII in the chain): placeholders
+    // stay, other sensitive values become fingerprints, detector hits in any string too.
     const corrections = a.corrections.map((c) => {
-      const r = redact(
-        { proposed: c.proposed, approved: c.approved },
-        {
-          proposed: a.sensitivity[c.field],
-          approved: a.sensitivity[c.field],
-        },
-      );
-      return { field: c.field, proposed: r.proposed, approved: r.approved };
+      const s = { [c.field]: a.sensitivity[c.field] };
+      return fingerprintPii({
+        field: c.field,
+        proposed: recordableParams({ [c.field]: c.proposed }, s)[c.field],
+        approved: recordableParams({ [c.field]: c.approved }, s)[c.field],
+      });
     });
     const corrected = corrections.length
       ? `; ${corrections
@@ -201,15 +219,15 @@ export class ApprovalStore {
       principal: a.principal,
       tool: a.tool,
       system: a.system,
-      params: redact(a.approvedParams ?? a.params, a.sensitivity),
+      params: fingerprintPii(recordableParams(a.approvedParams ?? a.params, a.sensitivity)),
       approval: {
         id: a.id,
         status: a.status === 'consumed' ? 'approved' : a.status,
         ...(a.approver ? { approver: a.approver } : {}),
         ...(a.decidedAt ? { at: a.decidedAt } : {}),
-        ...(a.dryRun !== undefined ? { dryRun: redactDeep(a.dryRun, a.sensitivity) } : {}),
+        ...(a.dryRun !== undefined ? { dryRun: fingerprintPii(redactDeep(a.dryRun, a.sensitivity)) } : {}),
         ...(corrections.length ? { corrections } : {}),
-        ...(a.reason ? { reason: a.reason } : {}),
+        ...(a.reason ? { reason: fingerprintPii(a.reason) } : {}),
       },
       data: {
         message: `${message}${corrected}`,

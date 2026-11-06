@@ -96,12 +96,21 @@ export class BookOfTheDead {
   readonly file: string;
   readonly anchorsFile: string;
   private readonly lockFile: string;
+  private readonly filters: Array<(e: EntryInput) => EntryInput> = [];
 
   private constructor(dir: string) {
     this.dir = dir;
     this.file = join(dir, 'chain.jsonl');
     this.anchorsFile = join(dir, 'anchors.jsonl');
     this.lockFile = join(dir, 'chain.lock');
+  }
+
+  /**
+   * Adds a filter that every entry passes before it is hashed and written, e.g. the PII guard replacing clear
+   * personal values. Filters may only remove information; they run after the secret scrub.
+   */
+  addFilter(filter: (e: EntryInput) => EntryInput): void {
+    this.filters.push(filter);
   }
 
   /** Opens (and, unless readOnly, creates) a book in `dir`. */
@@ -126,7 +135,9 @@ export class BookOfTheDead {
     try {
       const head = this.readHead();
       // Secrets this process loaded never enter the chain, whatever field they hide in (security rule 6).
-      const clean = scrubSecrets(input);
+      let clean = scrubSecrets(input);
+      // Further filters (the PII guard) run before hashing; if one throws, nothing is written (fail-closed).
+      for (const f of this.filters) clean = f(clean);
       const base: Omit<Entry, 'hash'> = {
         ...clean,
         ...(clean.intent ? { intent: clean.intent.slice(0, INTENT_MAX) } : {}),

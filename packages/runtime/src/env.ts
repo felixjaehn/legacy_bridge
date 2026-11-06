@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { createRequestStateCodec, type RequestStateCodec } from '@modelcontextprotocol/server';
-import { BookOfTheDead } from '@necro/book-of-the-dead';
+import { BookOfTheDead, PiiVault } from '@necro/book-of-the-dead';
 import {
   ApprovalStore,
   DEFAULT_RATE_LIMIT,
@@ -12,6 +12,7 @@ import {
   RateLimiter,
   type RateLimitOptions,
 } from '@necro/gatekeeper';
+import { PiiGuard, VaultMappingStore } from '@necro/pii-guard';
 
 /** Local state root (`NECRO_HOME`, default `./.necro`). Never committed. */
 export function necroHome(): string {
@@ -26,6 +27,9 @@ export function statePaths(home = necroHome()) {
     killSwitch: join(home, 'kill-switch.json'),
     anchorKey: join(home, 'keys', 'anchor.ed25519.pem'),
     requestStateKey: join(home, 'keys', 'request-state.key'),
+    /** PII vault (per-subject AES-256-GCM keys) and placeholder index of the PII guard. */
+    pii: join(home, 'pii'),
+    piiGuardKey: join(home, 'keys', 'pii-guard.key'),
     tokens: join(home, 'tokens.json'),
     users: join(home, 'users.json'),
   };
@@ -61,11 +65,19 @@ export class NecroEnvironment {
     readonly gatekeeper: Gatekeeper,
     readonly stateCodec: RequestStateCodec<{ approvalId: string }>,
     readonly approvalBaseUrl: string,
+    /** Pseudonymisation of everything that leaves the Gatekeeper; always on (no option turns it off). */
+    readonly piiGuard: PiiGuard,
   ) {}
 
   static open(o: EnvironmentOptions): NecroEnvironment {
     const paths = statePaths(o.home ?? necroHome());
     const book = BookOfTheDead.open(paths.book);
+    const piiGuard = new PiiGuard({
+      store: new VaultMappingStore(paths.pii, new PiiVault(paths.pii)),
+      key: loadOrCreateSecret(paths.piiGuardKey),
+    });
+    // Last line of defence: no clear value the guard has seen is ever written to the chain.
+    book.addFilter(piiGuard.bookFilter);
     const approvals = new ApprovalStore(paths.approvals, book, o.approvalTtlMs);
     const killSwitch = new KillSwitch(paths.killSwitch);
     const engine = PolicyEngine.load({ appPolicies: o.policies });
@@ -75,6 +87,7 @@ export class NecroEnvironment {
       book,
       approvals,
       killSwitch,
+      piiGuard,
       approvalUrl: (id) => `${base}/approve/${id}`,
       ...(o.rateLimit === false ? {} : { rateLimiter: new RateLimiter(o.rateLimit ?? DEFAULT_RATE_LIMIT) }),
     });
@@ -82,6 +95,6 @@ export class NecroEnvironment {
       key: loadOrCreateSecret(paths.requestStateKey),
       ttlSeconds: 24 * 3600,
     });
-    return new NecroEnvironment(paths, book, approvals, killSwitch, engine, gatekeeper, stateCodec, base);
+    return new NecroEnvironment(paths, book, approvals, killSwitch, engine, gatekeeper, stateCodec, base, piiGuard);
   }
 }

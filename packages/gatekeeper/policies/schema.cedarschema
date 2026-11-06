@@ -23,7 +23,8 @@ type GateContext = {
   writesKilled: Bool,
 };
 
-// readSensitive: may this principal see personal/secret result fields unmasked? Default deny.
+// readSensitive: may this principal receive clear personal/secret values instead of PII guard pseudonyms
+// (placeholders like [[IBAN_20c2]])? Default deny.
 action read, write, critical, readSensitive appliesTo {
   principal: [User],
   resource: [Tool],

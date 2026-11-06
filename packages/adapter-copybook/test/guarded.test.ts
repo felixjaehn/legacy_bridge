@@ -33,7 +33,7 @@ describe('copybook adapter behind the Gatekeeper', () => {
     expect(ir.operations.map((o) => effectiveClassification(o))).toEqual(['read', 'read']);
   });
 
-  it('masks bank details and contact data of customer 1000 and keeps them out of the Book of the Dead', async () => {
+  it('pseudonymises bank details and contact data of customer 1000 and keeps them out of the Book of the Dead', async () => {
     const { env, run } = setup();
     const r = await run({
       op: op('get'),
@@ -52,7 +52,7 @@ describe('copybook adapter behind the Gatekeeper', () => {
       '+99 555 0100 13',
     ])
       expect(json, secret).not.toContain(secret);
-    expect(json).toContain('[masked: personal]');
+    expect(json).toMatch(/\[\[(PERSON|IBAN|BANK|EMAIL|PHONE|CONTACT|PII)_[0-9a-f]{4,8}\]\]/);
     expect(env.book.entries().map((e) => e.kind)).toEqual(['intent', 'outcome']);
     expect(JSON.stringify(env.book.entries())).not.toContain('XX13GHOST');
   });

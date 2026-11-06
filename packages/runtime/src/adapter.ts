@@ -1,4 +1,5 @@
 import type { NecroIR, Operation } from '@necro/ir';
+import type { KnownValueSet } from '@necro/pii-guard';
 
 export interface InvokeContext {
   /** Pseudonymous principal on whose behalf the agent acts. Adapters must use their own credentials. */
@@ -27,6 +28,11 @@ export interface Adapter {
   describe(): NecroIR | Promise<NecroIR>;
   invoke(op: Operation, input: Record<string, unknown>, ctx: InvokeContext): Promise<InvokeResult>;
   dryRun?(op: Operation, input: Record<string, unknown>, ctx: InvokeContext): Promise<unknown>;
+  /**
+   * Optional: values the adapter knows to be personal data (e.g. names of a master data file), per data subject.
+   * The PII guard pseudonymises them wherever they appear, also inside free text.
+   */
+  knownValues?(): KnownValueSet[] | Promise<KnownValueSet[]>;
 }
 
 /** In-memory adapter for tests and demos: reads echo, writes are stored with ECHO-<n> document numbers. */

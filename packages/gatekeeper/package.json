@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@cedar-policy/cedar-wasm": "4.14.0",
-    "@necro/book-of-the-dead": "workspace:*"
+    "@necro/book-of-the-dead": "workspace:*",
+    "@necro/pii-guard": "workspace:*"
   }
 }

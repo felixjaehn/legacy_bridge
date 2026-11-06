@@ -13,12 +13,15 @@ import type { GateResult, GateTarget, Principal } from '@necro/gatekeeper';
 import {
   effectiveClassification,
   effectiveSensitivity,
+  inferField,
   operationFields,
   stricterSensitivity,
   toZodInput,
+  type Field,
   type NecroIR,
   type Operation,
 } from '@necro/ir';
+import type { KnownValueSet, PseudonymSession } from '@necro/pii-guard';
 import * as z from 'zod/v4';
 import type { Adapter, InvokeContext } from './adapter.ts';
 import type { NecroEnvironment } from './env.ts';
@@ -39,10 +42,17 @@ export interface ServerOptions {
   requiresSecondApproval?: (op: Operation, params: Record<string, unknown>) => boolean;
   /** App hook: evidence shown on the approval screen (data only, never instructions). */
   evidence?: (op: Operation, params: Record<string, unknown>) => Record<string, unknown> | undefined;
+  /** Values known to be personal data, per data subject; pseudonymised wherever they appear (see also Adapter.knownValues). */
+  knownValues?: KnownValueSet[];
   serverName?: string;
 }
 
 const AUDIT_PARAMS = ['necro_intent', 'necro_approval_id'] as const;
+
+/** Told to the agent in every tool description, so it passes placeholders back instead of guessing values. */
+export const PLACEHOLDER_NOTE =
+  'Personal data in results is pseudonymised: values like [[IBAN_20c2]] or [[PERSON_7f3a]] are placeholders. ' +
+  'Pass them back unchanged as arguments; the Gatekeeper resolves them only right before the call (after approval for writes).';
 
 /**
  * The only place that touches the adapter's invoke/dry-run functions. The returned target is handed to
@@ -78,11 +88,13 @@ export interface OperationCall {
   requiresSecondApproval?: boolean;
   /** Evidence shown on the approval screen (data only, never instructions). */
   evidence?: Record<string, unknown>;
+  /** Pseudonym session of the caller. Default: the environment's PII guard session of the principal. */
+  pii?: PseudonymSession;
 }
 
 /**
  * Runs IR operations through the Gatekeeper. Apps that add their own tools (e.g. Price Ghost) use this instead of
- * the adapter, so every call keeps the policy check, the approval and the two audit entries.
+ * the adapter, so every call keeps the policy check, the approval, the two audit entries and the PII guard.
  */
 export function createOperationRunner(o: {
   ir: NecroIR;
@@ -104,7 +116,10 @@ export function createOperationRunner(o: {
         descriptionHash: ir.system.sourceHash,
         params: call.params,
         sensitivity: sensitivityOf(call.op),
+        categories: categoriesOf(call.op.input),
         resultSensitivity: outputSensitivity(ir, call.op),
+        resultCategories: outputCategories(ir, call.op),
+        pii: call.pii ?? env.piiGuard.session(call.principal.id),
         ...(call.approvalId ? { approvalId: call.approvalId } : {}),
         ...(isWrite && call.requiresSecondApproval !== undefined
           ? { requiresSecondApproval: call.requiresSecondApproval }
@@ -143,6 +158,22 @@ export function outputSensitivity(ir: NecroIR, op: Operation): Record<string, Fi
   return out;
 }
 
+const categoryOf = (f: Field): string => f.category ?? inferField(f.name, f.title, f.type).category;
+
+function categoriesOf(fields: readonly Field[]): Record<string, string> {
+  return Object.fromEntries(fields.map((f) => [f.name, categoryOf(f)]));
+}
+
+/** Data category of every field name in the output type (first specific category wins); drives placeholder labels. */
+export function outputCategories(ir: NecroIR, op: Operation): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const { field } of operationFields(ir, { input: [], output: op.output })) {
+    const c = categoryOf(field);
+    if (!out[field.name] || out[field.name] === 'other') out[field.name] = c;
+  }
+  return out;
+}
+
 // Last line of defence: no tool result carries a secret this process loaded.
 const ok = (text: string, structured?: Record<string, unknown>): CallToolResult => ({
   content: [{ type: 'text', text: scrubText(text) }],
@@ -169,6 +200,12 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
   const { ir, adapter, env } = o;
   const maxResults = o.maxResults ?? 200;
   const run = createOperationRunner({ ir, adapter, env });
+  // Known values are registered once per factory; every tool call waits for it (fail-closed if it failed).
+  const knownValuesReady = (async () => {
+    for (const set of o.knownValues ?? []) env.piiGuard.registerKnownValues(set.subject, set.values);
+    for (const set of (await adapter.knownValues?.()) ?? []) env.piiGuard.registerKnownValues(set.subject, set.values);
+  })();
+  knownValuesReady.catch((e: unknown) => log(`necro: known values could not be registered: ${(e as Error).message}`));
 
   return (identity: Identity) => {
     const server = new McpServer(
@@ -200,6 +237,7 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
           ? `\n\n⚠ ${classification.toUpperCase()} operation: it is never executed directly. The first call returns an approval link for a second person; after approval call again with necro_approval_id.`
           : '',
         `\n\nSystem: ${ir.system.name}. Every call is recorded in the Book of the Dead.`,
+        `\n\n${PLACEHOLDER_NOTE}`,
       ].join('');
 
       server.registerTool(
@@ -217,6 +255,14 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
           },
         },
         async (args: Record<string, unknown>, ctx: ServerContext): Promise<CallToolResult | InputRequiredResult> => {
+          try {
+            await knownValuesReady;
+          } catch (e) {
+            return fail(
+              `Not executed: the known personal values for ${ir.system.name} could not be registered (${(e as Error).message}). ` +
+                'Ask an administrator to fix the knownValues configuration and restart the server.',
+            );
+          }
           const client = clientOf(server, ctx);
           const params = Object.fromEntries(
             Object.entries(args).filter(([k]) => !(AUDIT_PARAMS as readonly string[]).includes(k)),
@@ -328,6 +374,14 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
         const a = env.approvals.get(approval_id);
         if (!a || a.principal !== identity.principal.id)
           return fail(`No approval ${approval_id} for ${identity.principal.id}.`);
+        // Corrections a human typed are clear values: the agent only ever sees them as placeholders.
+        const pii = env.piiGuard.session(identity.principal.id);
+        const corrections = a.corrections.map((c) => {
+          const info = {
+            sensitivity: { proposed: a.sensitivity[c.field], approved: a.sensitivity[c.field] },
+          };
+          return { field: c.field, ...pii.pseudonymise({ proposed: c.proposed, approved: c.approved }, info).data };
+        });
         return ok(
           JSON.stringify(
             {
@@ -335,8 +389,8 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
               tool: a.tool,
               approver: a.approver,
               secondApprover: a.secondApprover,
-              corrections: a.corrections,
-              reason: a.reason,
+              corrections,
+              reason: a.reason === undefined ? undefined : pii.pseudonymiseText(a.reason).text,
               expiresAt: a.expiresAt,
             },
             null,

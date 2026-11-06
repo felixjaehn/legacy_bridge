@@ -1,7 +1,8 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BookOfTheDead } from '@necro/book-of-the-dead';
+import { PiiGuard } from '@necro/pii-guard';
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -10,7 +11,7 @@ import {
   KillSwitch,
   PolicyEngine,
   RateLimiter,
-  maskResult,
+  pseudonymisedSummary,
   type GateCall,
 } from '../src/index.ts';
 
@@ -69,30 +70,51 @@ describe('threat: too broad rights', () => {
   });
 });
 
-describe('result masking', () => {
-  it('masks personal/secret keys at any depth and keeps the rest', () => {
-    const r = maskResult(
+describe('result pseudonymisation (replaces the old "[masked: …]" masking)', () => {
+  it('replaces personal/secret keys at any depth with placeholders and keeps the rest', () => {
+    const s = new PiiGuard().openSession();
+    const r = s.pseudonymise(
       { items: [{ name: 'A', nested: { iban: 'X' }, city: 'C' }], name: '' },
-      { name: 'personal', iban: 'secret' },
+      { sensitivity: { name: 'personal', iban: 'secret' } },
     );
     expect(r.data).toEqual({
-      items: [{ name: '[masked: personal]', nested: { iban: '[masked: secret]' }, city: 'C' }],
+      items: [
+        {
+          name: expect.stringMatching(/^\[\[PII_[0-9a-f]{4}\]\]$/),
+          nested: { iban: expect.stringMatching(/^\[\[SECRET_/) },
+          city: 'C',
+        },
+      ],
       name: '',
     });
-    expect(r.fields).toEqual(['iban', 'name']);
+    expect(pseudonymisedSummary(r.replaced)).toEqual([
+      { path: 'items[].name', label: 'PII' },
+      { path: 'items[].nested.iban', label: 'SECRET' },
+    ]);
   });
 
-  it('the Gatekeeper returns masked data and records which fields it masked', async () => {
+  it('the Gatekeeper returns placeholders and records which paths it pseudonymised, never the values', async () => {
     const { gate, book } = setup();
     const r = await gate.execute(
-      call({ resultSensitivity: { name: 'personal', iban: 'secret', city: 'internal' } }),
+      call({
+        resultSensitivity: { name: 'personal', iban: 'secret', city: 'internal' },
+        resultCategories: { name: 'person-name', iban: 'bank-account' },
+      }),
       target(),
     );
     expect(r).toMatchObject({
       status: 'ok',
-      data: [{ name: '[masked: personal]', iban: '[masked: secret]', city: 'Gloomhaven' }],
+      data: [
+        { name: expect.stringMatching(/^\[\[PERSON_/), iban: expect.stringMatching(/^\[\[BANK_/), city: 'Gloomhaven' },
+      ],
     });
-    expect(book.entries().at(-1)!.data).toEqual({ maskedFields: ['iban', 'name'] });
+    expect(book.entries().at(-1)!.data).toEqual({
+      pseudonymised: [
+        { path: '[].iban', label: 'BANK' },
+        { path: '[].name', label: 'PERSON' },
+      ],
+    });
+    expect(readFileSync(book.file, 'utf8')).not.toMatch(/Invented|XX00/);
   });
 });
 

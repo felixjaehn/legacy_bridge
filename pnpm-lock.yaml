@@ -259,6 +259,9 @@ importers:
       '@necro/book-of-the-dead':
         specifier: workspace:*
         version: link:../book-of-the-dead
+      '@necro/pii-guard':
+        specifier: workspace:*
+        version: link:../pii-guard
 
   packages/generator:
     dependencies:
@@ -294,6 +297,15 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  packages/pii-guard:
+    dependencies:
+      '@necro/book-of-the-dead':
+        specifier: workspace:*
+        version: link:../book-of-the-dead
+      '@necro/ir':
+        specifier: workspace:*
+        version: link:../ir
+
   packages/runtime:
     dependencies:
       '@hono/node-server':
@@ -311,6 +323,9 @@ importers:
       '@necro/ir':
         specifier: workspace:*
         version: link:../ir
+      '@necro/pii-guard':
+        specifier: workspace:*
+        version: link:../pii-guard
       zod:
         specifier: ^4.6.7
         version: 4.6.7

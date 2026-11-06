@@ -173,4 +173,18 @@ describe('PII vault and redaction (Req 5, 6)', () => {
     expect(out.password).toMatch(/^\[redacted/);
     expect(JSON.stringify(out)).not.toMatch(/DE8937|hunter2/);
   });
+
+  it('runs entry filters before hashing and writes nothing if a filter fails (fail-closed)', () => {
+    const book = BookOfTheDead.open(fresh());
+    book.addFilter((e) => ({ ...e, intent: e.intent?.replace('Jane Doe', '[pii PERSON removed]') }));
+    book.append({ kind: 'intent', correlationId: 'f1', intent: 'Pay Jane Doe' });
+    expect(readFileSync(book.file, 'utf8')).not.toContain('Jane Doe');
+    expect(book.entries()[0]!.intent).toBe('Pay [pii PERSON removed]');
+    book.addFilter(() => {
+      throw new Error('vault unavailable');
+    });
+    expect(() => book.append({ kind: 'intent', correlationId: 'f2' })).toThrow(/vault unavailable/);
+    expect(book.entries()).toHaveLength(1);
+    expect(book.verify().ok).toBe(true);
+  });
 });
