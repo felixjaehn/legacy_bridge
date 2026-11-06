@@ -38,7 +38,15 @@ const ir: NecroIR = NecroIRSchema.parse({
   types: {
     Customer: {
       kind: 'object',
-      fields: [field('id'), field('name', 'personal'), field('iban', 'secret'), field('city'), field('note')],
+      // city: a human confirmed it as internal (otherwise "city" infers as address/personal);
+      // note: free text, inferred with low confidence and therefore treated as personal.
+      fields: [
+        field('id'),
+        field('name', 'personal'),
+        field('iban', 'secret'),
+        { ...field('city'), sensitivitySource: 'confirmed' },
+        field('note'),
+      ],
     },
   },
   operations: [
@@ -245,7 +253,8 @@ describe('threat: data exfiltration', () => {
     expect(t).toContain('[masked: personal]');
     expect(t).toContain('[masked: secret]');
     expect(t).toContain('Gloomhaven');
-    expect(env.book.entries().at(-1)!.data).toEqual({ maskedFields: ['iban', 'name'] });
+    expect(t).not.toContain('key=');
+    expect(env.book.entries().at(-1)!.data).toEqual({ maskedFields: ['iban', 'name', 'note'] });
 
     const pii = setup({ policies: [POLICIES, PII_POLICY] });
     const reader = await connect(
@@ -284,6 +293,7 @@ describe('threat: data exfiltration', () => {
       name: 'personal',
       iban: 'secret',
       city: 'internal',
+      note: 'personal',
     });
   });
 });
@@ -315,7 +325,10 @@ describe('threat: confused deputy / token passthrough', () => {
     });
     await client.callTool({ name: 'crm_list_customers', arguments: { city: 'Gloomhaven' } });
     expect(adapter.calls).toHaveLength(1);
-    expect(adapter.calls[0]!.ctx).toEqual({ principal: 'alice', correlationId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(adapter.calls[0]!.ctx).toEqual({
+      principal: 'alice',
+      correlationId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    });
     expect(JSON.stringify(adapter.calls)).not.toContain(token);
   });
 });

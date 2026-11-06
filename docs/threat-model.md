@@ -120,3 +120,16 @@ Book of the Dead, fail-closed). The runtime forwards it as `ctx.approval`; reads
 | A failed BAPI leaves a half-written change or is reported as success | RETURN types E/A/X stop the call, roll back, commit nothing and become a failed outcome with the message text; BAPI and commit share one session that discards uncommitted work on close | `adapter.test.ts` "RETURN type E on a write: rollback, nothing committed"; `guarded.test.ts` "records a RETURN type E after approval as a failed outcome" |
 | One approval commits twice | Approvals are single use (consumed) | `guarded.test.ts` "… commits once" (second call blocked) |
 | SAP NW RFC SDK or credentials in the repo (rules 6, 9) | Only the in-memory Ghost SAP transport is committed; a real transport is a local module, credentials come from `secret` (env or keychain) | design in `.kiro/specs/rfc-adapter/design.md`; submission guard |
+
+## Data understanding (`packages/ir`, `packages/generator`, data-understanding spec)
+
+| Threat | Control | Test |
+| --- | --- | --- |
+| A personal field slips through because its name is ambiguous (rule 5, rule 10 "unknown means strict") | Every field gets a `category`, a `confidence` and a `sensitivitySource`; `effectiveSensitivity` is never weaker than a fresh inference and lifts every inferred field below confidence 0.6 (bare `name`, free text) to `personal`; the runtime masks and redacts by the effective sensitivity | `packages/ir/test/semantics.test.ts` PBTs "never weaker than the stored sensitivity; low-confidence inferred fields are at least personal", "personal-looking names stay personal or stricter"; `packages/runtime/test/threats.test.ts` "masks personal and secret result fields" (free-text `note` masked) |
+| The new heuristic is weaker than the old one | The legacy regexes stay as a safety net inside `inferField` | `semantics.test.ts` PBT "never weaker than the old heuristic" |
+| An agent relaxes a field's sensitivity (rule 2 analogue: never decide alone) | Proposals are strict Zod and never change the IR; only `confirmField` by a non-agent person sets `sensitivitySource: "confirmed"`; accepting a proposal that lowers the sensitivity is refused, a relaxation must be typed explicitly; the `field-semantics-confirmed` event ("agent proposed X, human set Y") is written before the files (fail-closed); a changed field (name/type) drops its confirmation | `packages/generator/test/field-enrichment.test.ts`; `packages/cli/test/enrich.test.ts` "field confirms a field as a human" |
+| The data map shows rights that the engine would not grant (or hides real ones) | The policy column comes from the real Cedar engine (`probePermits`) per principal named in a permit head, in the best case for writes; forbids and default deny apply | `packages/gatekeeper/test/probe.test.ts` |
+
+Residual risk: a declared sensitivity (OData `sap:semantics`, `xs:appinfo`, RFC `sensitivity`) is trusted as the
+description author's statement. A description that declares an IBAN `public` is honoured; the data map and the
+Auditor agent make such declarations visible.

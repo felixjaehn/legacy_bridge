@@ -4,7 +4,7 @@
  */
 import { XMLParser } from 'fast-xml-parser';
 import {
-  guessSensitivity,
+  inferredSemantics,
   NecroIRSchema,
   sha256,
   type Classification,
@@ -376,9 +376,11 @@ class Xsd {
     const doc = oneLine(text(annotation?.documentation));
     const appinfo = annotation?.appinfo as Node | undefined;
     const declared = oneLine(text(appinfo?.sensitivity)) as Sensitivity;
-    const sensitivity = (SENSITIVITIES as readonly string[]).includes(declared)
-      ? declared
-      : guessSensitivity(name, doc);
+    const inferred = inferredSemantics(name, doc, r.type);
+    // xs:appinfo/sensitivity is declared by the description author and wins over the inference.
+    const semantics = (SENSITIVITIES as readonly string[]).includes(declared)
+      ? { ...inferred, sensitivity: declared, sensitivitySource: 'declared' as const }
+      : inferred;
     const maxOccurs = attr(e, 'maxOccurs') ?? '1';
     const minOccurs = Number(attr(e, 'minOccurs') ?? '1');
     const many = maxOccurs === 'unbounded' || Number(maxOccurs) > 1;
@@ -392,7 +394,7 @@ class Xsd {
       type,
       required: !optional && minOccurs >= 1,
       key: false,
-      sensitivity,
+      ...semantics,
     };
     if (r.constraint) Object.defineProperty(f, 'constraint', { value: r.constraint, enumerable: false });
     return f;

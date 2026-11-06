@@ -6,7 +6,7 @@
  */
 import { basename } from 'node:path';
 import {
-  guessSensitivity,
+  inferredSemantics,
   NecroIRSchema,
   sha256,
   SENSITIVITIES,
@@ -430,10 +430,13 @@ function toFields(items: LayoutItem[], entries: Entry[], inherited: Sensitivity)
   items.forEach((it, idx) => {
     if (!it.field) return;
     const e = entries[idx]!;
-    const sensitivity = stricter(guessSensitivity(it.field, it.name), inherited);
+    const elementary = it.children ? undefined : elementaryType(it);
+    const inferred = inferredSemantics(it.field, it.name, elementary);
+    // A group's sensitivity is inherited by its children (strictest wins).
+    const sensitivity = stricter(inferred.sensitivity, inherited);
     let type: TypeRef = it.children
       ? { kind: 'object', fields: toFields(it.children, e.children, sensitivity) }
-      : elementaryType(it);
+      : elementary!;
     if (it.occurs) type = { kind: 'array', items: type, maxItems: it.occurs };
     const shared = it.redefines !== undefined || items.some((s) => s.redefines === it.name);
     fields.push({
@@ -443,6 +446,7 @@ function toFields(items: LayoutItem[], entries: Entry[], inherited: Sensitivity)
       type,
       required: !shared,
       key: false,
+      ...inferred,
       sensitivity,
     });
   });

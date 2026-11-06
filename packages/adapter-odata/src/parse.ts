@@ -5,6 +5,7 @@
 import { XMLParser } from 'fast-xml-parser';
 import {
   guessSensitivity,
+  inferField,
   NecroIRSchema,
   sha256,
   type Field,
@@ -86,6 +87,8 @@ interface Ctx {
   version: '2' | '4';
   complex: Map<string, Xml>;
   entities: Map<string, Xml>;
+  /** Property node → the properties of its entity/complex type (to resolve sap:unit links). */
+  siblings: WeakMap<Xml, Xml[]>;
 }
 
 const local = (qualified: string) =>
@@ -160,10 +163,55 @@ function edmType(p: Xml, ctx: Ctx): { type: TypeRef; note?: string } {
   return collection ? { type: { kind: 'array', items: r.type }, ...(r.note ? { note: r.note } : {}) } : r;
 }
 
+/** V4 `Org.OData.Measures.V1.ISOCurrency|Unit` annotation with a Path, inline on the property. */
+function v4Measure(p: Xml): { term: 'currency' | 'unit'; path: string } | undefined {
+  for (const a of arr<Xml>(p.Annotation)) {
+    const term = attr(a, 'Term') ?? '';
+    const path = attr(a, 'Path');
+    if (!path) continue;
+    if (term.endsWith('Measures.V1.ISOCurrency')) return { term: 'currency', path };
+    if (term.endsWith('Measures.V1.Unit')) return { term: 'unit', path };
+  }
+  return undefined;
+}
+
+/** sap:unit (V2) or Measures (V4): which sibling holds the currency or unit of this value. */
+function unitLink(p: Xml, ctx: Ctx): { currencyField?: string; unitField?: string } {
+  const measure = v4Measure(p);
+  if (measure) return measure.term === 'currency' ? { currencyField: measure.path } : { unitField: measure.path };
+  const target = attr(p, 'unit');
+  if (!target) return {};
+  const t = (ctx.siblings.get(p) ?? []).find((x) => attr(x, 'Name') === target);
+  const sem = t ? attr(t, 'semantics') : undefined;
+  const category = inferField(
+    target,
+    t ? attr(t, 'label') : undefined,
+    undefined,
+    sem ? { sapSemantics: sem } : {},
+  ).category;
+  return category === 'currency' ? { currencyField: target } : { unitField: target };
+}
+
+const STRONG = new Set(['compensation', 'bank-account', 'credential', 'payment-card']);
+
 function toField(p: Xml, ctx: Ctx, opts: { required?: boolean; key?: boolean } = {}): Field {
   const name = attr(p, 'Name')!;
   const label = attr(p, 'label');
+  const sapSemantics = attr(p, 'semantics');
   const { type, note } = edmType(p, ctx);
+  const inf = inferField(name, label, type, {
+    ...(sapSemantics ? { sapSemantics } : {}),
+    ...(opts.key ? { key: true } : {}),
+  });
+  const link = unitLink(p, ctx);
+  let category = inf.category;
+  let confidence = inf.confidence;
+  // A value with a currency is an amount, with a unit a quantity – unless a stronger meaning was found (salary).
+  if ((link.currencyField || link.unitField) && !STRONG.has(category) && inf.sensitivity === 'internal') {
+    category = link.currencyField ? 'amount' : 'quantity';
+    confidence = Math.max(confidence, 0.9);
+  }
+  const semantics = { ...link, ...(sapSemantics ? { sapSemantics } : {}) };
   return {
     name,
     ...(label ? { title: label } : {}),
@@ -171,7 +219,11 @@ function toField(p: Xml, ctx: Ctx, opts: { required?: boolean; key?: boolean } =
     type,
     required: opts.required ?? false,
     key: opts.key ?? false,
-    sensitivity: guessSensitivity(name, label),
+    sensitivity: inf.sensitivity,
+    category,
+    ...(Object.keys(semantics).length ? { semantics } : {}),
+    sensitivitySource: inf.source,
+    confidence,
   };
 }
 
@@ -201,10 +253,14 @@ export function parseODataMetadata(xml: string, opts: ParseOptions = {}): NecroI
   }
   const version: '2' | '4' = attr(edmx, 'Version') === '4.0' ? '4' : '2';
   const schemas = arr<Xml>(ds.Schema);
-  const ctx: Ctx = { version, complex: new Map(), entities: new Map() };
+  const ctx: Ctx = { version, complex: new Map(), entities: new Map(), siblings: new WeakMap() };
   for (const s of schemas) {
     for (const c of arr<Xml>(s.ComplexType)) ctx.complex.set(attr(c, 'Name')!, c);
     for (const e of arr<Xml>(s.EntityType)) ctx.entities.set(attr(e, 'Name')!, e);
+  }
+  for (const t of [...ctx.complex.values(), ...ctx.entities.values()]) {
+    const props = arr<Xml>(t.Property);
+    for (const p of props) ctx.siblings.set(p, props);
   }
   const containerSchema = schemas.find((s) => arr(s.EntityContainer).length) ?? schemas[0];
   const container = arr<Xml>(containerSchema?.EntityContainer)[0] ?? {};

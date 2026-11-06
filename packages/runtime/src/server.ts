@@ -10,7 +10,15 @@ import {
 } from '@modelcontextprotocol/server';
 import { scrubSecrets, scrubText, type FieldSensitivity } from '@necro/book-of-the-dead';
 import type { GateResult, GateTarget, Principal } from '@necro/gatekeeper';
-import { effectiveClassification, toZodInput, type NecroIR, type Operation, type TypeRef } from '@necro/ir';
+import {
+  effectiveClassification,
+  effectiveSensitivity,
+  operationFields,
+  stricterSensitivity,
+  toZodInput,
+  type NecroIR,
+  type Operation,
+} from '@necro/ir';
 import * as z from 'zod/v4';
 import type { Adapter, InvokeContext } from './adapter.ts';
 import type { NecroEnvironment } from './env.ts';
@@ -118,30 +126,20 @@ function capResults(data: unknown, max: number): { data: unknown; truncated: boo
 }
 
 function sensitivityOf(op: Operation): Record<string, FieldSensitivity> {
-  return Object.fromEntries(op.input.map((f) => [f.name, f.sensitivity]));
+  return Object.fromEntries(op.input.map((f) => [f.name, effectiveSensitivity(f)]));
 }
 
-/** Sensitivity of every field name in the operation's output type (refs and arrays followed). Strictest wins. */
+/**
+ * Effective sensitivity of every field name in the operation's output type (refs and arrays followed). Strictest
+ * wins; unconfirmed low-confidence fields count as personal (see effectiveSensitivity).
+ */
 export function outputSensitivity(ir: NecroIR, op: Operation): Record<string, FieldSensitivity> {
-  const rank: FieldSensitivity[] = ['public', 'internal', 'personal', 'secret'];
   const out: Record<string, FieldSensitivity> = {};
-  const seen = new Set<string>();
-  const walk = (t: TypeRef | undefined): void => {
-    if (!t) return;
-    if (t.kind === 'ref') {
-      if (seen.has(t.name)) return;
-      seen.add(t.name);
-      return walk(ir.types[t.name]);
-    }
-    if (t.kind === 'array') return walk(t.items);
-    if (t.kind !== 'object') return;
-    for (const f of t.fields) {
-      const prev = out[f.name];
-      if (!prev || rank.indexOf(f.sensitivity) > rank.indexOf(prev)) out[f.name] = f.sensitivity;
-      walk(f.type);
-    }
-  };
-  walk(op.output);
+  for (const { field } of operationFields(ir, { input: [], output: op.output })) {
+    const s = effectiveSensitivity(field);
+    const prev = out[field.name];
+    out[field.name] = prev ? stricterSensitivity(prev, s) : s;
+  }
   return out;
 }
 

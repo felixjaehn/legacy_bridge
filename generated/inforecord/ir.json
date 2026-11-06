@@ -21,7 +21,10 @@
           },
           "required": false,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "Supplier",
@@ -32,7 +35,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "Material",
@@ -43,7 +49,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "MaterialGroup",
@@ -54,7 +63,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "PurchasingInfoRecordDesc",
@@ -65,7 +77,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "SupplierMaterialNumber",
@@ -76,7 +91,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "CreationDate",
@@ -87,7 +105,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "IsDeleted",
@@ -97,7 +118,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         }
       ]
     },
@@ -113,7 +137,10 @@
           },
           "required": false,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "PurchasingInfoRecordCategory",
@@ -124,7 +151,10 @@
           },
           "required": false,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "PurchasingOrganization",
@@ -135,7 +165,10 @@
           },
           "required": false,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "Plant",
@@ -146,7 +179,10 @@
           },
           "required": false,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "PurchasingGroup",
@@ -157,7 +193,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "Currency",
@@ -168,7 +207,13 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "currency",
+          "semantics": {
+            "sapSemantics": "currency-code"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
         },
         {
           "name": "NetPriceAmount",
@@ -180,7 +225,13 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "amount",
+          "semantics": {
+            "currencyField": "Currency"
+          },
+          "sensitivitySource": "inferred",
+          "confidence": 0.9
         },
         {
           "name": "MaterialPriceUnitQty",
@@ -192,7 +243,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "quantity",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
         },
         {
           "name": "PurchaseOrderPriceUnit",
@@ -203,7 +257,13 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "unit",
+          "semantics": {
+            "sapSemantics": "unit-of-measure"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
         },
         {
           "name": "MinimumPurchaseOrderQuantity",
@@ -215,7 +275,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "quantity",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
         },
         {
           "name": "StandardPurchaseOrderQuantity",
@@ -227,7 +290,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "quantity",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
         },
         {
           "name": "MaterialPlannedDeliveryDurn",
@@ -239,7 +305,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         }
       ]
     },
@@ -255,7 +324,10 @@
           },
           "required": false,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "ConditionValidityEndDate",
@@ -266,7 +338,10 @@
           },
           "required": false,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "ConditionValidityStartDate",
@@ -277,7 +352,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "PurchasingInfoRecord",
@@ -288,7 +366,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "PurchasingOrganization",
@@ -299,7 +380,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "Plant",
@@ -310,7 +394,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "PurchasingInfoRecordCategory",
@@ -321,7 +408,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "ConditionType",
@@ -332,7 +422,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "ConditionRateValue",
@@ -344,7 +437,13 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "amount",
+          "semantics": {
+            "currencyField": "ConditionRateValueUnit"
+          },
+          "sensitivitySource": "inferred",
+          "confidence": 0.9
         },
         {
           "name": "ConditionRateValueUnit",
@@ -355,7 +454,13 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "currency",
+          "semantics": {
+            "sapSemantics": "currency-code"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
         },
         {
           "name": "ConditionQuantity",
@@ -367,7 +472,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "quantity",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
         },
         {
           "name": "ConditionQuantityUnit",
@@ -378,7 +486,13 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "unit",
+          "semantics": {
+            "sapSemantics": "unit-of-measure"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
         },
         {
           "name": "CreatedByUser",
@@ -389,7 +503,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "personal",
+          "category": "person-identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         }
       ]
     }
@@ -412,7 +529,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "Supplier",
@@ -423,7 +543,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "Material",
@@ -434,7 +557,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "MaterialGroup",
@@ -445,7 +571,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "PurchasingInfoRecordDesc",
@@ -456,7 +585,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "SupplierMaterialNumber",
@@ -467,7 +599,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "CreationDate",
@@ -478,7 +613,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "IsDeleted",
@@ -488,7 +626,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         }
       ],
       "output": {
@@ -532,7 +673,10 @@
           },
           "required": true,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         }
       ],
       "output": {
@@ -569,7 +713,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "PurchasingInfoRecordCategory",
@@ -580,7 +727,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "PurchasingOrganization",
@@ -591,7 +741,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "Plant",
@@ -602,7 +755,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "PurchasingGroup",
@@ -613,7 +769,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "Currency",
@@ -624,7 +783,13 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "currency",
+          "semantics": {
+            "sapSemantics": "currency-code"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
         },
         {
           "name": "NetPriceAmount",
@@ -636,7 +801,13 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "amount",
+          "semantics": {
+            "currencyField": "Currency"
+          },
+          "sensitivitySource": "inferred",
+          "confidence": 0.9
         },
         {
           "name": "MaterialPriceUnitQty",
@@ -648,7 +819,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "quantity",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
         },
         {
           "name": "PurchaseOrderPriceUnit",
@@ -659,7 +833,13 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "unit",
+          "semantics": {
+            "sapSemantics": "unit-of-measure"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
         },
         {
           "name": "MinimumPurchaseOrderQuantity",
@@ -671,7 +851,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "quantity",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
         },
         {
           "name": "StandardPurchaseOrderQuantity",
@@ -683,7 +866,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "quantity",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
         },
         {
           "name": "MaterialPlannedDeliveryDurn",
@@ -695,7 +881,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         }
       ],
       "output": {
@@ -742,7 +931,10 @@
           },
           "required": true,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "PurchasingInfoRecordCategory",
@@ -753,7 +945,10 @@
           },
           "required": true,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "PurchasingOrganization",
@@ -764,7 +959,10 @@
           },
           "required": true,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "Plant",
@@ -775,7 +973,10 @@
           },
           "required": true,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         }
       ],
       "output": {
@@ -815,7 +1016,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "ConditionValidityEndDate",
@@ -826,7 +1030,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "ConditionValidityStartDate",
@@ -837,7 +1044,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "PurchasingInfoRecord",
@@ -848,7 +1058,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "PurchasingOrganization",
@@ -859,7 +1072,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "Plant",
@@ -870,7 +1086,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "PurchasingInfoRecordCategory",
@@ -881,7 +1100,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "ConditionType",
@@ -892,7 +1114,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "ConditionRateValue",
@@ -904,7 +1129,13 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "amount",
+          "semantics": {
+            "currencyField": "ConditionRateValueUnit"
+          },
+          "sensitivitySource": "inferred",
+          "confidence": 0.9
         },
         {
           "name": "ConditionRateValueUnit",
@@ -915,7 +1146,13 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "currency",
+          "semantics": {
+            "sapSemantics": "currency-code"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
         },
         {
           "name": "ConditionQuantity",
@@ -927,7 +1164,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "quantity",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
         },
         {
           "name": "ConditionQuantityUnit",
@@ -938,7 +1178,13 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "unit",
+          "semantics": {
+            "sapSemantics": "unit-of-measure"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
         },
         {
           "name": "CreatedByUser",
@@ -949,7 +1195,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "personal",
+          "category": "person-identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         }
       ],
       "output": {
@@ -994,7 +1243,10 @@
           },
           "required": true,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "ConditionValidityEndDate",
@@ -1005,7 +1257,10 @@
           },
           "required": true,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         }
       ],
       "output": {
@@ -1043,7 +1298,10 @@
           },
           "required": true,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "ConditionValidityStartDate",
@@ -1054,7 +1312,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "PurchasingInfoRecord",
@@ -1065,7 +1326,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "PurchasingOrganization",
@@ -1076,7 +1340,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "Plant",
@@ -1087,7 +1354,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "PurchasingInfoRecordCategory",
@@ -1098,7 +1368,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "ConditionType",
@@ -1109,7 +1382,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "ConditionRateValue",
@@ -1121,7 +1397,13 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "amount",
+          "semantics": {
+            "currencyField": "ConditionRateValueUnit"
+          },
+          "sensitivitySource": "inferred",
+          "confidence": 0.9
         },
         {
           "name": "ConditionRateValueUnit",
@@ -1132,7 +1414,13 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "currency",
+          "semantics": {
+            "sapSemantics": "currency-code"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
         },
         {
           "name": "ConditionQuantity",
@@ -1144,7 +1432,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "quantity",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
         },
         {
           "name": "ConditionQuantityUnit",
@@ -1155,7 +1446,13 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "unit",
+          "semantics": {
+            "sapSemantics": "unit-of-measure"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
         }
       ],
       "output": {
@@ -1193,7 +1490,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "ConditionValidityStartDate",
@@ -1203,7 +1503,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "ConditionRateValue",
@@ -1214,7 +1517,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "amount",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "ConditionRateValueUnit",
@@ -1224,7 +1530,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "unit",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
         }
       ],
       "output": {

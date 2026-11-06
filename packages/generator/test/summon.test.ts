@@ -42,6 +42,10 @@ describe('necro summon', () => {
     }
     const readme = readFileSync(join(r.dir, 'README.md'), 'utf8');
     expect(readme).toMatch(/inforecord_create_pur_info_recd_prcg_cndn_validity.*write/);
+    // Data categories (data-understanding Req 7.1): the user id of the creator is personal data
+    expect(readme).toMatch(/## Data categories/);
+    expect(readme).toMatch(/\| person-identifier \(personal\) \| `CreatedByUser` \|/);
+    expect(readme).toMatch(/necro data map generated\/inforecord/);
     const mcp = JSON.parse(readFileSync(join(r.dir, 'mcp.json'), 'utf8'));
     expect(mcp.mcpServers['necro-inforecord'].args).toEqual(expect.arrayContaining(['haunt', 'generated/inforecord']));
     const cfg = JSON.parse(readFileSync(join(r.dir, 'necro.config.json'), 'utf8'));

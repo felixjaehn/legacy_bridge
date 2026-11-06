@@ -19,7 +19,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "personal",
+          "category": "address",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "postalCode",
@@ -28,7 +31,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "personal",
+          "category": "address",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "city",
@@ -37,7 +43,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "personal",
+          "category": "address",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "country",
@@ -47,7 +56,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         }
       ]
     },
@@ -62,7 +74,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "location",
@@ -71,7 +86,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "status",
@@ -81,7 +99,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "description",
@@ -90,7 +111,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         }
       ]
     },
@@ -106,7 +130,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "customerId",
@@ -116,7 +143,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "orderReference",
@@ -125,7 +155,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "status",
@@ -135,7 +168,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "pieces",
@@ -146,7 +182,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "quantity",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
         },
         {
           "name": "weightKg",
@@ -157,7 +196,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "quantity",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
         },
         {
           "name": "insured",
@@ -166,7 +208,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "shippedOn",
@@ -176,7 +221,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.9
         },
         {
           "name": "estimatedDelivery",
@@ -186,7 +234,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.9
         },
         {
           "name": "recipientName",
@@ -196,7 +247,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "personal"
+          "sensitivity": "personal",
+          "category": "person-name",
+          "sensitivitySource": "declared",
+          "confidence": 0.5
         },
         {
           "name": "deliveryAddress",
@@ -206,7 +260,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "personal"
+          "sensitivity": "personal",
+          "category": "address",
+          "sensitivitySource": "declared",
+          "confidence": 0.8
         },
         {
           "name": "event",
@@ -219,7 +276,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         }
       ]
     }
@@ -242,7 +302,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         }
       ],
       "output": {
@@ -256,7 +319,10 @@
             },
             "required": true,
             "key": false,
-            "sensitivity": "internal"
+            "sensitivity": "internal",
+            "category": "other",
+            "sensitivitySource": "inferred",
+            "confidence": 0.7
           }
         ]
       },
@@ -295,7 +361,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "status",
@@ -305,7 +374,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "maxResults",
@@ -316,7 +388,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         }
       ],
       "output": {
@@ -333,7 +408,10 @@
             },
             "required": false,
             "key": false,
-            "sensitivity": "internal"
+            "sensitivity": "internal",
+            "category": "other",
+            "sensitivitySource": "inferred",
+            "confidence": 0.7
           }
         ]
       },
@@ -379,7 +457,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "preferredDate",
@@ -389,7 +470,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "note",
@@ -398,7 +482,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "text",
+          "sensitivitySource": "inferred",
+          "confidence": 0.5
         }
       ],
       "output": {
@@ -411,7 +498,10 @@
             },
             "required": true,
             "key": false,
-            "sensitivity": "internal"
+            "sensitivity": "internal",
+            "category": "identifier",
+            "sensitivitySource": "inferred",
+            "confidence": 0.75
           },
           {
             "name": "accepted",
@@ -420,7 +510,10 @@
             },
             "required": true,
             "key": false,
-            "sensitivity": "internal"
+            "sensitivity": "internal",
+            "category": "other",
+            "sensitivitySource": "inferred",
+            "confidence": 0.8
           }
         ]
       },

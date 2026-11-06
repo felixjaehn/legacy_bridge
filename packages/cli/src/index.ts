@@ -7,6 +7,7 @@ import { BookOfTheDead, loadOrCreateAnchorKey } from '@necro/book-of-the-dead';
 import { paths } from './state.ts';
 
 import { commands, register, stdIo, type Io } from './registry.ts';
+import './data-map.ts';
 import './enrich.ts';
 import './gate.ts';
 import './haunt.ts';

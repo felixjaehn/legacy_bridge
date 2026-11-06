@@ -52,7 +52,11 @@ describe('copybook → Necro-IR – customer master (golden, Req 1)', () => {
     for (const x of fieldsOf(f.bankDetails!.type)) expect(x.sensitivity, x.name).toBe('personal');
     expect(f.contactEmail!.sensitivity).toBe('personal');
     expect(f.contactPhone!.sensitivity).toBe('personal');
-    expect(f.customerName!.sensitivity).toBe('internal');
+    // A customer may be a natural person: the name is personal until a human confirms otherwise.
+    expect(f.customerName).toMatchObject({ sensitivity: 'personal', category: 'person-name' });
+    expect(f.bankDetails!.category).toBe('bank-account');
+    expect(f.contactEmail!.category).toBe('contact');
+    expect(f.creditLimit).toMatchObject({ sensitivity: 'internal', sensitivitySource: 'inferred' });
   });
 
   it('maps pictures to IR types and keeps COBOL names, 88 levels and REDEFINES in titles/descriptions', () => {

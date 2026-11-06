@@ -90,3 +90,20 @@ describe('RFC signature – purchasing (golden, Req 1)', () => {
     expect(() => parseRfcSignature(minimal({ commit: true }))).toThrow(/Reads are never committed/);
   });
 });
+
+describe('RFC signature – data understanding', () => {
+  it('gives every field a category; a declared sensitivity keeps its value with source declared', () => {
+    const tiny = parseRfcSignature(
+      minimal({
+        importing: [
+          { name: 'IBAN', type: 'CHAR', length: 34, description: 'Payee account' },
+          { name: 'PAYEE_REF', type: 'CHAR', length: 10, description: 'Payee reference', sensitivity: 'public' },
+        ],
+      }),
+    );
+    const [iban, ref] = tiny.operations[0]!.input;
+    expect(iban).toMatchObject({ category: 'bank-account', sensitivity: 'personal', sensitivitySource: 'inferred' });
+    expect(ref).toMatchObject({ category: 'identifier', sensitivity: 'public', sensitivitySource: 'declared' });
+    for (const f of ir.operations.flatMap((o) => o.input)) expect(f.category, f.name).toBeDefined();
+  });
+});

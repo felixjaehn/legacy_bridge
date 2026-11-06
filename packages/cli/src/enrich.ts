@@ -1,8 +1,24 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { BookOfTheDead } from '@necro/book-of-the-dead';
-import { confirmOperation, readConfirmations, readProposal, renderDerived, reviewRows } from '@necro/generator';
-import { CLASSIFICATIONS, NecroIRSchema, type Classification } from '@necro/ir';
+import {
+  confirmField,
+  confirmOperation,
+  fieldReviewRows,
+  readConfirmations,
+  readProposal,
+  renderDerived,
+  reviewRows,
+} from '@necro/generator';
+import {
+  CLASSIFICATIONS,
+  DATA_CATEGORIES,
+  NecroIRSchema,
+  SENSITIVITIES,
+  type Classification,
+  type DataCategory,
+  type Sensitivity,
+} from '@necro/ir';
 import { statePaths } from '@necro/runtime';
 import { register } from './registry.ts';
 
@@ -10,7 +26,7 @@ function flags(args: string[], name: string): string[] {
   return args.flatMap((a, i) => (a === name && args[i + 1] ? [args[i + 1]!] : []));
 }
 
-const VALUE_FLAGS = ['--by', '--op'];
+const VALUE_FLAGS = ['--by', '--op', '--path', '--category', '--sensitivity'];
 const positional = (args: string[]) =>
   args.find((a, i) => !a.startsWith('--') && !VALUE_FLAGS.includes(args[i - 1] ?? ''));
 
@@ -37,9 +53,71 @@ register('enrich show', "Compare the Archaeologist's proposals with the IR (noth
     );
     io.out(`           id ${r.op.id}${p?.rationale ? ` – ${p.rationale}` : ''}`);
   }
+  const fields = fieldReviewRows(ir, proposal);
+  if (fields.length) io.out('\nFields (personal, secret or uncertain, and every field the agent commented on):');
+  for (const f of fields) {
+    const p = f.proposal;
+    const source = f.field.sensitivitySource ?? 'inferred';
+    const now = `${f.field.category ?? '?'}/${f.effective} [${source}${source === 'inferred' && f.field.confidence !== undefined ? ` ${f.field.confidence}` : ''}]`;
+    const suggestion = p
+      ? ` · proposed ${p.category ?? '-'}/${p.sensitivity ?? '-'}${p.rationale ? ` – ${p.rationale}` : ''}`
+      : '';
+    io.out(`  ${f.operation.id} ${f.path}: ${now}${suggestion}`);
+  }
   io.out('\nConfirm as a human: necro enrich apply <dir> --by <you> --op <id>[=read|write|critical] [--naming]');
+  if (fields.length)
+    io.out(
+      '                    necro enrich field <dir> --by <you> --op <id> --path <path> [--category <c>] [--sensitivity <s>]',
+    );
   return 0;
 });
+
+register(
+  'enrich field',
+  'A human confirms what a field means (category, sensitivity) into enrichment.confirmed.json',
+  (args, io) => {
+    const dirArg = positional(args);
+    const by = flags(args, '--by')[0];
+    const id = flags(args, '--op')[0];
+    const path = flags(args, '--path')[0];
+    const category = flags(args, '--category')[0];
+    const sensitivity = flags(args, '--sensitivity')[0];
+    if (!dirArg || !by || !id || !path) {
+      io.err(
+        'Usage: necro enrich field generated/<system> --by <person> --op <id> --path output.<field> [--category <c>] [--sensitivity <s>]',
+      );
+      io.err("Without --category/--sensitivity the agent's proposal for that field is accepted (never a weaker one).");
+      return 2;
+    }
+    if (category && !(DATA_CATEGORIES as readonly string[]).includes(category)) {
+      io.err(`✖ Unknown category "${category}". Use one of: ${DATA_CATEGORIES.join(', ')}.`);
+      return 2;
+    }
+    if (sensitivity && !(SENSITIVITIES as readonly string[]).includes(sensitivity)) {
+      io.err(`✖ Unknown sensitivity "${sensitivity}". Use one of: ${SENSITIVITIES.join(', ')}.`);
+      return 2;
+    }
+    const dir = resolve(dirArg);
+    try {
+      const r = confirmField(
+        dir,
+        {
+          operation: id,
+          path,
+          ...(category ? { category: category as DataCategory } : {}),
+          ...(sensitivity ? { sensitivity: sensitivity as Sensitivity } : {}),
+          confirmedBy: by,
+        },
+        { book: BookOfTheDead.open(statePaths().book), render: (ir) => renderDerived(dir, ir) },
+      );
+      io.out(`✔ ${id} ${path}: ${r.message}`);
+      return 0;
+    } catch (e) {
+      io.err(`✖ ${id} ${path}: ${(e as Error).message}`);
+      return 1;
+    }
+  },
+);
 
 register(
   'enrich apply',

@@ -43,9 +43,14 @@ describe('copybook adapter behind the Gatekeeper', () => {
     });
     expect(r.status).toBe('ok');
     const json = JSON.stringify(r);
-    expect(json).toContain('Ravenmoor Lantern Works Ltd');
     expect(json).toContain('25000.00');
-    for (const secret of ['XX13GHOST00000001000', 'GHOSXXR1XXX', 'morticia.vale@', '+99 555 0100 13'])
+    for (const secret of [
+      'Ravenmoor Lantern Works Ltd',
+      'XX13GHOST00000001000',
+      'GHOSXXR1XXX',
+      'morticia.vale@',
+      '+99 555 0100 13',
+    ])
       expect(json, secret).not.toContain(secret);
     expect(json).toContain('[masked: personal]');
     expect(env.book.entries().map((e) => e.kind)).toEqual(['intent', 'outcome']);

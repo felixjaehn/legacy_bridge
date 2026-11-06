@@ -184,3 +184,65 @@ describe('OData – generated documents (PBT, Req 1.8)', () => {
     );
   });
 });
+
+describe('OData – data understanding (sap:semantics, sap:unit, Measures)', () => {
+  const contacts = readFileSync(join(here, 'fixtures/contacts-v2.edmx'), 'utf8');
+  const ir = parseODataMetadata(contacts, { systemId: 'contacts' });
+  const t = ir.types.Contact!;
+  const f = Object.fromEntries((t.kind === 'object' ? t.fields : []).map((x) => [x.name, x]));
+
+  it('sap:semantics decides category and sensitivity (declared)', () => {
+    expect(f.Mail).toMatchObject({
+      category: 'contact',
+      sensitivity: 'personal',
+      sensitivitySource: 'declared',
+      confidence: 1,
+      semantics: { sapSemantics: 'email' },
+    });
+    expect(f.Phone).toMatchObject({ category: 'contact', sensitivitySource: 'declared' });
+    expect(f.Surname).toMatchObject({ category: 'person-name', sensitivity: 'personal' });
+    expect(f.Town).toMatchObject({ category: 'address', sensitivity: 'personal' });
+    expect(f.Waers).toMatchObject({ category: 'currency', sensitivity: 'internal', sensitivitySource: 'declared' });
+    expect(f.VolumeUnit).toMatchObject({ category: 'unit', sensitivitySource: 'declared' });
+  });
+
+  it('sap:unit links an amount to its currency and a quantity to its unit', () => {
+    expect(f.CreditLimit).toMatchObject({ category: 'amount', semantics: { currencyField: 'Waers' } });
+    expect(f.Volume).toMatchObject({ category: 'quantity', semantics: { unitField: 'VolumeUnit' } });
+  });
+
+  it('without annotations the words decide (inferred), free text stays low-confidence', () => {
+    expect(f.Remark).toMatchObject({ category: 'text', sensitivitySource: 'inferred' });
+    expect(f.Remark!.confidence).toBeLessThan(0.6);
+    expect(f.ContactId).toMatchObject({ category: 'identifier', key: true, sensitivity: 'internal' });
+    expect(f.Label).toMatchObject({ category: 'other', sensitivity: 'internal' });
+  });
+
+  it('reads V4 Measures.ISOCurrency / Measures.Unit path annotations', () => {
+    const xml = `<?xml version="1.0"?>
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+  <edmx:DataServices>
+    <Schema Namespace="com.example.prices" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+      <EntityType Name="Price">
+        <Key><PropertyRef Name="Id"/></Key>
+        <Property Name="Id" Type="Edm.String" Nullable="false"/>
+        <Property Name="Value" Type="Edm.Decimal" Scale="2">
+          <Annotation Term="Org.OData.Measures.V1.ISOCurrency" Path="Curr"/>
+        </Property>
+        <Property Name="Curr" Type="Edm.String"/>
+        <Property Name="Weight" Type="Edm.Decimal" Scale="3">
+          <Annotation Term="Org.OData.Measures.V1.Unit" Path="WeightUnit"/>
+        </Property>
+        <Property Name="WeightUnit" Type="Edm.String"/>
+      </EntityType>
+      <EntityContainer Name="C"><EntitySet Name="Prices" EntityType="com.example.prices.Price"/></EntityContainer>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>`;
+    const p = parseODataMetadata(xml, { systemId: 'prices' }).types.Price!;
+    const g = Object.fromEntries((p.kind === 'object' ? p.fields : []).map((x) => [x.name, x]));
+    expect(g.Value).toMatchObject({ category: 'amount', semantics: { currencyField: 'Curr' } });
+    expect(g.Weight).toMatchObject({ category: 'quantity', semantics: { unitField: 'WeightUnit' } });
+    expect(g.Curr).toMatchObject({ category: 'currency' });
+  });
+});

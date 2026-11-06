@@ -23,7 +23,10 @@
           },
           "required": true,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         },
         {
           "name": "customerName",
@@ -35,7 +38,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "personal",
+          "category": "person-name",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
         },
         {
           "name": "customerType",
@@ -47,7 +53,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "customerStatus",
@@ -59,7 +68,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "customerSince",
@@ -72,7 +84,10 @@
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "customerSinceParts",
@@ -92,7 +107,10 @@
                 },
                 "required": true,
                 "key": false,
-                "sensitivity": "internal"
+                "sensitivity": "internal",
+                "category": "other",
+                "sensitivitySource": "inferred",
+                "confidence": 0.7
               },
               {
                 "name": "sinceMonth",
@@ -105,7 +123,10 @@
                 },
                 "required": true,
                 "key": false,
-                "sensitivity": "internal"
+                "sensitivity": "internal",
+                "category": "other",
+                "sensitivitySource": "inferred",
+                "confidence": 0.7
               },
               {
                 "name": "sinceDay",
@@ -118,13 +139,19 @@
                 },
                 "required": true,
                 "key": false,
-                "sensitivity": "internal"
+                "sensitivity": "internal",
+                "category": "other",
+                "sensitivitySource": "inferred",
+                "confidence": 0.7
               }
             ]
           },
           "required": false,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "postalAddress",
@@ -143,7 +170,10 @@
                 },
                 "required": true,
                 "key": false,
-                "sensitivity": "internal"
+                "sensitivity": "personal",
+                "category": "address",
+                "sensitivitySource": "inferred",
+                "confidence": 0.8
               },
               {
                 "name": "postalCode",
@@ -155,7 +185,10 @@
                 },
                 "required": true,
                 "key": false,
-                "sensitivity": "internal"
+                "sensitivity": "personal",
+                "category": "address",
+                "sensitivitySource": "inferred",
+                "confidence": 0.8
               },
               {
                 "name": "city",
@@ -167,7 +200,10 @@
                 },
                 "required": true,
                 "key": false,
-                "sensitivity": "internal"
+                "sensitivity": "personal",
+                "category": "address",
+                "sensitivitySource": "inferred",
+                "confidence": 0.8
               },
               {
                 "name": "countryCode",
@@ -179,13 +215,19 @@
                 },
                 "required": true,
                 "key": false,
-                "sensitivity": "internal"
+                "sensitivity": "personal",
+                "category": "identifier",
+                "sensitivitySource": "inferred",
+                "confidence": 0.75
               }
             ]
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "personal",
+          "category": "address",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "contactEmail",
@@ -197,7 +239,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "personal"
+          "sensitivity": "personal",
+          "category": "contact",
+          "sensitivitySource": "inferred",
+          "confidence": 0.9
         },
         {
           "name": "contactPhone",
@@ -209,7 +254,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "personal"
+          "sensitivity": "personal",
+          "category": "contact",
+          "sensitivitySource": "inferred",
+          "confidence": 0.9
         },
         {
           "name": "bankDetails",
@@ -228,7 +276,10 @@
                 },
                 "required": true,
                 "key": false,
-                "sensitivity": "personal"
+                "sensitivity": "personal",
+                "category": "bank-account",
+                "sensitivitySource": "inferred",
+                "confidence": 0.95
               },
               {
                 "name": "bankIban",
@@ -240,7 +291,10 @@
                 },
                 "required": true,
                 "key": false,
-                "sensitivity": "personal"
+                "sensitivity": "personal",
+                "category": "bank-account",
+                "sensitivitySource": "inferred",
+                "confidence": 0.95
               },
               {
                 "name": "bankBic",
@@ -252,13 +306,19 @@
                 },
                 "required": true,
                 "key": false,
-                "sensitivity": "personal"
+                "sensitivity": "personal",
+                "category": "bank-account",
+                "sensitivitySource": "inferred",
+                "confidence": 0.95
               }
             ]
           },
           "required": true,
           "key": false,
-          "sensitivity": "personal"
+          "sensitivity": "personal",
+          "category": "bank-account",
+          "sensitivitySource": "inferred",
+          "confidence": 0.95
         },
         {
           "name": "creditLimit",
@@ -270,7 +330,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "amount",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "openBalance",
@@ -282,7 +345,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "amount",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         },
         {
           "name": "paymentTermsDays",
@@ -295,7 +361,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         },
         {
           "name": "quarterSales",
@@ -316,7 +385,10 @@
                   },
                   "required": true,
                   "key": false,
-                  "sensitivity": "internal"
+                  "sensitivity": "internal",
+                  "category": "amount",
+                  "sensitivitySource": "inferred",
+                  "confidence": 0.8
                 },
                 {
                   "name": "quarterOrders",
@@ -329,7 +401,10 @@
                   },
                   "required": true,
                   "key": false,
-                  "sensitivity": "internal"
+                  "sensitivity": "internal",
+                  "category": "other",
+                  "sensitivitySource": "inferred",
+                  "confidence": 0.7
                 }
               ]
             },
@@ -337,7 +412,10 @@
           },
           "required": true,
           "key": false,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "amount",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
         }
       ]
     }
@@ -648,7 +726,10 @@
           },
           "required": true,
           "key": true,
-          "sensitivity": "internal"
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
         }
       ],
       "output": {

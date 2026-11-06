@@ -24,3 +24,16 @@ Add `mcp.json` to your MCP client (for Kiro: merge it into `.kiro/settings/mcp.j
 
 Classes: **read** passes if a policy permits it · **write** needs approval by a second person · **critical** is denied
 until a human adds an explicit policy.
+
+## Data categories
+
+Personal and secret fields are masked in results unless a Cedar policy permits `readSensitive`.
+
+| Category (sensitivity) | Fields                                            |
+| ---------------------- | ------------------------------------------------- |
+| address (personal)     | `city`, `deliveryAddress`, `postalCode`, `street` |
+| person-name (personal) | `recipientName`                                   |
+| text (personal)        | `note`                                            |
+
+Inferred, waiting for a human to confirm (`necro enrich field`): `city`, `note`, `postalCode`, `street`.
+Full record of processing: `necro data map generated/haunted-post`.

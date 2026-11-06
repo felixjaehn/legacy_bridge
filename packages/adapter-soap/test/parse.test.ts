@@ -190,3 +190,23 @@ describe('WSDL edge cases', () => {
     );
   });
 });
+
+describe('WSDL – data understanding', () => {
+  it('gives every field a category; xs:appinfo sensitivity is declared and wins', () => {
+    const xml = doc(literal)
+      .replace('<xsd:element name="a" type="xsd:string"/>', '<xsd:element name="payeeIban" type="xsd:string"/>')
+      .replace(
+        '<xsd:element name="b" type="xsd:double"/>',
+        '<xsd:element name="b" type="xsd:double"><xsd:annotation><xsd:appinfo><sensitivity>secret</sensitivity></xsd:appinfo></xsd:annotation></xsd:element>',
+      );
+    const mini = parseWsdl(xml, { systemId: 'mini' });
+    const node = Object.fromEntries(fieldsOf(mini.types.Node).map((f) => [f.name, f]));
+    expect(node.payeeIban).toMatchObject({
+      category: 'bank-account',
+      sensitivity: 'personal',
+      sensitivitySource: 'inferred',
+    });
+    expect(node.b).toMatchObject({ sensitivity: 'secret', sensitivitySource: 'declared' });
+    for (const f of fieldsOf(ir.types.Shipment ?? mini.types.Node)) expect(f.category, f.name).toBeDefined();
+  });
+});

@@ -74,4 +74,53 @@ describe('necro enrich', () => {
     const book = BookOfTheDead.open(join(root, '.necro', 'book-of-the-dead'), { readOnly: true });
     expect(book.find((e) => e.data?.type === 'classification-confirmed')).toHaveLength(1);
   });
+
+  it('field confirms a field as a human, refuses agents and bad values, and audits it', async () => {
+    const { dir } = generated();
+    const ir = JSON.parse(readFileSync(join(dir, 'ir.json'), 'utf8')) as NecroIR;
+    const get = ir.operations.find((o) => o.binding.kind === 'get')!;
+    const io = capture();
+    expect(await main(['enrich', 'field', dir, '--by', 'bob', '--op', get.id], io)).toBe(2);
+    expect(
+      await main(
+        ['enrich', 'field', dir, '--by', 'bob', '--op', get.id, '--path', 'output.X', '--category', 'gossip'],
+        io,
+      ),
+    ).toBe(2);
+    expect(io.lines.join('\n')).toMatch(/Unknown category "gossip"/);
+    const path = `output.${(ir.types[(get.output as { name: string }).name] as { fields: Array<{ name: string }> }).fields[0]!.name}`;
+    expect(
+      await main(
+        ['enrich', 'field', dir, '--by', 'kiro', '--op', get.id, '--path', path, '--sensitivity', 'personal'],
+        io,
+      ),
+    ).toBe(1);
+    expect(io.lines.join('\n')).toMatch(/is an agent/);
+    expect(
+      await main(
+        [
+          'enrich',
+          'field',
+          dir,
+          '--by',
+          'bob',
+          '--op',
+          get.id,
+          '--path',
+          path,
+          '--category',
+          'identifier',
+          '--sensitivity',
+          'internal',
+        ],
+        io,
+      ),
+    ).toBe(0);
+    expect(io.lines.join('\n')).toMatch(/no agent proposal, bob set identifier\/internal/);
+    const book = BookOfTheDead.open(join(root, '.necro', 'book-of-the-dead'), { readOnly: true });
+    expect(book.find((e) => e.data?.type === 'field-semantics-confirmed')).toHaveLength(1);
+    const show = capture();
+    expect(await main(['enrich', 'show', dir], show)).toBe(0);
+    expect(show.lines.join('\n')).toMatch(/necro enrich field/);
+  });
 });

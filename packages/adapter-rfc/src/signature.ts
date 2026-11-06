@@ -3,7 +3,7 @@
  * tables with ABAP types), written down as JSON so no SAP system or SDK is needed to generate a server.
  */
 import {
-  guessSensitivity,
+  inferredSemantics,
   NecroIRSchema,
   SENSITIVITIES,
   sha256,
@@ -202,13 +202,18 @@ class Resolver {
     t: AbapType,
     required: boolean,
   ): Field {
+    const type = toIrType(t);
+    const inferred = inferredSemantics(f.name, f.description, type);
     return {
       name: f.name,
       ...(f.description ? { description: f.description } : {}),
-      type: toIrType(t),
+      type,
       required,
       key: false,
-      sensitivity: f.sensitivity ?? guessSensitivity(f.name, f.description),
+      // A sensitivity in the signature file is declared by its author and wins over the inference.
+      ...(f.sensitivity
+        ? { ...inferred, sensitivity: f.sensitivity, sensitivitySource: 'declared' as const }
+        : inferred),
     };
   }
 }

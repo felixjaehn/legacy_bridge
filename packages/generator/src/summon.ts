@@ -2,9 +2,15 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { join, relative } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { BookOfTheDead } from '@necro/book-of-the-dead';
-import { effectiveClassification, type NecroIR, type Operation } from '@necro/ir';
+import {
+  effectiveClassification,
+  effectiveSensitivity,
+  operationFields,
+  type NecroIR,
+  type Operation,
+} from '@necro/ir';
 import { describeFile, type Format } from './describe.ts';
-import { applyConfirmations, readConfirmations } from './enrichment.ts';
+import { applyConfirmations, needsHumanReview, readConfirmations } from './enrichment.ts';
 import { contractTestTemplate } from './templates.ts';
 
 export interface SummonOptions {
@@ -73,6 +79,51 @@ ${critical.map((t) => `//   ${t}`).join('\n')}
 }`;
 }
 
+/** README section: personal/secret fields per category and the fields still waiting for a human. */
+function dataCategories(ir: NecroIR): string {
+  const sensitive = new Map<string, Set<string>>();
+  const pending = new Set<string>();
+  for (const op of ir.operations)
+    for (const { field } of operationFields(ir, op)) {
+      const s = effectiveSensitivity(field);
+      if (s === 'personal' || s === 'secret') {
+        const key = `${field.category ?? 'other'} (${s})`;
+        if (!sensitive.has(key)) sensitive.set(key, new Set());
+        sensitive.get(key)!.add(field.name);
+      }
+      if (needsHumanReview(field)) pending.add(field.name);
+    }
+  const rows = [...sensitive.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(
+      ([k, names]) =>
+        `| ${k} | ${[...names]
+          .sort()
+          .map((n) => `\`${n}\``)
+          .join(', ')} |`,
+    );
+  const list = [...pending].sort().map((n) => `\`${n}\``);
+  return `## Data categories
+
+Personal and secret fields are masked in results unless a Cedar policy permits \`readSensitive\`.
+${
+  rows.length
+    ? `
+| Category (sensitivity) | Fields |
+|---|---|
+${rows.join('\n')}
+`
+    : '\nNo personal or secret fields were found.\n'
+}
+${
+  list.length
+    ? `Inferred, waiting for a human to confirm (\`necro enrich field\`): ${list.join(', ')}.`
+    : 'Every sensitive field was declared by the description or confirmed by a human.'
+}
+Full record of processing: \`necro data map generated/${ir.system.id}\`.
+`;
+}
+
 function readme(ir: NecroIR, format: Format, sourceFile: string): string {
   const rows = ir.operations.map((o: Operation) => {
     const c = effectiveClassification(o);
@@ -107,7 +158,8 @@ ${rows.join('\n')}
 
 Classes: **read** passes if a policy permits it · **write** needs approval by a second person · **critical** is denied
 until a human adds an explicit policy.
-`;
+
+${dataCategories(ir)}`;
 }
 
 const FORMATS: readonly string[] = ['odata', 'soap', 'rfc', 'copybook'];

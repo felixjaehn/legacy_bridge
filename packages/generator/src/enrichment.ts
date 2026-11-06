@@ -1,7 +1,8 @@
 /**
- * Enrichment: the Archaeologist agent *proposes* tool names, descriptions and classifications in
+ * Enrichment: the Archaeologist agent *proposes* tool names, descriptions, classifications and field semantics in
  * `enrichment.proposed.json`; only a human confirms them into `enrichment.confirmed.json`.
- * A proposal never changes the IR. Until a human confirms, `classificationSource: "unknown"` stays critical.
+ * A proposal never changes the IR. Until a human confirms, `classificationSource: "unknown"` stays critical and
+ * low-confidence fields stay personal (see effectiveSensitivity).
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -9,14 +10,24 @@ import { join } from 'node:path';
 import type { BookOfTheDead } from '@necro/book-of-the-dead';
 import {
   CLASSIFICATIONS,
+  CONFIDENCE_THRESHOLD,
+  DATA_CATEGORIES,
   NecroIRSchema,
+  SENSITIVITIES,
   TOOL_NAME_RE,
   effectiveClassification,
+  effectiveSensitivity,
+  inferField,
+  operationFields,
   sha256,
   validateIR,
   type Classification,
+  type DataCategory,
+  type Field,
   type NecroIR,
   type Operation,
+  type Sensitivity,
+  type TypeRef,
 } from '@necro/ir';
 import * as z from 'zod/v4';
 
@@ -24,6 +35,20 @@ export const PROPOSAL_FILE = 'enrichment.proposed.json';
 export const CONFIRMED_FILE = 'enrichment.confirmed.json';
 
 const HEX64 = /^[0-9a-f]{64}$/;
+
+/** `input.<name>` or `output.<name>[.<child>…]`, as listed by operationFields. */
+export const FIELD_PATH_RE = /^(input|output)(\.[A-Za-z_][\w-]*)+$/;
+
+/** The Archaeologist's suggestion for one field. Never carries a source or a confirmer. */
+export const FieldProposalSchema = z
+  .object({
+    path: z.string().regex(FIELD_PATH_RE, 'path must look like input.<field> or output.<field>[.<child>]'),
+    category: z.enum(DATA_CATEGORIES).optional(),
+    sensitivity: z.enum(SENSITIVITIES).optional(),
+    rationale: z.string().max(1000).optional(),
+  })
+  .strict();
+export type FieldProposal = z.infer<typeof FieldProposalSchema>;
 
 /** One suggestion of the Archaeologist. `.strict()` refuses keys like `classificationSource` or `confirmedBy`. */
 export const ProposalEntrySchema = z
@@ -37,6 +62,7 @@ export const ProposalEntrySchema = z
     description: z.string().min(1).max(1000).optional(),
     classification: z.enum(CLASSIFICATIONS).optional(),
     rationale: z.string().max(1000).optional(),
+    fields: z.array(FieldProposalSchema).max(1000).optional(),
   })
   .strict();
 export type ProposalEntry = z.infer<typeof ProposalEntrySchema>;
@@ -68,9 +94,27 @@ export const ConfirmationSchema = z
   .strict();
 export type Confirmation = z.infer<typeof ConfirmationSchema>;
 
+/** A person confirmed what one field means. Applied on top of the parsed IR on every summon. */
+export const FieldConfirmationSchema = z
+  .object({
+    operation: z.string().min(1),
+    path: z.string().regex(FIELD_PATH_RE),
+    /** SHA-256 of the field's name and type; a changed field needs a new confirmation. */
+    fieldFingerprint: z.string().regex(HEX64),
+    category: z.enum(DATA_CATEGORIES),
+    sensitivity: z.enum(SENSITIVITIES),
+    proposedCategory: z.enum(DATA_CATEGORIES).optional(),
+    proposedSensitivity: z.enum(SENSITIVITIES).optional(),
+    confirmedBy: z.string().min(1),
+    confirmedAt: z.string().min(1),
+  })
+  .strict();
+export type FieldConfirmation = z.infer<typeof FieldConfirmationSchema>;
+
 export const ConfirmationsFileSchema = z.object({
   system: z.string().min(1),
   confirmations: z.array(ConfirmationSchema),
+  fields: z.array(FieldConfirmationSchema).optional(),
 });
 export type ConfirmationsFile = z.infer<typeof ConfirmationsFileSchema>;
 
@@ -85,10 +129,66 @@ function sortKeys(v: unknown): unknown {
   return v;
 }
 
-/** SHA-256 over what the operation *does* (id, input, output, binding, paging, dry run), not over its naming. */
+/** Field properties that describe meaning, not shape. Confirming them must not invalidate an operation confirmation. */
+const SEMANTIC_KEYS = new Set(['sensitivity', 'category', 'semantics', 'sensitivitySource', 'confidence']);
+
+function withoutSemantics(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(withoutSemantics);
+  if (v && typeof v === 'object')
+    return Object.fromEntries(
+      Object.entries(v as Record<string, unknown>)
+        .filter(([k]) => !SEMANTIC_KEYS.has(k))
+        .map(([k, x]) => [k, withoutSemantics(x)]),
+    );
+  return v;
+}
+
+/**
+ * SHA-256 over what the operation *does* (id, input, output, binding, paging, dry run), not over its naming or the
+ * meaning of its fields.
+ */
 export function operationFingerprint(op: Operation): string {
   const { id, input, output, binding, paging, supportsDryRun } = op;
-  return sha256(JSON.stringify(sortKeys({ id, input, output, binding, paging: paging ?? null, supportsDryRun })));
+  return sha256(
+    JSON.stringify(
+      sortKeys({
+        id,
+        input: withoutSemantics(input),
+        output: withoutSemantics(output),
+        binding,
+        paging: paging ?? null,
+        supportsDryRun,
+      }),
+    ),
+  );
+}
+
+/** SHA-256 over a field's name and type (without the semantics of nested fields). */
+export function fieldFingerprint(f: Pick<Field, 'name' | 'type'>): string {
+  return sha256(JSON.stringify(sortKeys({ name: f.name, type: withoutSemantics(f.type) })));
+}
+
+/**
+ * The field object at `path` (e.g. `output.BankDetails.Iban`) inside `ir`, following refs and arrays.
+ * Returns the object itself, so a confirmation on a shared type applies to every operation using it.
+ */
+export function findField(ir: NecroIR, op: Pick<Operation, 'input' | 'output'>, path: string): Field | undefined {
+  const [root, ...names] = path.split('.');
+  if ((root !== 'input' && root !== 'output') || !names.length) return undefined;
+  const fieldsOf = (t: TypeRef | undefined, depth = 0): Field[] => {
+    if (!t || depth > 8) return [];
+    if (t.kind === 'ref') return fieldsOf(ir.types[t.name], depth + 1);
+    if (t.kind === 'array') return fieldsOf(t.items, depth + 1);
+    return t.kind === 'object' ? t.fields : [];
+  };
+  let candidates = root === 'input' ? op.input : fieldsOf(op.output);
+  let found: Field | undefined;
+  for (const n of names) {
+    found = candidates.find((f) => f.name === n);
+    if (!found) return undefined;
+    candidates = fieldsOf(found.type);
+  }
+  return found;
 }
 
 const issues = (e: z.ZodError) => e.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
@@ -98,7 +198,7 @@ export function parseProposal(json: unknown): EnrichmentProposal {
   const r = EnrichmentProposalSchema.safeParse(json);
   if (!r.success)
     throw new Error(
-      `${PROPOSAL_FILE} is not a valid proposal (${issues(r.error)}). The Archaeologist may only suggest toolName, title, description, classification and rationale per operation id.`,
+      `${PROPOSAL_FILE} is not a valid proposal (${issues(r.error)}). The Archaeologist may only suggest toolName, title, description, classification, rationale and fields (path, category, sensitivity, rationale) per operation id.`,
     );
   return r.data;
 }
@@ -125,25 +225,42 @@ export function activeConfirmations(ir: NecroIR, file: ConfirmationsFile | undef
   return out;
 }
 
-/** Applies human confirmations to an IR (pure). Unconfirmed operations keep their parsed classification source. */
+/**
+ * Applies human confirmations to an IR (pure): operation confirmations first, then field confirmations whose field
+ * fingerprint still matches. Unconfirmed operations and fields keep their parsed values.
+ */
 export function applyConfirmations(ir: NecroIR, file: ConfirmationsFile | undefined): NecroIR {
   const active = activeConfirmations(ir, file);
-  if (!active.size) return ir;
-  return {
-    ...ir,
-    operations: ir.operations.map((op) => {
-      const c = active.get(op.id);
-      if (!c) return op;
-      return {
-        ...op,
-        ...(c.toolName ? { toolName: c.toolName } : {}),
-        ...(c.title ? { title: c.title } : {}),
-        ...(c.description ? { description: c.description } : {}),
-        classification: c.classification,
-        classificationSource: 'confirmed' as const,
-      };
-    }),
-  };
+  const withOps: NecroIR = active.size
+    ? {
+        ...ir,
+        operations: ir.operations.map((op) => {
+          const c = active.get(op.id);
+          if (!c) return op;
+          return {
+            ...op,
+            ...(c.toolName ? { toolName: c.toolName } : {}),
+            ...(c.title ? { title: c.title } : {}),
+            ...(c.description ? { description: c.description } : {}),
+            classification: c.classification,
+            classificationSource: 'confirmed' as const,
+          };
+        }),
+      }
+    : ir;
+  const fieldConfirmations = file?.fields ?? [];
+  if (!fieldConfirmations.length) return withOps;
+  const next = structuredClone(withOps);
+  for (const fc of fieldConfirmations) {
+    const op = next.operations.find((o) => o.id === fc.operation);
+    const f = op ? findField(next, op, fc.path) : undefined;
+    if (!f || fieldFingerprint(f) !== fc.fieldFingerprint) continue;
+    f.category = fc.category;
+    f.sensitivity = fc.sensitivity;
+    f.sensitivitySource = 'confirmed';
+    f.confidence = 1;
+  }
+  return next;
 }
 
 export interface ReviewRow {
@@ -197,6 +314,12 @@ export interface ConfirmResult {
 
 const NON_HUMAN = /^(archaeologist|auditor|agent|kiro|necro-operator)$/i;
 
+function assertHuman(who: string, proposal: EnrichmentProposal | undefined, what: string): void {
+  if (!who) throw new Error(`Say who confirms (a person, e.g. --by bob). Agents cannot confirm ${what}.`);
+  if (NON_HUMAN.test(who) || (proposal && who === proposal.proposedBy))
+    throw new Error(`"${who}" is an agent. A human must confirm ${what}; sign in as a person and try again.`);
+}
+
 /**
  * A human confirms one operation: writes enrichment.confirmed.json and re-applies all confirmations to ir.json.
  * The parsed IR is the base; confirmations are layered on top, so `necro summon` can always rebuild the same result.
@@ -207,10 +330,8 @@ export function confirmOperation(
   o: { book?: BookOfTheDead; render?: (ir: NecroIR) => void } = {},
 ): ConfirmResult {
   const who = input.confirmedBy.trim();
-  if (!who) throw new Error('Say who confirms (a person, e.g. --by bob). Agents cannot confirm classifications.');
   const proposal = readProposal(dir);
-  if (NON_HUMAN.test(who) || (proposal && who === proposal.proposedBy))
-    throw new Error(`"${who}" is an agent. A human must confirm classifications; sign in as a person and try again.`);
+  assertHuman(who, proposal, 'classifications');
   const irFile = join(dir, 'ir.json');
   if (!existsSync(irFile)) throw new Error(`No ir.json in ${dir}. Run \`necro summon <description>\` first.`);
   const current = NecroIRSchema.parse(JSON.parse(readFileSync(irFile, 'utf8')));
@@ -268,4 +389,157 @@ export function confirmOperation(
   writeFileSync(irFile, `${JSON.stringify(next, null, 2)}\n`);
   o.render?.(next);
   return { ir: next, confirmation, message };
+}
+
+export interface ConfirmFieldInput {
+  /** Operation id the path is relative to. */
+  operation: string;
+  /** e.g. `output.Iban` or `input.Iban`. */
+  path: string;
+  /** What the human sets. Omit both to accept the agent's proposal for this field. */
+  category?: DataCategory;
+  sensitivity?: Sensitivity;
+  confirmedBy: string;
+  at?: string;
+}
+
+export interface ConfirmFieldResult {
+  ir: NecroIR;
+  confirmation: FieldConfirmation;
+  /** "agent proposed X, human set Y" */
+  message: string;
+}
+
+const RANK = (s: Sensitivity) => SENSITIVITIES.indexOf(s);
+
+/**
+ * A human confirms what one field means: writes enrichment.confirmed.json and re-applies all confirmations to
+ * ir.json. Relaxing a field below its effective sensitivity needs an explicit `sensitivity`; accepting the agent's
+ * proposal alone never makes a field less strict. Audited before anything is written (fail-closed).
+ */
+export function confirmField(
+  dir: string,
+  input: ConfirmFieldInput,
+  o: { book?: BookOfTheDead; render?: (ir: NecroIR) => void } = {},
+): ConfirmFieldResult {
+  const who = input.confirmedBy.trim();
+  const proposal = readProposal(dir);
+  assertHuman(who, proposal, 'field semantics');
+  const irFile = join(dir, 'ir.json');
+  if (!existsSync(irFile)) throw new Error(`No ir.json in ${dir}. Run \`necro summon <description>\` first.`);
+  const current = NecroIRSchema.parse(JSON.parse(readFileSync(irFile, 'utf8')));
+  const op = current.operations.find((x) => x.id === input.operation);
+  if (!op) throw new Error(`No operation "${input.operation}" in ${irFile}. Use an id from \`necro enrich show\`.`);
+  const field = findField(current, op, input.path);
+  if (!field) {
+    const paths = operationFields(current, op).map((x) => x.path);
+    throw new Error(
+      `No field "${input.path}" in operation "${op.id}". Use one of: ${paths.slice(0, 12).join(', ')}${paths.length > 12 ? ', …' : ''}.`,
+    );
+  }
+  const suggestion =
+    proposal && proposal.sourceHash === current.system.sourceHash
+      ? proposal.operations.find((x) => x.id === op.id)?.fields?.find((x) => x.path === input.path)
+      : undefined;
+  if (!input.category && !input.sensitivity && !suggestion?.category && !suggestion?.sensitivity)
+    throw new Error(
+      `There is no proposal for this field (${op.id} ${input.path}). Set --category and/or --sensitivity yourself.`,
+    );
+  const before = effectiveSensitivity(field);
+  const previousCategory = field.category ?? inferField(field.name, field.title, field.type).category;
+  const category = input.category ?? suggestion?.category ?? previousCategory;
+  const sensitivity = input.sensitivity ?? suggestion?.sensitivity ?? before;
+  if (input.sensitivity === undefined && RANK(sensitivity) < RANK(before))
+    throw new Error(
+      `The agent proposes ${sensitivity} for ${input.path}, which is less strict than the current ${before}. ` +
+        `If you really want to relax it, say so explicitly: --sensitivity ${sensitivity}. Nothing was changed.`,
+    );
+
+  const confirmation: FieldConfirmation = {
+    operation: op.id,
+    path: input.path,
+    fieldFingerprint: fieldFingerprint(field),
+    category,
+    sensitivity,
+    ...(suggestion?.category ? { proposedCategory: suggestion.category } : {}),
+    ...(suggestion?.sensitivity ? { proposedSensitivity: suggestion.sensitivity } : {}),
+    confirmedBy: who,
+    confirmedAt: input.at ?? new Date().toISOString(),
+  };
+  const file: ConfirmationsFile = readConfirmations(dir) ?? { system: current.system.id, confirmations: [] };
+  const nextFile: ConfirmationsFile = { ...file, fields: [...(file.fields ?? []), confirmation] };
+  const next = applyConfirmations(current, nextFile);
+  const v = validateIR(next);
+  if (!v.ok)
+    throw new Error(`The confirmation would make ir.json invalid: ${v.problems.join('; ')}. Nothing was changed.`);
+
+  const source = field.sensitivitySource ?? 'inferred';
+  const proposed = suggestion
+    ? `agent proposed ${suggestion.category ?? previousCategory}/${suggestion.sensitivity ?? before}`
+    : 'no agent proposal';
+  const was = `${previousCategory}/${before}, ${source}${field.confidence !== undefined && source === 'inferred' ? ` ${field.confidence}` : ''}`;
+  const message = `${proposed}, ${who} set ${category}/${sensitivity} (was ${was})`;
+  // Audit first (fail-closed): no entry, no change. Only metadata, never field values.
+  o.book?.append({
+    kind: 'event',
+    correlationId: randomUUID(),
+    system: current.system.id,
+    descriptionHash: current.system.sourceHash,
+    tool: op.toolName,
+    principal: who,
+    data: {
+      type: 'field-semantics-confirmed',
+      operation: op.id,
+      path: input.path,
+      proposed: suggestion
+        ? { category: suggestion.category ?? null, sensitivity: suggestion.sensitivity ?? null }
+        : null,
+      set: { category, sensitivity },
+      previous: {
+        category: previousCategory,
+        sensitivity: before,
+        source,
+        confidence: field.confidence ?? null,
+      },
+      message,
+    },
+  });
+  writeFileSync(join(dir, CONFIRMED_FILE), `${JSON.stringify(nextFile, null, 2)}\n`);
+  writeFileSync(irFile, `${JSON.stringify(next, null, 2)}\n`);
+  o.render?.(next);
+  return { ir: next, confirmation, message };
+}
+
+export interface FieldReviewRow {
+  operation: Operation;
+  path: string;
+  field: Field;
+  effective: Sensitivity;
+  proposal?: FieldProposal;
+  /** Inferred (not declared, not confirmed) and either sensitive or below the confidence threshold. */
+  needsReview: boolean;
+}
+
+/** Fields a human should look at, plus every field the agent made a proposal for. */
+export function fieldReviewRows(ir: NecroIR, proposal: EnrichmentProposal | undefined): FieldReviewRow[] {
+  const rows: FieldReviewRow[] = [];
+  const fresh = proposal && proposal.sourceHash === ir.system.sourceHash ? proposal : undefined;
+  for (const op of ir.operations) {
+    const proposed = fresh?.operations.find((x) => x.id === op.id)?.fields ?? [];
+    for (const { path, field } of operationFields(ir, op)) {
+      const p = proposed.find((x) => x.path === path);
+      const effective = effectiveSensitivity(field);
+      const needsReview = needsHumanReview(field);
+      if (p || needsReview)
+        rows.push({ operation: op, path, field, effective, ...(p ? { proposal: p } : {}), needsReview });
+    }
+  }
+  return rows;
+}
+
+/** Inferred fields that are sensitive or uncertain: these are the ones a human should confirm. */
+export function needsHumanReview(field: Field): boolean {
+  if ((field.sensitivitySource ?? 'inferred') !== 'inferred') return false;
+  const e = effectiveSensitivity(field);
+  return e === 'personal' || e === 'secret' || (field.confidence ?? 1) < CONFIDENCE_THRESHOLD;
 }
