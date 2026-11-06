@@ -57,7 +57,7 @@ describe('approval screen – rendering (Req 1)', () => {
     expect(api.approval.agentStatement).toEqual({ label: 'Agent statement (untrusted)', text: INJECTION });
   });
 
-  it('masks sensitive parameters on the page and in the API and refuses to change them', async () => {
+  it('masks sensitive parameters on the page and in the API and stores a corrected value only as a placeholder', async () => {
     const { env, app } = setup();
     const id = await requestApproval(
       env,
@@ -68,13 +68,15 @@ describe('approval screen – rendering (Req 1)', () => {
     const bob = await login(app, 'bob');
     const page = await (await app.request(`${BASE}/approve/${id}`, { headers: { cookie: bob.cookie } })).text();
     expect(page).not.toContain('XX00 1234 5678');
-    expect(page).toContain('(sensitive, masked)');
+    expect(page).toContain('(SECRET, masked)');
     const api = await (await app.request(`${BASE}/api/approvals/${id}`, { headers: { cookie: bob.cookie } })).text();
     expect(api).not.toContain('XX00 1234 5678');
     const r = await decide(app, bob, id, { verdict: 'approve', corrections: { Iban: 'XX00 9999' } });
-    expect(r.status).toBe(400);
-    expect(((await r.json()) as { error: string }).error).toMatch(/sensitive/);
-    expect(env.approvals.get(id)!.status).toBe('pending');
+    expect(r.status).toBe(200);
+    const a = env.approvals.get(id)!;
+    expect(a.approvedParams!.Iban).toMatch(/^\[\[SECRET_[0-9a-f]{4,8}\]\]$/);
+    expect(JSON.stringify(a)).not.toContain('XX00 9999');
+    expect(readFileSync(env.book.file, 'utf8')).not.toContain('XX00 9999');
   });
 
   it('lists only pending approvals', async () => {

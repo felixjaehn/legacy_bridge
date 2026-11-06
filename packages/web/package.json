@@ -13,6 +13,7 @@
     "@necro/gatekeeper": "workspace:*",
     "@necro/generator": "workspace:*",
     "@necro/ir": "workspace:*",
+    "@necro/pii-guard": "workspace:*",
     "@necro/runtime": "workspace:*",
     "@necro/ui-kit": "workspace:*",
     "hono": "^4.13.16"

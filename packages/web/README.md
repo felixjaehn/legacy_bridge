@@ -5,7 +5,24 @@ Server-rendered (hono/jsx) screens of Necro-Bridge, served on `127.0.0.1` only:
 - `/approvals`, `/approve/:id`: the approval screen. A second person approves, rejects (with a reason) or corrects a
   write the agent proposed. With `evidence.summary` the change is shown as one row: Position, Old / New, Deviation,
   Valid from, Source, Checks, Action.
-- `/audit`: the auditor view (read-only, users with the `auditor` role).
+- `/audit`: the auditor view (read-only, users with the `auditor` role). The case page lists every reveal of a
+  sensitive value.
+
+Sensitive values (placeholders like `[[IBAN_20c2]]` and parameters marked `personal`/`secret`) are shown masked,
+e.g. `DE89 **** **** **** 3000 (IBAN, masked)`; the clear value is never in the page or the JSON API. A person may
+press **Reveal** for one value only if a Cedar policy permits the action `revealSensitive` (default deny; on this
+screen a person's roles are their Cedar groups), for example:
+
+```cedar
+@id("approvers-reveal") permit (principal in Group::"approver", action == Action::"revealSensitive", resource in System::"inforecord");
+```
+
+Every reveal, allowed or refused, is recorded in the Book of the Dead (`pii-revealed` / `pii-reveal-denied`: who,
+approval, field, category, placeholder or fingerprint, policy, never the value) before the value is sent; reveals are
+rate-limited per person (`revealRateLimit`, default burst 10, 6 per minute). Load the permit with
+`necro web --policies reveal.cedar`. A new value for a sensitive field is stored as a placeholder, so the chain reads
+"agent proposed [[IBAN_a]], human set [[IBAN_b]]". JSON: `POST /api/approvals/:id/reveal` with `{"ref": "…"}` and the
+`x-csrf-token` header.
 
 Start it with `pnpm web` (or `necro web`, port from `NECRO_APPROVAL_URL`, default 4747). The Price Ghost demo
 (`pnpm demo:price-ghost`) starts it together with Ghost SAP and the MCP server.
@@ -29,5 +46,6 @@ pnpm exec playwright test -c packages/web     # or: pnpm test:e2e
 ```
 
 Playwright starts `e2e/serve.ts` on port 4799 (`E2E_PORT`) with a temporary `NECRO_HOME`. That test server adds
-`POST /__e2e/seed`, `POST /__e2e/apply/:id` and `POST /__e2e/tamper`; these routes do not exist in the product.
+`POST /__e2e/seed`, `POST /__e2e/seed-sensitive`, `POST /__e2e/apply/:id` and `POST /__e2e/tamper`; these routes do
+not exist in the product.
 Do not commit the added dev dependencies unless the team decides to keep them.

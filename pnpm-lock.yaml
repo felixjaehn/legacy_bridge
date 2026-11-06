@@ -354,6 +354,9 @@ importers:
       '@necro/ir':
         specifier: workspace:*
         version: link:../ir
+      '@necro/pii-guard':
+        specifier: workspace:*
+        version: link:../pii-guard
       '@necro/runtime':
         specifier: workspace:*
         version: link:../runtime

@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PiiVault } from '@necro/book-of-the-dead';
 
@@ -68,6 +68,8 @@ interface IndexLine {
 export class VaultMappingStore implements MappingStore {
   private readonly sessionsDir: string;
   private readonly index = new Map<string, Map<string, IndexLine>>();
+  /** Size of each index file when this process last read or wrote it (reload only when another process wrote). */
+  private readonly indexSize = new Map<string, number>();
 
   constructor(
     dir: string,
@@ -81,15 +83,31 @@ export class VaultMappingStore implements MappingStore {
     checkSession(sessionId);
     const ref = this.vault.put(record.subject, { placeholder: record.placeholder, value: record.value });
     const line: IndexLine = { placeholder: record.placeholder, label: record.label, subject: record.subject, ref };
+    if (this.indexChanged(sessionId)) this.index.delete(sessionId);
+    const idx = this.sessionIndex(sessionId);
     appendFileSync(join(this.sessionsDir, `${sessionId}.jsonl`), JSON.stringify(line) + '\n', { mode: 0o600 });
-    this.sessionIndex(sessionId).set(line.placeholder, line);
+    // First line wins: a placeholder is never redirected to another value by a later line.
+    if (!idx.has(line.placeholder)) idx.set(line.placeholder, line);
+    this.indexSize.set(sessionId, this.fileSize(sessionId));
+  }
+
+  private fileSize(sessionId: string): number {
+    try {
+      return statSync(join(this.sessionsDir, `${sessionId}.jsonl`)).size;
+    } catch {
+      return 0;
+    }
+  }
+
+  private indexChanged(sessionId: string): boolean {
+    return this.fileSize(sessionId) !== (this.indexSize.get(sessionId) ?? -1);
   }
 
   load(sessionId: string, placeholder: string): MappingLookup {
     if (!SESSION_ID_RE.test(sessionId)) return { status: 'unknown' };
     let line = this.sessionIndex(sessionId).get(placeholder);
-    if (!line) {
-      // Another process (the MCP server) may have added lines since this process read the index.
+    if (!line && this.indexChanged(sessionId)) {
+      // Another process (the MCP server or the approval screen) added lines since this process read the index.
       this.index.delete(sessionId);
       line = this.sessionIndex(sessionId).get(placeholder);
     }
@@ -116,10 +134,11 @@ export class VaultMappingStore implements MappingStore {
     if (m) return m;
     m = new Map();
     const file = join(this.sessionsDir, `${sessionId}.jsonl`);
+    this.indexSize.set(sessionId, this.fileSize(sessionId));
     if (existsSync(file))
       for (const l of readFileSync(file, 'utf8').split('\n').filter(Boolean)) {
         const line = JSON.parse(l) as IndexLine;
-        m.set(line.placeholder, line);
+        if (!m.has(line.placeholder)) m.set(line.placeholder, line);
       }
     this.index.set(sessionId, m);
     return m;

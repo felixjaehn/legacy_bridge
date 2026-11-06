@@ -14,6 +14,7 @@ import type { DemoUser } from './users.ts';
 
 const BRAND = 'Necro-Bridge · Audit';
 const short = (id: string) => (id.length > 13 ? `${id.slice(0, 8)}…` : id);
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 function ChainBanner(props: { status: ChainStatus; heading?: boolean }) {
   const s = props.status;
@@ -178,6 +179,9 @@ export function AuditCasePage(props: {
   const c = props.c;
   const intents = c.entries.filter((e) => e.intent);
   const lastParams = [...c.entries].reverse().find((e) => e.kind === 'approval' && e.params)?.params;
+  const reveals = c.entries.filter(
+    (e) => e.kind === 'event' && (e.data?.type === 'pii-revealed' || e.data?.type === 'pii-reveal-denied'),
+  );
   return (
     <Layout title={`Case ${short(c.correlationId)}`} brand={BRAND} user={props.user} csrf={props.csrf}>
       <h1>
@@ -244,6 +248,38 @@ export function AuditCasePage(props: {
           <h2>Approved parameters (as recorded, sensitive values redacted)</h2>
           <pre>{JSON.stringify(lastParams, null, 2)}</pre>
         </>
+      ) : (
+        ''
+      )}
+
+      {reveals.length ? (
+        <Table
+          caption="Reveals of sensitive values (who saw which value; the values are not recorded)"
+          id="reveals"
+          columns={['Entry', 'Time (UTC)', 'Who', 'Approval', 'Field', 'Category', 'Reference', 'Result', 'Policy']}
+        >
+          {reveals.map((e) => (
+            <tr data-reveal-result={e.data?.type === 'pii-revealed' ? 'revealed' : 'denied'}>
+              <th scope="row">
+                <a href={`/audit/line/${e.line}`}>#{e.seq}</a>
+              </th>
+              <td>{e.ts}</td>
+              <td>{str(e.data?.by)}</td>
+              <td>
+                <code>{str(e.data?.approvalId)}</code>
+              </td>
+              <td>
+                <code>{str(e.data?.field)}</code>
+              </td>
+              <td>{str(e.data?.category)}</td>
+              <td>
+                <code>{str(e.data?.placeholder) || str(e.data?.fingerprint)}</code>
+              </td>
+              <td>{e.data?.type === 'pii-revealed' ? 'revealed' : `refused: ${e.decision?.reason ?? ''}`}</td>
+              <td>{e.decision?.policies.join(', ') || 'no policy (default deny)'}</td>
+            </tr>
+          ))}
+        </Table>
       ) : (
         ''
       )}

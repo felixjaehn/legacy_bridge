@@ -13,7 +13,8 @@ every decision in the Book of the Dead through that store.
 2. THE screen SHALL show the dry-run result of the target system if one exists, and the checks from the evidence.
 3. THE agent's free text (`intent`) and any evidence SHALL only appear inside a block labelled "Untrusted data" /
    "Agent statement (untrusted)", HTML-escaped, never as heading, title or instruction.
-4. Parameters marked `personal` or `secret` SHALL be masked on the screen and in the JSON API.
+4. Parameters marked `personal` or `secret` SHALL be masked on the screen and in the JSON API (masked display and
+   audited reveal: pii-guard spec, Requirements 10–15).
 5. THE verdict SHALL NOT be preselected; the human presses Approve or Reject.
 6. WHEN a visitor has no session THE screen SHALL redirect to `/login` and back to the approval afterwards (local
    paths only).
@@ -27,7 +28,8 @@ every decision in the Book of the Dead through that store.
 4. IF the verdict is reject and no reason is given THEN THE decision SHALL be refused with HTTP 400.
 5. WHEN the first approver changes values THE store SHALL record each change as `{field, proposed, approved}` and the
    Book of the Dead entry SHALL read "agent proposed X, human set Y" (sensitive values redacted).
-6. Corrections to unknown or sensitive parameters, and wrongly typed form values, SHALL be refused with HTTP 400.
+6. Corrections to unknown parameters and wrongly typed form values SHALL be refused with HTTP 400. A correction of a
+   sensitive parameter SHALL be stored as a placeholder (pii-guard spec, Requirement 15).
 7. WHERE four eyes are required THE second approver SHALL differ from requester and first approver and SHALL NOT
    change values.
 8. Decisions on approvals that are not pending or are expired SHALL be refused with HTTP 409.

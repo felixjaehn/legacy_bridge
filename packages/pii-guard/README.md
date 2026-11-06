@@ -34,6 +34,8 @@ const session = guard.session('alice'); // one per principal and process
 const { data, replaced } = session.pseudonymise(result, { sensitivity, categories });
 session.resolve(params); // throws PlaceholderError for unknown/foreign/shredded ones
 guard.lookup(sessionId, '[[IBAN_20c2]]'); // for an audited reveal from another process
+guard.pseudonymiseFor(sessionId, 'DE12…', 'IBAN'); // a value a human typed for that session (correction)
+maskForDisplay('DE89370400440532013000', 'IBAN'); // 'DE89 **** **** **** 3000' (approval screen only)
 guard.shred('customer-1000'); // crypto-shredding: placeholders become unresolvable
 ```
 

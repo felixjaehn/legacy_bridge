@@ -10,15 +10,16 @@ assertions in `packages/web/test/`. A React front end can replace the pages late
 
 ## Components (`packages/web/src/server/`)
 
-| File          | Purpose                                                                                                   |
-| ------------- | --------------------------------------------------------------------------------------------------------- |
-| `app.tsx`     | `createApprovalApp({ env, devLogin, allowedHosts })` – Hono app: pages, JSON API, host/origin check, CSP  |
-| `pages.tsx`   | Login, pending list, approval page; the untrusted-data block is the only place for agent text             |
-| `decide.ts`   | `decideApproval(store, user, id, input)` – validation shared by form and API, then `ApprovalStore.decide` |
-| `view.ts`     | `approvalView()` (masking, labelled agent statement), form value parsing, correction checks               |
-| `users.ts`    | `UserDirectory` over `users.json`, seeded demo users, scrypt password hashes                              |
-| `sessions.ts` | In-memory sessions with per-session CSRF token, same-origin check                                         |
-| `assets.ts`   | CSS and the enhancement script, served from `/assets/*` so the CSP can forbid inline code                 |
+| File           | Purpose                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `app.tsx`      | `createApprovalApp({ env, devLogin, allowedHosts })` – Hono app: pages, JSON API, host/origin check, CSP                  |
+| `pages.tsx`    | Login, pending list, approval page; the untrusted-data block is the only place for agent text                             |
+| `decide.ts`    | `decideApproval(store, user, id, input)` – validation shared by form and API, then `ApprovalStore.decide`                 |
+| `sensitive.ts` | masked display (`Masker`), audited reveal (`revealValue`, Cedar `revealSensitive`), sensitive corrections as placeholders |
+| `view.ts`      | `approvalView()` (masking, labelled agent statement), form value parsing, correction checks                               |
+| `users.ts`     | `UserDirectory` over `users.json`, seeded demo users, scrypt password hashes                                              |
+| `sessions.ts`  | In-memory sessions with per-session CSRF token, same-origin check                                                         |
+| `assets.ts`    | CSS and the enhancement script, served from `/assets/*` so the CSP can forbid inline code                                 |
 
 ## Routes
 

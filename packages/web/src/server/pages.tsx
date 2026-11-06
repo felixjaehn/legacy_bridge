@@ -2,9 +2,63 @@
 import { Badge, Button, Field, Table, TrafficLight } from '@necro/ui-kit';
 import type { Child } from 'hono/jsx';
 import type { DemoUser } from './users.ts';
+import type { MaskedValue } from './sensitive.ts';
 import { AGENT_STATEMENT_LABEL, formValue, isQuote, type ApprovalView, type SummaryView } from './view.ts';
 
 const show = (v: unknown) => (typeof v === 'string' ? JSON.stringify(v) : formValue(v) || '(empty)');
+
+/** A value revealed by the signed-in person in this response (only after Cedar allowed it and it was recorded). */
+export interface Revealed {
+  ref: string;
+  value: string;
+  notice: string;
+}
+
+/** A masked sensitive value. `data-masked-ref` lets the reveal script put the clear value in place. */
+function Masked(props: { m: MaskedValue; revealed?: Revealed | undefined }) {
+  const m = props.m;
+  const shown = props.revealed?.ref === m.ref;
+  const note =
+    m.state === 'unknown'
+      ? 'value not available'
+      : m.state === 'shredded'
+        ? 'erased (crypto-shredded)'
+        : shown
+          ? 'revealed, recorded'
+          : 'masked';
+  return (
+    <>
+      <code data-masked-ref={m.ref} {...(shown ? { 'data-revealed': '' } : {})}>
+        {shown ? props.revealed!.value : m.masked}
+      </code>{' '}
+      <span class="meta">
+        ({m.label}, {note})
+      </span>
+    </>
+  );
+}
+
+/** Native submit button of the separate reveal form (works without JavaScript; the script fetches in place). */
+function RevealButton(props: { m: MaskedValue; name: string; canReveal: boolean; revealed?: Revealed | undefined }) {
+  const m = props.m;
+  if (!props.canReveal || m.state !== 'ok' || props.revealed?.ref === m.ref) return <></>;
+  return (
+    <>
+      {' '}
+      <button
+        type="submit"
+        form="reveal-form"
+        name="ref"
+        value={m.ref}
+        class="ui-button ui-button-link"
+        data-reveal=""
+        aria-describedby="sensitive-note"
+      >
+        Reveal {props.name}
+      </button>
+    </>
+  );
+}
 
 interface CheckItem {
   id: string;
@@ -328,8 +382,18 @@ function SummaryTable(props: { view: ApprovalView; summary: SummaryView; actions
   );
 }
 
-export function ApprovalPage(props: { view: ApprovalView; user: DemoUser; csrf: string; error?: string }) {
+export function ApprovalPage(props: {
+  view: ApprovalView;
+  user: DemoUser;
+  csrf: string;
+  error?: string;
+  /** Cedar permits revealSensitive for this person on this tool (the reveal endpoint asks again). */
+  canReveal?: boolean;
+  revealed?: Revealed;
+}) {
   const v = props.view;
+  const canReveal = Boolean(props.canReveal);
+  const revealed = props.revealed;
   const own = props.user.id === v.principal;
   const isApprover = props.user.roles.includes('approver');
   const canDecide = v.status === 'pending' && !own && isApprover && v.approver !== props.user.id;
@@ -393,6 +457,31 @@ export function ApprovalPage(props: { view: ApprovalView; user: DemoUser; csrf: 
       ) : (
         ''
       )}
+      {v.hasSensitive ? (
+        <p class="notice" id="sensitive-note">
+          Sensitive values are masked.{' '}
+          {canReveal
+            ? 'Reveal shows one value to you only. Every reveal is recorded in the Book of the Dead with your name; the value itself is not recorded.'
+            : 'You are not permitted to reveal them (Cedar action revealSensitive). Decide on the masked values or ask an administrator.'}
+        </p>
+      ) : (
+        ''
+      )}
+      <p id="reveal-status" class="meta" role="status" aria-live="polite">
+        {revealed ? revealed.notice : ''}
+      </p>
+      {canReveal && v.hasSensitive ? (
+        <form
+          id="reveal-form"
+          method="post"
+          action={`/approve/${v.id}/reveal`}
+          data-api={`/api/approvals/${v.id}/reveal`}
+        >
+          <input type="hidden" name="csrf" value={props.csrf} />
+        </form>
+      ) : (
+        ''
+      )}
 
       <form method="post" action={`/approve/${v.id}`} data-approval="">
         <input type="hidden" name="csrf" value={props.csrf} />
@@ -411,35 +500,85 @@ export function ApprovalPage(props: { view: ApprovalView; user: DemoUser; csrf: 
           caption="Exactly these values are sent to the target system"
           columns={['Parameter', 'Proposed by the agent', 'Approved value']}
         >
-          {v.parameters.map((p) => (
-            <tr class={p.corrected ? 'changed' : ''}>
-              <th scope="row">
-                <code>{p.name}</code>
-              </th>
-              <td>
-                <code>{show(p.proposed)}</code>
-              </td>
-              <td>
-                {editable && !p.sensitive && !s ? (
-                  <input
-                    type="text"
-                    id={`approved-${p.name}`}
-                    name={`approved.${p.name}`}
-                    value={formValue(p.approved)}
-                    data-proposed={formValue(p.proposed)}
-                    aria-label={`Approved value for ${p.name}`}
-                    autocomplete="off"
-                  />
-                ) : (
-                  <code>
-                    {show(p.approved)}
-                    {p.sensitive ? ' (sensitive, masked)' : ''}
-                  </code>
-                )}
-              </td>
-            </tr>
-          ))}
+          {v.parameters.map((p) => {
+            const pm = p.proposedMasked;
+            const am = p.approvedMasked;
+            const otherRef = am && am.ref !== pm?.ref;
+            return (
+              <tr class={p.corrected ? 'changed' : ''}>
+                <th scope="row">
+                  <code>{p.name}</code>
+                </th>
+                <td>
+                  {pm ? (
+                    <>
+                      <Masked m={pm} revealed={revealed} />
+                      <RevealButton m={pm} name={p.name} canReveal={canReveal} revealed={revealed} />
+                    </>
+                  ) : (
+                    <code>{show(p.proposed)}</code>
+                  )}
+                </td>
+                <td>
+                  {editable && !s && p.sensitive ? (
+                    <>
+                      {otherRef ? (
+                        <>
+                          <Masked m={am} revealed={revealed} />
+                          <RevealButton m={am} name={`approved ${p.name}`} canReveal={canReveal} revealed={revealed} />
+                          <br />
+                        </>
+                      ) : (
+                        ''
+                      )}
+                      <input
+                        type="text"
+                        id={`approved-${p.name}`}
+                        name={`approved.${p.name}`}
+                        value=""
+                        data-proposed=""
+                        aria-label={`New value for ${p.name} (sensitive, optional: leave empty to keep the value)`}
+                        autocomplete="off"
+                      />
+                    </>
+                  ) : editable && !s ? (
+                    <input
+                      type="text"
+                      id={`approved-${p.name}`}
+                      name={`approved.${p.name}`}
+                      value={formValue(p.approved)}
+                      data-proposed={formValue(p.proposed)}
+                      aria-label={`Approved value for ${p.name}`}
+                      autocomplete="off"
+                    />
+                  ) : am ? (
+                    <>
+                      <Masked m={am} revealed={revealed} />
+                      {otherRef ? (
+                        <RevealButton m={am} name={`approved ${p.name}`} canReveal={canReveal} revealed={revealed} />
+                      ) : (
+                        ''
+                      )}
+                    </>
+                  ) : (
+                    <code>
+                      {show(p.approved)}
+                      {p.sensitive ? ' (sensitive, masked)' : ''}
+                    </code>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </Table>
+        {editable && !s && v.parameters.some((p) => p.sensitive) ? (
+          <p class="meta">
+            A new value for a sensitive parameter is stored as a placeholder; the Book of the Dead records "agent
+            proposed [[…]], human set [[…]]" without clear values.
+          </p>
+        ) : (
+          ''
+        )}
 
         {v.dryRun !== undefined ? (
           <>
@@ -448,6 +587,30 @@ export function ApprovalPage(props: { view: ApprovalView; user: DemoUser; csrf: 
           </>
         ) : (
           <p class="meta">The target system offers no dry run for this operation.</p>
+        )}
+
+        {v.otherSensitive.length ? (
+          <Table
+            caption="Sensitive values in the dry run, evidence and agent statement"
+            id="other-sensitive"
+            columns={['Where', 'Masked value', 'Reveal']}
+          >
+            {v.otherSensitive.map((x) => (
+              <tr>
+                <th scope="row">
+                  <code>{x.path}</code>
+                </th>
+                <td>
+                  <Masked m={x} revealed={revealed} />
+                </td>
+                <td>
+                  <RevealButton m={x} name={`${x.label} at ${x.path}`} canReveal={canReveal} revealed={revealed} />
+                </td>
+              </tr>
+            ))}
+          </Table>
+        ) : (
+          ''
         )}
 
         {v.checks.length && !s ? (
@@ -459,7 +622,7 @@ export function ApprovalPage(props: { view: ApprovalView; user: DemoUser; csrf: 
           ''
         )}
 
-        {v.status !== 'pending' ? <Decision view={v} /> : ''}
+        {v.status !== 'pending' ? <Decision view={v} revealed={revealed} /> : ''}
 
         {canDecide && !s ? <DecisionControls view={v} editable={editable} /> : ''}
       </form>
@@ -472,7 +635,7 @@ export function ApprovalPage(props: { view: ApprovalView; user: DemoUser; csrf: 
   );
 }
 
-function Decision(props: { view: ApprovalView }) {
+function Decision(props: { view: ApprovalView; revealed?: Revealed | undefined }) {
   const v = props.view;
   return (
     <>
@@ -485,7 +648,9 @@ function Decision(props: { view: ApprovalView }) {
         {v.reason ? <li>Reason: {v.reason}</li> : ''}
         {v.corrections.map((c) => (
           <li>
-            {c.field}: agent proposed {show(c.proposed)}, human set {show(c.approved)}
+            {c.field}: agent proposed{' '}
+            {c.proposedMasked ? <Masked m={c.proposedMasked} revealed={props.revealed} /> : show(c.proposed)}, human set{' '}
+            {c.approvedMasked ? <Masked m={c.approvedMasked} revealed={props.revealed} /> : show(c.approved)}
           </li>
         ))}
       </ul>

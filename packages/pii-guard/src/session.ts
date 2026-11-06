@@ -141,6 +141,15 @@ export class PseudonymSession {
     return { text: r.data, replaced: r.replaced };
   }
 
+  /**
+   * Mints (or reuses) the placeholder for one whole value under a given label and data subject, e.g. a value a
+   * human typed on the approval screen. The value is stored encrypted like every other mapping.
+   */
+  pseudonymiseValue(value: string | number | boolean, label: string, subject: string = this.subject): string {
+    if (typeof value === 'string' && parsePlaceholder(value)) return value;
+    return this.mint(label, value, subject);
+  }
+
   /** What pseudonymise would replace, without minting anything (no vault writes). */
   scan(data: unknown, info: PiiFieldInfo = {}): Replacement[] {
     return this.walk(data, info, (label) => `[[${label}_0000]]`).replaced;
@@ -216,15 +225,21 @@ export class PseudonymSession {
     for (let len = MIN_HEX; len <= MAX_HEX; len++) {
       const placeholder = formatPlaceholder(label, digest.slice(0, len));
       if (this.byPlaceholder.has(placeholder)) continue; // collision with a different value: lengthen
-      this.ctx.store.save(this.id, { placeholder, label, subject, value });
+      // Another process of the same session (the approval screen) may have minted this placeholder already.
+      const stored = this.ctx.store.load(this.id, placeholder);
+      if (stored.status === 'shredded') continue;
+      if (stored.status === 'ok' && canonicalJson(stored.record.value ?? null) !== canonicalJson(value ?? null))
+        continue;
+      const owner = stored.status === 'ok' ? stored.record.subject : subject;
+      if (stored.status !== 'ok') this.ctx.store.save(this.id, { placeholder, label, subject, value });
       this.byValue.set(valueKey, placeholder);
-      this.byPlaceholder.set(placeholder, { valueKey, subject });
+      this.byPlaceholder.set(placeholder, { valueKey, subject: owner });
       if (typeof value === 'string' && !this.minted.has(value)) {
         // Seen once, protected everywhere: an echo of this value in free text or an error message is caught too.
-        this.minted.set(value, { value, label, subject });
+        this.minted.set(value, { value, label, subject: owner });
         this.mintedSorted = undefined;
       }
-      this.ctx.noteClear(value, label, subject);
+      this.ctx.noteClear(value, label, owner);
       return placeholder;
     }
     throw new Error(

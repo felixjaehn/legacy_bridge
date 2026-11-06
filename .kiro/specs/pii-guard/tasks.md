@@ -13,3 +13,14 @@
 - [x] 6. PBT (a) with mutation check, PBT (d), PBT (e), shredding with `verify`, declared-public IBAN; updated old masking tests
   - _Requirements: 1, 5, 6, 7_
 - [x] 7. README with credit, threat model, KIRO_LOG
+- [x] 8. Failing tests: `maskForDisplay` rules and PBT "masked form never contains the whole value"; `pseudonymiseFor` across processes; first index line wins
+  - _Requirements: 10.4, 15.1_
+- [x] 9. `display.ts`, `PiiGuard.pseudonymiseFor`, `PseudonymSession.pseudonymiseValue`, store check before minting, index reload on change
+  - _Requirements: 10.1, 15.1_
+- [x] 10. Cedar `revealSensitive` in the base schema (default deny), `PolicyAction`, probe; hardening test (default deny, not implied by `readSensitive`, kill switch)
+  - _Requirements: 13.1–13.2_
+- [x] 11. Web: `sensitive.ts` (Masker, refs, `revealValue`, `protectCorrections`), masked `approvalView`, reveal endpoints (form + JSON, CSRF/origin), reveal buttons and script, reveal rate limit, auditor reveal table, `necro web --policies`
+  - _Requirements: 10, 11, 12, 13.3, 14, 15_
+- [x] 12. Web tests (`packages/web/test/reveal.test.ts`): masked HTML/API, denied 403 + event, permitted value + event without value, form reveal + a11y, CSRF/origin/session, failing book 503, foreign reference, rate limit, kill switch, shredded 410, placeholder correction executed with the human's value, auditor view; Playwright spec updated (cannot run offline)
+  - _Requirements: 10–15_
+- [x] 13. Data map wording ("Clear values for"), threat model, READMEs, KIRO_LOG

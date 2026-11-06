@@ -68,6 +68,42 @@ describe('threat: too broad rights', () => {
     const pii = `@id("crm-pii") permit (principal in Group::"crm-pii", action == Action::"readSensitive", resource in System::"crm");`;
     expect(PolicyEngine.load({ appPolicies: [POLICIES, pii] }).validationErrors()).toEqual([]);
   });
+
+  it('revealSensitive is denied by default and is not implied by readSensitive or any other permit', () => {
+    const ctx = PolicyEngine.emptyContext();
+    const pii = `@id("crm-pii") permit (principal in Group::"crm-pii", action == Action::"readSensitive", resource in System::"crm");`;
+    const engine = PolicyEngine.load({ appPolicies: [POLICIES, pii] });
+    const ask = (e: PolicyEngine, groups: string[]) =>
+      e.decide({ principal: { id: 'bob', groups }, action: 'revealSensitive', system: 'crm', tool: 't', context: ctx });
+    expect(ask(engine, ['crm-pii', 'clerks']).effect).toBe('deny');
+    expect(ask(engine, ['crm-pii']).reason).toMatch(/default deny/);
+
+    const reveal = `@id("crm-reveal") permit (principal in Group::"approver", action == Action::"revealSensitive", resource in System::"crm");`;
+    const withReveal = PolicyEngine.load({ appPolicies: [POLICIES, reveal] });
+    expect(withReveal.validationErrors()).toEqual([]);
+    expect(ask(withReveal, ['approver'])).toEqual({ effect: 'allow', policies: ['crm-reveal'] });
+    expect(ask(withReveal, ['requester']).effect).toBe('deny');
+    // A reveal permit grants no clear results to the agent.
+    expect(
+      withReveal.decide({
+        principal: { id: 'bob', groups: ['approver'] },
+        action: 'readSensitive',
+        system: 'crm',
+        tool: 't',
+        context: ctx,
+      }).effect,
+    ).toBe('deny');
+    // The kill switch for a tool also blocks reveals (base forbid applies to every action).
+    expect(
+      withReveal.decide({
+        principal: { id: 'bob', groups: ['approver'] },
+        action: 'revealSensitive',
+        system: 'crm',
+        tool: 't',
+        context: { ...ctx, toolKilled: true },
+      }).effect,
+    ).toBe('deny');
+  });
 });
 
 describe('result pseudonymisation (replaces the old "[masked: …]" masking)', () => {

@@ -40,7 +40,8 @@ export function permitCandidates(policyTexts: string[]): Candidate[] {
 
 /** Context in which a write is as allowed as it can be: approved by two different people, no kill switch. */
 function bestCaseContext(action: PolicyAction): GateContext {
-  if (action === 'read' || action === 'readSensitive') return PolicyEngine.emptyContext();
+  if (action === 'read' || action === 'readSensitive' || action === 'revealSensitive')
+    return PolicyEngine.emptyContext();
   return {
     approval: { status: 'approved', approver: 'necro-probe-approver-1', secondApprover: 'necro-probe-approver-2' },
     requiresSecondApproval: false,

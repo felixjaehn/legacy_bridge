@@ -18,7 +18,11 @@ export const E2E_PORT = Number(process.env.E2E_PORT ?? 4799);
 
 const POLICIES = `
 @id("clerks-write") permit (principal in Group::"clerks", action == Action::"write", resource in System::"price-ghost");
+@id("approvers-reveal") permit (principal in Group::"approver", action == Action::"revealSensitive", resource in System::"price-ghost");
 `;
+
+/** Invented IBAN with a valid checksum (no real account). */
+export const E2E_IBAN = 'DE89370400440532013000';
 
 const sentence = (price: string) => `The new price is ${price} EUR per 100 pieces.`;
 
@@ -76,6 +80,28 @@ export function createE2eServer(home = mkdtempSync(join(tmpdir(), 'necro-e2e-'))
             { field: 'currency', value: 'EUR', quote: sentence(price) },
           ],
         },
+      },
+      target,
+    );
+    if (r.status !== 'pending') return c.json({ error: r }, 500);
+    return c.json({ id: r.approvalId, correlationId: r.correlationId });
+  });
+
+  /** A request whose IBAN the agent only knows as a placeholder (it read the supplier record before). */
+  app.post('/__e2e/seed-sensitive', async (c) => {
+    const iban = env.piiGuard
+      .session('alice')
+      .pseudonymise({ Iban: E2E_IBAN }, { sensitivity: { Iban: 'personal' }, categories: { Iban: 'bank-account' } })
+      .data.Iban;
+    const r = await env.gatekeeper.execute(
+      {
+        principal: { id: 'alice', groups: ['clerks'] },
+        system: 'price-ghost',
+        tool: 'supplier_change_bank_account',
+        classification: 'write',
+        intent: 'Supplier asked to change the bank account.',
+        params: { Supplier: '17300001', Iban: iban },
+        sensitivity: { Iban: 'personal' },
       },
       target,
     );

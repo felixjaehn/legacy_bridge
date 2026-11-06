@@ -10,7 +10,7 @@ import {
   type KnownValue,
   type SessionContext,
 } from './session.ts';
-import { MemoryMappingStore, SUBJECT_RE, type MappingLookup, type MappingStore } from './store.ts';
+import { MemoryMappingStore, SESSION_ID_RE, SUBJECT_RE, type MappingLookup, type MappingStore } from './store.ts';
 
 export interface PiiGuardOptions {
   /** Default: process memory only. The runtime uses a VaultMappingStore under NECRO_HOME. */
@@ -109,6 +109,18 @@ export class PiiGuard {
   /** Looks a placeholder up in a session's mapping (for an audited reveal on the approval screen). */
   lookup(sessionId: string, placeholder: string): MappingLookup {
     return this.store.load(sessionId, placeholder);
+  }
+
+  /**
+   * Mints (or reuses) the placeholder for a value a human entered for a request of session `sessionId`, e.g. a
+   * correction on the approval screen. The MCP session that owns the request can resolve it before the write.
+   */
+  pseudonymiseFor(sessionId: string, value: string | number | boolean, label: string, subject?: string): string {
+    if (!SESSION_ID_RE.test(sessionId))
+      throw new Error(`Invalid PII session id "${sessionId}". The request cannot take sensitive values.`);
+    if (subject !== undefined && !SUBJECT_RE.test(subject)) throw new Error(`Invalid data subject id "${subject}".`);
+    const s = this.allSessions.find((x) => x.id === sessionId) ?? this.openSession(sessionId);
+    return s.pseudonymiseValue(value, label, subject);
   }
 
   /**

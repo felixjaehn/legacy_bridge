@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx */
 import { BookOfTheDead } from '@necro/book-of-the-dead';
-import type { Approval } from '@necro/gatekeeper';
+import { RateLimiter, type Approval, type RateLimitOptions } from '@necro/gatekeeper';
 import { hostProblem, type NecroEnvironment } from '@necro/runtime';
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -25,11 +25,15 @@ import { ApprovalPage, ListPage, LoginPage, NotFoundPage } from './pages.tsx';
 import { SESSION_COOKIE, SessionStore, sameOrigin, tokensEqual, type Session } from './sessions.ts';
 import { UserDirectory, type DemoUser } from './users.ts';
 import { renderPdf } from './pdf.ts';
+import { approvalLookup, isSensitiveParam, mayReveal, protectCorrections, revealValue } from './sensitive.ts';
 import { approvalView, parseFormValue } from './view.ts';
 
 export interface ApprovalAppOptions {
-  /** Only the approval store and the state paths are needed; decisions are audited by the ApprovalStore. */
-  env: Pick<NecroEnvironment, 'approvals' | 'paths'>;
+  /**
+   * Decisions are audited by the ApprovalStore; reveals of masked values are written to `book`, asked from Cedar
+   * (`engine`, action revealSensitive) and looked up through the PII guard of the same state directory.
+   */
+  env: Pick<NecroEnvironment, 'approvals' | 'paths' | 'book' | 'engine' | 'piiGuard' | 'killSwitch'>;
   /** Allow demo users without a password to sign in by name (local demos only). Default false. */
   devLogin?: boolean;
   /** Host names accepted in Host/Origin (DNS-rebinding protection). Default localhost, 127.0.0.1, [::1]. */
@@ -39,7 +43,13 @@ export interface ApprovalAppOptions {
   sources?: SourceResolver;
   /** Enables the generator assistant at /assistant (drop folder and generated/ live under `root`). */
   assistant?: AssistantOptions;
+  /** Reveals of masked values per person (default burst 10, 6 per minute). */
+  revealRateLimit?: RateLimitOptions;
 }
+
+export const DEFAULT_REVEAL_RATE_LIMIT: RateLimitOptions = { burst: 10, perMinute: 6 };
+
+type PageStatus = 200 | 400 | 403 | 404 | 409 | 410 | 429 | 500 | 503;
 
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; " +
@@ -66,8 +76,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   const app = new Hono();
 
   const book = BookOfTheDead.open(o.env.paths.book, { readOnly: true });
-  const page = (c: Context, el: JSX.Element, status: 200 | 400 | 403 | 404 | 409 | 500 = 200) =>
-    c.html(html`<!doctype html>${el}`, status);
+  const page = (c: Context, el: JSX.Element, status: PageStatus = 200) => c.html(html`<!doctype html>${el}`, status);
 
   const signedIn = (c: Context): Signed | undefined => {
     const token = getCookie(c, SESSION_COOKIE);
@@ -80,7 +89,34 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   const csrfOk = (c: Context, s: { session: { csrf: string } }, token: unknown) =>
     sameOrigin(c.req.raw) && tokensEqual(typeof token === 'string' ? token : undefined, s.session.csrf);
 
-  const visible = (a: Approval) => approvalView(a, store.isExpired(a));
+  const visible = (a: Approval) => approvalView(a, store.isExpired(a), approvalLookup(o.env.piiGuard, a));
+  const revealDeps = {
+    book: o.env.book,
+    engine: o.env.engine,
+    piiGuard: o.env.piiGuard,
+    killSwitch: o.env.killSwitch,
+    limiter: new RateLimiter(o.revealRateLimit ?? DEFAULT_REVEAL_RATE_LIMIT),
+  };
+  const protect = (a: Approval, corrections: Record<string, unknown>) =>
+    protectCorrections(o.env.piiGuard, a, corrections);
+  const approvalPage = (
+    c: Context,
+    s: Signed,
+    a: Approval,
+    extra: { error?: string; revealed?: { ref: string; value: string; notice: string } } = {},
+    status: PageStatus = 200,
+  ) =>
+    page(
+      c,
+      <ApprovalPage
+        view={visible(a)}
+        user={s.user}
+        csrf={s.session.csrf}
+        canReveal={mayReveal(revealDeps, s.user, a).effect === 'allow'}
+        {...extra}
+      />,
+      status,
+    );
 
   app.use('*', async (c, next) => {
     const problem = hostProblem(c.req.raw, hosts);
@@ -152,7 +188,24 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
         <NotFoundPage user={s.user} csrf={s.session.csrf} message="Check the link the agent gave you." />,
         404,
       );
-    return page(c, <ApprovalPage view={visible(a)} user={s.user} csrf={s.session.csrf} />);
+    return approvalPage(c, s, a);
+  });
+
+  app.post('/approve/:id/reveal', async (c) => {
+    const s = signedIn(c);
+    if (!s) return c.text('Sign in first, then reveal again.', 401);
+    const form = await c.req.parseBody();
+    if (!csrfOk(c, s, form.csrf)) return c.text('Reveal refused: reload the approval page and try again.', 403);
+    const a = store.get(c.req.param('id'));
+    if (!a)
+      return page(
+        c,
+        <NotFoundPage user={s.user} csrf={s.session.csrf} message="Check the link the agent gave you." />,
+        404,
+      );
+    const r = revealValue(revealDeps, s.user, a, form.ref);
+    if (!r.ok) return approvalPage(c, s, a, { error: r.message }, r.status);
+    return approvalPage(c, s, a, { revealed: { ref: r.ref, value: r.value, notice: r.notice } });
   });
 
   app.post('/approve/:id', async (c) => {
@@ -171,6 +224,8 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
       for (const [key, raw] of Object.entries(form)) {
         if (!key.startsWith('approved.') || typeof raw !== 'string') continue;
         const field = key.slice('approved.'.length);
+        // A sensitive field is shown masked with an empty input: empty means "keep the agent's value".
+        if (Object.hasOwn(a.params, field) && isSensitiveParam(a, field) && raw === '') continue;
         const proposed = Object.hasOwn(a.params, field) ? a.params[field] : raw;
         const parsed = parseFormValue(field, proposed, raw);
         if (!parsed.ok) parseError ??= parsed.message;
@@ -178,16 +233,12 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
       }
       result = parseError
         ? { ok: false, status: 400, message: parseError }
-        : decideApproval(store, s.user, id, { verdict: form.verdict, reason: form.reason, corrections });
+        : decideApproval(store, s.user, id, { verdict: form.verdict, reason: form.reason, corrections }, protect);
     }
     if (result.ok) return c.redirect(`/approve/${id}`, 303);
     const current = store.get(id);
     if (!current) return page(c, <NotFoundPage user={s.user} csrf={s.session.csrf} message={result.message} />, 404);
-    return page(
-      c,
-      <ApprovalPage view={visible(current)} user={s.user} csrf={s.session.csrf} error={result.message} />,
-      result.status,
-    );
+    return approvalPage(c, s, current, { error: result.message }, result.status);
   });
 
   // Auditor view: read-only (GET only), users with the auditor role.
@@ -442,13 +493,34 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
       return c.json({ error: 'Send a JSON body like {"verdict":"approve","corrections":{},"reason":""}.' }, 400);
     }
     if (!body || typeof body !== 'object') return c.json({ error: 'The body must be a JSON object.' }, 400);
-    const r = decideApproval(store, s.user, c.req.param('id'), {
-      verdict: body.verdict,
-      corrections: body.corrections,
-      reason: body.reason,
-    });
+    const r = decideApproval(
+      store,
+      s.user,
+      c.req.param('id'),
+      { verdict: body.verdict, corrections: body.corrections, reason: body.reason },
+      protect,
+    );
     if (!r.ok) return c.json({ error: r.message }, r.status);
     return c.json({ approval: visible(r.approval) });
+  });
+
+  /** Reveals one masked value (Cedar revealSensitive, recorded in the Book of the Dead before the value is sent). */
+  app.post('/api/approvals/:id/reveal', async (c) => {
+    const s = signedIn(c);
+    if (!s) return c.json({ error: 'Not signed in. POST /login first.' }, 401);
+    if (!csrfOk(c, s, c.req.header('x-csrf-token')))
+      return c.json({ error: 'Same-origin request with the x-csrf-token header from /api/session required.' }, 403);
+    let body: Record<string, unknown>;
+    try {
+      body = (await c.req.json()) as Record<string, unknown>;
+    } catch {
+      return c.json({ error: 'Send a JSON body like {"ref":"[[IBAN_20c2]]"}.' }, 400);
+    }
+    const a = store.get(c.req.param('id'));
+    if (!a) return c.json({ error: 'No such approval. Check the link the agent gave you.' }, 404);
+    const r = revealValue(revealDeps, s.user, a, body && typeof body === 'object' ? body.ref : undefined);
+    if (!r.ok) return c.json({ error: r.message }, r.status);
+    return c.json({ ref: r.ref, label: r.label, field: r.field, value: r.value, notice: r.notice });
   });
 
   return app;

@@ -35,8 +35,9 @@ describe('necro data map', () => {
     expect(get).toContain('contact');
     expect(get).toContain('`contacts-readers-read` (Group::"contacts-readers")');
     expect(get).toContain('`contacts-writers-read` (Group::"contacts-writers")');
-    // the starter policies do not permit readSensitive: nobody sees personal data unmasked
+    // the starter policies do not permit readSensitive: nobody receives personal data in clear text
     expect(get.trim().endsWith('| – |')).toBe(true);
+    expect(text).toContain('| Clear values for |');
   });
 
   it('--json prints parseable JSON and --out writes a file', async () => {

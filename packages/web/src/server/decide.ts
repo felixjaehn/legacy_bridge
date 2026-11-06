@@ -13,11 +13,24 @@ export type DecisionResult =
 
 const fail = (status: 400 | 403 | 404 | 409 | 500, message: string): DecisionResult => ({ ok: false, status, message });
 
+/** Turns corrections of sensitive fields into placeholders before they are checked and stored. */
+export type ProtectCorrections = (
+  a: Approval,
+  corrections: Record<string, unknown>,
+) => { ok: true; corrections: Record<string, unknown> } | { ok: false; message: string };
+
 /**
  * Validates a human decision and hands it to the ApprovalStore, which writes it to the Book of the Dead.
- * The approver is always the logged-in user, never a value from the request body.
+ * The approver is always the logged-in user, never a value from the request body. Without `protect`, corrections of
+ * sensitive fields are refused.
  */
-export function decideApproval(store: ApprovalStore, user: DemoUser, id: string, input: DecisionInput): DecisionResult {
+export function decideApproval(
+  store: ApprovalStore,
+  user: DemoUser,
+  id: string,
+  input: DecisionInput,
+  protect?: ProtectCorrections,
+): DecisionResult {
   const a = store.get(id);
   if (!a) return fail(404, `No approval ${id}. Check the link the agent gave you.`);
   if (user.id === a.principal) return fail(403, 'You cannot approve your own request. A second person must decide.');
@@ -39,7 +52,11 @@ export function decideApproval(store: ApprovalStore, user: DemoUser, id: string,
   if (verdict === 'approve' && input.corrections !== undefined) {
     if (!input.corrections || typeof input.corrections !== 'object' || Array.isArray(input.corrections))
       return fail(400, 'Corrections must be an object of parameter name to approved value.');
-    const checked = checkCorrections(a, input.corrections as Record<string, unknown>);
+    const protectedInput = protect
+      ? protect(a, input.corrections as Record<string, unknown>)
+      : { ok: true as const, corrections: input.corrections as Record<string, unknown> };
+    if (!protectedInput.ok) return fail(400, protectedInput.message);
+    const checked = checkCorrections(a, protectedInput.corrections);
     if (!checked.ok) return fail(400, checked.message);
     corrections = checked.corrections;
     if (a.approver && Object.keys(corrections).length)

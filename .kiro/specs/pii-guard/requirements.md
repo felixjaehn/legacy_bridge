@@ -69,3 +69,50 @@ with the right Cedar permit can see clear values. Concept inspired by
 ## Requirement 9 – Errors and dry runs
 
 1. THE SYSTEM SHALL pseudonymise error messages and dry-run results returned to the client.
+
+## Requirement 10 – Masked display on the approval screen
+
+1. WHEN an approval's parameters, corrections, dry run, evidence or agent statement contain a placeholder THE approval
+   screen SHALL look it up server-side through the PII guard (session of the request) and show the masked real value
+   with its category label, e.g. `DE89 **** **** **** 3000 (IBAN, masked)`, `j***@example.test`, `*******567`,
+   `***** EUR`, `*****42`.
+2. WHEN a sensitive parameter was sent in clear by the agent THE screen SHALL show its masked form too.
+3. THE initial HTML and the JSON API SHALL never contain a clear sensitive value.
+4. THE masked form SHALL never contain the whole value (for values longer than 6 characters).
+
+## Requirement 11 – Reveal
+
+1. WHEN a signed-in person presses "Reveal" for one masked value THE SYSTEM SHALL return the clear value of that single
+   value only, in place (works without JavaScript; with JavaScript without reloading), keyboard accessible.
+2. THE reveal request SHALL require a session, the session's CSRF token and the same origin, like a decision.
+3. THE SYSTEM SHALL only reveal references that belong to the approval (its placeholders or `param:<name>` of a
+   sensitive parameter sent in clear).
+
+## Requirement 12 – Reveal audit
+
+1. WHEN a reveal is allowed or refused THE SYSTEM SHALL append a Book of the Dead event (`pii-revealed` or
+   `pii-reveal-denied`) with approval id, field path, category, placeholder or fingerprint, who, the Cedar decision
+   and its policies, and never the value, BEFORE the value is returned.
+2. IF the event cannot be written THEN THE SYSTEM SHALL not reveal the value (fail-closed).
+3. THE auditor view SHALL list every reveal of a case (who, when, approval, field, category, result, policy).
+
+## Requirement 13 – Reveal authorisation
+
+1. THE Cedar base schema SHALL have the action `revealSensitive`; nothing permits it by default (default deny). Apps
+   permit it, e.g. for `Group::"approver"`. On the approval screen a person's roles are their Cedar groups.
+2. A permit for `readSensitive` SHALL not imply `revealSensitive`, and the tool kill switch SHALL block reveals.
+3. THE reveal button SHALL only be shown when Cedar permits it; the endpoint SHALL ask Cedar again.
+
+## Requirement 14 – Reveal rate limit
+
+1. THE SYSTEM SHALL limit reveals per person (token bucket, default burst 10 and 6 per minute, configurable); every
+   attempt costs a token; a limited attempt SHALL be refused with 429 and recorded.
+
+## Requirement 15 – Sensitive corrections
+
+1. WHEN the approver enters a new value for a sensitive field THE SYSTEM SHALL store it as a new placeholder of the
+   request's PII session (same data subject as the agent's value when known), so the approval file and the chain
+   record "agent proposed [[IBAN_a]], human set [[IBAN_b]]" without clear values.
+2. WHEN the write runs THE Gatekeeper SHALL resolve the corrected placeholder to the human's value, only after the
+   approval was consumed.
+3. IF a correction is a placeholder that was not issued for this request THEN THE SYSTEM SHALL refuse it.

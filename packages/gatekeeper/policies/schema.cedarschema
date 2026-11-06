@@ -25,7 +25,9 @@ type GateContext = {
 
 // readSensitive: may this principal receive clear personal/secret values instead of PII guard pseudonyms
 // (placeholders like [[IBAN_20c2]])? Default deny.
-action read, write, critical, readSensitive appliesTo {
+// revealSensitive: may this person reveal one masked value of a request on the approval screen (each reveal is
+// recorded in the Book of the Dead)? Asked with the tool of the request as resource. Default deny.
+action read, write, critical, readSensitive, revealSensitive appliesTo {
   principal: [User],
   resource: [Tool],
   context: GateContext,

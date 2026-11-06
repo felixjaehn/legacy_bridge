@@ -65,4 +65,23 @@ test.describe('approval screen', () => {
     await expect(page.getByText('Approvals: 2 of 2')).toBeVisible();
     await expectNoAxeViolations(page);
   });
+
+  test('sensitive values are masked; Reveal shows one value in place with the keyboard and announces it', async ({
+    page,
+  }) => {
+    const r = await page.request.post('/__e2e/seed-sensitive', { data: {} });
+    expect(r.ok()).toBe(true);
+    const { id } = (await r.json()) as { id: string };
+    await signIn(page, 'bob');
+    await page.goto(`/approve/${id}`);
+    await expect(page.getByText('DE89 **** **** **** 3000').first()).toBeVisible();
+    expect(await page.content()).not.toContain('DE89370400440532013000');
+    await expectNoAxeViolations(page);
+    const reveal = page.getByRole('button', { name: 'Reveal Iban' });
+    await reveal.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('DE89370400440532013000').first()).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('recorded in the Book of the Dead');
+    await expectNoAxeViolations(page);
+  });
 });

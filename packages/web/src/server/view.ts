@@ -1,17 +1,34 @@
 import { redact, type FieldSensitivity } from '@necro/book-of-the-dead';
-import { redactDeep, type Approval } from '@necro/gatekeeper';
+import { recordableParams, type Approval } from '@necro/gatekeeper';
+import {
+  Masker,
+  approvalRefs,
+  isPlaceholder,
+  isSensitiveLevel,
+  isSensitiveParam,
+  noLookup,
+  type MaskedValue,
+  type PlaceholderLookup,
+} from './sensitive.ts';
 
 export const AGENT_STATEMENT_LABEL = 'Agent statement (untrusted)';
 
-const isSensitive = (s: FieldSensitivity | undefined) => s === 'personal' || s === 'secret';
-
 export interface ParameterRow {
   name: string;
+  /** The agent's value: a placeholder or a fingerprint when sensitive, never a clear sensitive value. */
   proposed: unknown;
-  /** Value that will be executed (proposed + corrections). */
+  /** Value that will be executed (proposed + corrections), same rule. */
   approved: unknown;
   sensitive: boolean;
   corrected: boolean;
+  /** Masked display of a sensitive proposed value (e.g. `DE89 **** **** **** 3000`). */
+  proposedMasked?: MaskedValue;
+  approvedMasked?: MaskedValue;
+}
+
+/** A revealable value of the request that is not a parameter (dry run, evidence, agent statement). */
+export interface SensitiveItem extends MaskedValue {
+  path: string;
 }
 
 /** What the approval screen and the JSON API show. Sensitive fields are masked; the agent's words are labelled data. */
@@ -33,13 +50,23 @@ export interface ApprovalView {
   parameters: ParameterRow[];
   params: Record<string, unknown>;
   approvedParams: Record<string, unknown>;
-  corrections: Approval['corrections'];
+  corrections: Array<{
+    field: string;
+    proposed: unknown;
+    approved: unknown;
+    proposedMasked?: MaskedValue;
+    approvedMasked?: MaskedValue;
+  }>;
   dryRun?: unknown;
   checks: unknown[];
   evidence: Record<string, unknown>;
   agentStatement?: { label: string; text: string };
   /** Business view of the change (one position), when the app provided `evidence.summary`. */
   summary?: SummaryView;
+  /** Revealable values outside the parameters (placeholders in the dry run, evidence or agent statement). */
+  otherSensitive: SensitiveItem[];
+  /** True when any value on the screen is masked. */
+  hasSensitive: boolean;
 }
 
 /**
@@ -165,13 +192,63 @@ function summaryView(
   };
 }
 
-export function approvalView(a: Approval, expired: boolean): ApprovalView {
+/** Like redactDeep, but placeholders under sensitive keys stay (they carry no clear value and can be masked). */
+function redactKeepingPlaceholders(value: unknown, sensitivity: Record<string, FieldSensitivity>): unknown {
+  if (Array.isArray(value)) return value.map((v) => redactKeepingPlaceholders(v, sensitivity));
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [
+        k,
+        isSensitiveLevel(sensitivity[k]) && !isPlaceholder(v)
+          ? redact({ [k]: v }, sensitivity)[k]
+          : redactKeepingPlaceholders(v, sensitivity),
+      ]),
+    );
+  return value;
+}
+
+/**
+ * What the approval screen and the JSON API show. Sensitive values are masked (placeholders are looked up through
+ * `lookup` and shown as e.g. `DE89 **** **** **** 3000`); clear values are never part of the view. The agent's words
+ * are labelled data.
+ */
+export function approvalView(a: Approval, expired: boolean, lookup: PlaceholderLookup = noLookup): ApprovalView {
+  const m = new Masker(lookup);
   const current = a.approvedParams ?? a.params;
-  const params = redact(a.params, a.sensitivity);
-  const approvedParams = redact(current, a.sensitivity);
-  const evidence = (redactDeep(a.evidence ?? {}, a.sensitivity) ?? {}) as Record<string, unknown>;
+  const maskedOf = (field: string, v: unknown): MaskedValue | undefined =>
+    isPlaceholder(v)
+      ? m.placeholder(v)
+      : isSensitiveLevel(a.sensitivity[field]) && v !== null && v !== undefined && v !== ''
+        ? m.clear(field, v, a.sensitivity[field])
+        : undefined;
+  // Placeholders stay, other sensitive values become fingerprints, placeholders inside text are masked.
+  const shownValue = (field: string, v: unknown) => {
+    const r = recordableParams({ [field]: v }, a.sensitivity)[field];
+    return isPlaceholder(r) ? r : m.text(r);
+  };
+  const shown = (values: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(values).map(([k, v]) => [k, shownValue(k, v)]));
+  const params = shown(a.params);
+  const approvedParams = shown(current);
+  const evidence = m.text(redactKeepingPlaceholders(a.evidence ?? {}, a.sensitivity) ?? {}) as Record<string, unknown>;
   const summary = changeSummary({ evidence });
   const quotes = Array.isArray(evidence.quotes) ? evidence.quotes.filter(isQuote) : [];
+  const parameters: ParameterRow[] = Object.keys(a.params).map((name) => {
+    const proposedMasked = maskedOf(name, a.params[name]);
+    const approvedMasked = maskedOf(name, current[name]);
+    return {
+      name,
+      proposed: params[name],
+      approved: approvedParams[name],
+      sensitive: isSensitiveParam(a, name),
+      corrected: a.corrections.some((c) => c.field === name),
+      ...(proposedMasked ? { proposedMasked } : {}),
+      ...(approvedMasked ? { approvedMasked } : {}),
+    };
+  });
+  const otherSensitive: SensitiveItem[] = [...approvalRefs(a)]
+    .filter(([, info]) => !/^(params|approvedParams)\.|^corrections\[/.test(info.path))
+    .map(([ref, info]) => ({ ...m.placeholder(ref), path: info.path }));
   return {
     id: a.id,
     system: a.system,
@@ -185,31 +262,28 @@ export function approvalView(a: Approval, expired: boolean): ApprovalView {
     awaitingSecondApproval: a.status === 'pending' && Boolean(a.approver),
     ...(a.approver ? { approver: a.approver } : {}),
     ...(a.secondApprover ? { secondApprover: a.secondApprover } : {}),
-    ...(a.reason ? { reason: a.reason } : {}),
-    parameters: Object.keys(a.params).map((name) => ({
-      name,
-      proposed: params[name],
-      approved: approvedParams[name],
-      sensitive: isSensitive(a.sensitivity[name]),
-      corrected: a.corrections.some((c) => c.field === name),
-    })),
+    ...(a.reason ? { reason: m.text(a.reason) } : {}),
+    parameters,
     params,
     approvedParams,
     corrections: a.corrections.map((c) => {
-      const r = redact(
-        { proposed: c.proposed, approved: c.approved },
-        {
-          proposed: a.sensitivity[c.field],
-          approved: a.sensitivity[c.field],
-        },
-      );
-      return { field: c.field, proposed: r.proposed, approved: r.approved };
+      const proposedMasked = maskedOf(c.field, c.proposed);
+      const approvedMasked = maskedOf(c.field, c.approved);
+      return {
+        field: c.field,
+        proposed: shownValue(c.field, c.proposed),
+        approved: shownValue(c.field, c.approved),
+        ...(proposedMasked ? { proposedMasked } : {}),
+        ...(approvedMasked ? { approvedMasked } : {}),
+      };
     }),
-    ...(a.dryRun !== undefined ? { dryRun: redactDeep(a.dryRun, a.sensitivity) } : {}),
+    ...(a.dryRun !== undefined ? { dryRun: m.text(redactKeepingPlaceholders(a.dryRun, a.sensitivity)) } : {}),
     checks: Array.isArray(evidence.checks) ? evidence.checks : [],
     evidence,
-    ...(a.intent ? { agentStatement: { label: AGENT_STATEMENT_LABEL, text: a.intent } } : {}),
+    ...(a.intent ? { agentStatement: { label: AGENT_STATEMENT_LABEL, text: m.text(a.intent) } } : {}),
     ...(summary ? { summary: summaryView(summary, params, approvedParams, quotes) } : {}),
+    otherSensitive,
+    hasSensitive: parameters.some((p) => p.sensitive) || otherSensitive.length > 0,
   };
 }
 
@@ -245,8 +319,8 @@ export function parseFormValue(field: string, proposed: unknown, raw: string): P
 export type CorrectionCheck = { ok: true; corrections: Record<string, unknown> } | { ok: false; message: string };
 
 /**
- * Keeps only values that differ from what would be executed now, and refuses unknown or sensitive fields
- * (sensitive values are masked on the screen, so they cannot be reviewed or changed there).
+ * Keeps only values that differ from what would be executed now, and refuses unknown fields. A sensitive field only
+ * takes a placeholder (protectCorrections turns what the approver typed into one), never a clear value.
  */
 export function checkCorrections(a: Approval, input: Record<string, unknown>): CorrectionCheck {
   const current = a.approvedParams ?? a.params;
@@ -258,10 +332,10 @@ export function checkCorrections(a: Approval, input: Record<string, unknown>): C
         message: `${field} is not a parameter of this request. Only listed parameters can be corrected.`,
       };
     if (JSON.stringify(current[field]) === JSON.stringify(value)) continue;
-    if (isSensitive(a.sensitivity[field]))
+    if (isSensitiveParam(a, field) && !isPlaceholder(value))
       return {
         ok: false,
-        message: `${field} is sensitive and cannot be changed on this screen. Reject and ask for a new request.`,
+        message: `${field} is sensitive. Enter the new value on the approval screen, where it is stored as a placeholder.`,
       };
     out[field] = value;
   }

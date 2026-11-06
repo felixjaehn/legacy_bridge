@@ -12,6 +12,7 @@
 | `session.ts`     | `PseudonymSession` (`pseudonymise`, `pseudonymiseText`, `scan`, `resolve`), `PlaceholderError`, `KnownValue(Set)`, `PiiFieldInfo`                                                                                           |
 | `guard.ts`       | `PiiGuard` (`session(principal)`, `openSession(id?)`, `registerKnownValues`, `shred`, `lookup`, `bookFilter`, `scrubClear`)                                                                                                 |
 | `fingerprint.ts` | `fingerprintPii` for processes without a session (approval store)                                                                                                                                                           |
+| `display.ts`     | `maskForDisplay`, `displayKind`: masked forms for the approval screen (never for the chain)                                                                                                                                 |
 
 ## Data flow in `Gatekeeper.execute`
 
@@ -46,3 +47,38 @@ request; a read and the later write of the same principal must share the mapping
 - Strings the session pseudonymised once are re-pseudonymised everywhere (whole values from 3 characters, substrings
   from 5), which catches echoes in free text and error messages.
 - `mask.ts` was removed; `[masked: …]` no longer exists. `readSensitive` keeps its name.
+
+## Approval screen: masked display, reveal, sensitive corrections
+
+`packages/pii-guard/src/display.ts`: `maskForDisplay(value, labelOrCategory)` and `displayKind` (IBAN: country and
+check digits, three fixed star groups, last four; e-mail: first character and domain; phone: last three digits;
+card: last four; salary: stars plus currency; secret: stars only; anything else: last two, short values only stars).
+A final check returns stars if a rule would ever contain the whole value. Display only, never for the chain.
+
+`packages/web/src/server/sensitive.ts`:
+
+- `Masker` looks each placeholder of an approval up once (`PiiGuard.lookup(approval.piiSession, ph)`) and gives a
+  `MaskedValue {ref, label, masked, state ok|unknown|shredded}`; `text()` masks placeholders inside strings (dry run,
+  evidence, agent statement, reason). `approvalView(a, expired, lookup)` uses it; parameters keep placeholders or
+  fingerprints, never clear values, so the JSON API is safe too.
+- `approvalRefs(a)`: every revealable reference with its first path (`params.Iban`, `dryRun.wouldStore.Iban`, ...);
+  `param:<name>` for a sensitive parameter the agent sent in clear (event records a fingerprint, not a placeholder).
+- `revealValue(deps, user, a, ref)`: format check (400, not recorded) → rate limit (every attempt) → reference part of
+  the approval → Cedar `revealSensitive` with the tool kill switch in the context → lookup (shredded 410, unknown 404)
+  → `book.append` event → value. Every refusal after the format check is recorded as `pii-reveal-denied`.
+  If an append throws the value is not returned (503).
+- `protectCorrections(guard, a, corrections)`: sensitive fields (declared personal/secret or holding placeholders) get
+  `PiiGuard.pseudonymiseFor(a.piiSession, value, label, subject)`; label = detector label of the new value, else the
+  label of the agent's placeholder; subject = the agent value's subject. A placeholder correction must resolve in the
+  request's session. `decideApproval(..., protect)`; `checkCorrections` refuses clear values for sensitive fields.
+
+Endpoints: `POST /approve/:id/reveal` (form, renders the page with the one value shown) and
+`POST /api/approvals/:id/reveal` (JSON `{ref}`, header `x-csrf-token`). Reveal buttons are native submit buttons of a
+separate `#reveal-form` (attribute `form`), so they never become the default button of the decision form; the script
+fetches the API, replaces every `[data-masked-ref]` of that reference, hides the button, moves focus to the value and
+writes the notice into the `role="status"` region. The button is only rendered when Cedar permits the reveal.
+
+Cross-process placeholders: the web process mints corrections in the MCP server's session id. `PseudonymSession.mint`
+now checks the store before saving (reuse the same value, lengthen on a different one) and `VaultMappingStore` keeps
+the first index line for a placeholder and reloads its index when the file size changed, so neither process can
+redirect a placeholder of the other.

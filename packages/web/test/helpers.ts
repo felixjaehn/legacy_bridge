@@ -14,12 +14,21 @@ const POLICIES = `
 
 export const alice = { id: 'alice', groups: ['clerks'] };
 
-export function setup(o: Partial<Omit<ApprovalAppOptions, 'env'>> = {}, envOptions: { rateLimit?: false } = {}) {
+export function setup(
+  o: Partial<Omit<ApprovalAppOptions, 'env'>> = {},
+  envOptions: { rateLimit?: false; policies?: string[] } = {},
+) {
   const home = mkdtempSync(join(tmpdir(), 'web-'));
-  const env = NecroEnvironment.open({ home, policies: [POLICIES], approvalBaseUrl: BASE, ...envOptions });
+  const { policies = [], ...rest } = envOptions;
+  const env = NecroEnvironment.open({ home, policies: [POLICIES, ...policies], approvalBaseUrl: BASE, ...rest });
   const app = createApprovalApp({ env, devLogin: true, ...o });
   return { home, env, app };
 }
+
+/** App policy that lets approvers reveal masked values of the echo system on the approval screen. */
+export const REVEAL_POLICY = `
+@id("approvers-reveal") permit (principal in Group::"approver", action == Action::"revealSensitive", resource in System::"echo");
+`;
 
 export type App = ReturnType<typeof setup>['app'];
 

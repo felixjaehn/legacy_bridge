@@ -17,11 +17,49 @@ table.change td[data-col="action"] { min-width:16rem; }
 .filters { display:grid; grid-template-columns:repeat(auto-fit, minmax(10rem, 1fr)); gap:.5rem 1rem; align-items:end; }
 .filters .ui-field { margin:0; }
 tr.after-break td, tr.after-break th { color:var(--color-bad); }
+code[data-revealed] { outline:2px solid var(--color-warn); outline-offset:1px; }
 `;
 
-/** Progressive enhancement only: the form works without it. Marks edited rows and requires a reason to reject. */
+/**
+ * Progressive enhancement only: the forms work without it. Marks edited rows, requires a reason to reject, and
+ * reveals one masked value in place (POST with the CSRF token; the server asks Cedar and records the reveal first).
+ */
 export const APPROVE_JS = `
 document.addEventListener('DOMContentLoaded', function () {
+  var revealForm = document.getElementById('reveal-form');
+  var status = document.getElementById('reveal-status');
+  if (revealForm && window.fetch) {
+    document.querySelectorAll('button[data-reveal]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        var ref = btn.value;
+        btn.disabled = true;
+        fetch(revealForm.getAttribute('data-api'), {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json', 'x-csrf-token': revealForm.querySelector('input[name=csrf]').value },
+          body: JSON.stringify({ ref: ref })
+        }).then(function (res) {
+          return res.json().then(function (body) { return { ok: res.ok, body: body }; });
+        }).then(function (r) {
+          if (!r.ok) { btn.disabled = false; status.textContent = r.body.error || 'Not revealed.'; return; }
+          var first = null;
+          document.querySelectorAll('[data-masked-ref]').forEach(function (el) {
+            if (el.getAttribute('data-masked-ref') !== ref) return;
+            el.textContent = r.body.value;
+            el.setAttribute('data-revealed', '');
+            first = first || el;
+          });
+          btn.hidden = true;
+          status.textContent = r.body.notice;
+          if (first) { first.setAttribute('tabindex', '-1'); first.focus(); }
+        }).catch(function () {
+          btn.disabled = false;
+          status.textContent = 'Not revealed: the server could not be reached. Try again.';
+        });
+      });
+    });
+  }
   var form = document.querySelector('form[data-approval]');
   if (!form) return;
   form.querySelectorAll('input[data-proposed]').forEach(function (input) {

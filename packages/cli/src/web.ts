@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { serve } from '@hono/node-server';
 import { NecroEnvironment } from '@necro/runtime';
@@ -18,8 +19,16 @@ export function webPort(args: string[], baseUrl: string): number {
 export async function startWeb(args: string[], io: Io): Promise<{ port: number; close: () => Promise<void> }> {
   const base = approvalBaseUrl();
   const devLogin = !args.includes('--no-dev-login');
-  // The screen only needs the approval store and the Book of the Dead; no app policies are evaluated here.
-  const env = NecroEnvironment.open({ policies: [], approvalBaseUrl: base });
+  // Decisions need no app policies; revealing masked values does (Cedar action revealSensitive, default deny).
+  const policyFiles = args.flatMap((a, i) => (a === '--policies' && args[i + 1] ? [args[i + 1]!] : []));
+  const policies = policyFiles.map((f) => {
+    try {
+      return readFileSync(f, 'utf8');
+    } catch {
+      throw new Error(`Cannot read the policy file ${f}. Check the path after --policies.`);
+    }
+  });
+  const env = NecroEnvironment.open({ policies, approvalBaseUrl: base });
   const app = createApprovalApp({ env, devLogin, assistant: { root: process.cwd() } });
   const server = serve({ fetch: app.fetch, port: webPort(args, base), hostname: '127.0.0.1' });
   await new Promise<void>((ok, fail) => {
@@ -35,6 +44,11 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
       ? `  dev login is on: demo users from ${env.paths.users} sign in by name. Use --no-dev-login to require passwords.`
       : `  users sign in with the passwordHash stored in ${env.paths.users}.`,
   );
+  io.err(
+    policyFiles.length
+      ? `  ${policyFiles.length} policy file(s) loaded for revealing masked values (revealSensitive).`
+      : '  sensitive values stay masked for everyone: no --policies file permits revealSensitive.',
+  );
   return {
     port,
     close: () => new Promise<void>((ok) => server.close(() => ok())),
@@ -43,7 +57,7 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
 
 register(
   'web',
-  'Serve the approval screen (default http://localhost:4747, --port, --no-dev-login)',
+  'Serve the approval screen (default http://localhost:4747, --port, --no-dev-login, --policies reveal.cedar)',
   async (args, io) => {
     try {
       await startWeb(args, io);
