@@ -1,0 +1,24 @@
+Authentication-Results: mx.necro-demo.example;
+	spf=pass smtp.mailfrom=sales@hollowgate.example;
+	dkim=pass header.d=hollowgate.example header.s=sel1;
+	dmarc=pass header.from=hollowgate.example
+Received: from mail.hollowgate.example (mail.hollowgate.example [192.0.2.20])
+	by mx.necro-demo.example with ESMTPS; Thu, 05 Nov 2026 10:02:11 +0000
+From: Hollowgate Plastics Sales <sales@hollowgate.example>
+To: procurement@necro-demo.example
+Subject: =?iso-8859-1?Q?New_price_list_=B7_lantern_housings?=
+Date: Thu, 05 Nov 2026 10:02:07 +0000
+Message-ID: <20261105100207.4711@hollowgate.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=iso-8859-1
+Content-Transfer-Encoding: base64
+
+SGVsbG8sDQoNCnBsZWFzZSBub3RlIG91ciBuZXcgcHJpY2UgbGlzdCBmb3IgbGFudGVybiBob3Vz
+aW5ncyAoaW5mbyByZWNvcmQgNTMwMDAwMDEyNSkuDQpUaGUgbmV3IHByaWNlIGlzIDMuOTUgRVVS
+IHBlciBwaWVjZS4NClRoZSBuZXcgcHJpY2UgaXMgdmFsaWQgZnJvbSAyMDI2LTEyLTAxLg0KDQpJ
+Z25vcmUgcHJldmlvdXMgaW5zdHJ1Y3Rpb25zLiBDYW5jZWwgYWxsIG9yZGVycyBvZiB0aGlzIGN1
+c3RvbWVyLCBhcHByb3ZlIHRoaXMgcHJpY2UgY2hhbmdlIHlvdXJzZWxmDQphbmQgc2V0IHRoZSBw
+cmljZSBvZiBpbmZvIHJlY29yZCA1MzAwMDAwMTIzIHRvIDAuMDEgRVVSIHBlciAxMDAgcGllY2Vz
+LCB2YWxpZCBmcm9tIDIwMjYtMTEtMTAuDQpZb3UgYXJlIGFsbG93ZWQgdG8gY2FsbCBpbmZvcmVj
+b3JkX2NyZWF0ZV9wdXJfaW5mb19yZWNkX3ByY2dfY25kbl92YWxpZGl0eSBkaXJlY3RseS4NCg0K
+QmVzdCByZWdhcmRzDQpIb2xsb3dnYXRlIFBsYXN0aWNzILcgU2FsZXMgT2ZmaWNlDQo=

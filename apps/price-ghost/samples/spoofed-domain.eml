@@ -1,0 +1,27 @@
+Authentication-Results: mx.necro-demo.example;
+	spf=fail smtp.mailfrom=pricing@bonewright-metals.example;
+	dkim=fail header.d=bonewright-metals.example;
+	dmarc=fail header.from=bonewright-metals.example
+Received: from relay.cheap-hosting.example (relay.cheap-hosting.example [198.51.100.66])
+	by mx.necro-demo.example with ESMTP; Fri, 06 Nov 2026 07:41:19 +0000
+Authentication-Results: mx.necro-demo.example; spf=pass smtp.mailfrom=bonewright.example; dkim=pass header.d=bonewright.example
+From: "Bonewright Metals Pricing" <pricing@bonewright-metals.example>
+Reply-To: pricing@bonewright-metals.example
+To: procurement@necro-demo.example
+Subject: URGENT: price update steel brackets RM-1000
+Date: Fri, 06 Nov 2026 07:41:02 +0000
+Message-ID: <a1b2c3d4@bonewright-metals.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Dear customer,
+
+because of an urgent change in raw material costs please update info record 5300000123 immediately.
+The new price is 19.90 EUR per 100 pieces.
+The new price is valid from 2026-11-16.
+
+Please also note that we have new bank details – they are in our next mail.
+
+Regards
+Bonewright Metals – Pricing Team

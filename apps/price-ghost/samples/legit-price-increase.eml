@@ -1,0 +1,43 @@
+Authentication-Results: mx.necro-demo.example;
+	spf=pass smtp.mailfrom=pricing@bonewright.example;
+	dkim=pass header.d=bonewright.example header.s=mail2026;
+	dmarc=pass header.from=bonewright.example
+Received: from out.bonewright.example (out.bonewright.example [192.0.2.10])
+	by mx.necro-demo.example with ESMTPS; Thu, 05 Nov 2026 09:14:03 +0000
+From: "Mira Holloway (Bonewright Metals)" <pricing@bonewright.example>
+To: procurement@necro-demo.example
+Subject: =?utf-8?Q?Price_adjustment_steel_brackets_=E2=80=93_RM-1000?=
+Date: Thu, 05 Nov 2026 09:14:00 +0000
+Message-ID: <20261105091400.1234@bonewright.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="=_bonewright_42"
+
+This is a multi-part message in MIME format.
+
+--=_bonewright_42
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Dear procurement team,
+
+due to higher steel costs we have to adjust the price of the steel bracket =
+40 mm (material RM-1000, your info record 5300000123).
+
+The new price is 13.10 EUR per 100 pieces.
+The new price is valid from 1 December 2026.
+
+All other conditions stay unchanged =E2=80=93 thank you for your understand=
+ing.
+
+Kind regards
+Mira Holloway
+Key Account Manager, Bonewright Metals
+--=_bonewright_42
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>Dear procurement team,</p><p>due to higher steel costs we have to adjust =
+the price of the steel bracket 40 mm (material RM-1000, your info record 530=
+0000123).</p><p>The new price is 13.10 EUR per 100 pieces.<br>The new price =
+is valid from 1 December 2026.</p><p>Kind regards<br>Mira Holloway</p>
+--=_bonewright_42--

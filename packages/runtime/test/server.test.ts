@@ -12,6 +12,7 @@ import {
   TokenRegistry,
   createHttpFetch,
   createNecroServerFactory,
+  createOperationRunner,
   type Identity,
 } from '../src/index.ts';
 
@@ -201,6 +202,35 @@ describe('runtime – HTTP transport (Req 4)', () => {
     const client = await connect(authed);
     const who = await client.callTool({ name: 'necro_whoami', arguments: {} });
     expect(text(who)).toMatch(/alice/);
+  });
+});
+
+describe('runtime – operation runner for app tools', () => {
+  it('runs IR operations through the Gatekeeper with the same audit entries', async () => {
+    const { env, adapter } = setup();
+    const run = createOperationRunner({ ir, adapter, env });
+    const write = ir.operations.find((o) => o.toolName === 'echo_store_message')!;
+    const pending = await run({ op: write, principal: alice.principal, client: 'app', params: { message: 'x' } });
+    expect(pending.status).toBe('pending');
+    expect(adapter.stored).toEqual([]);
+    if (pending.status !== 'pending') return;
+    env.approvals.decide(pending.approvalId, { approver: 'bob', verdict: 'approve' });
+    const done = await run({
+      op: write,
+      principal: alice.principal,
+      client: 'app',
+      params: {},
+      approvalId: pending.approvalId,
+    });
+    expect(done).toMatchObject({ status: 'ok', documentNumber: 'ECHO-1' });
+    expect(adapter.stored).toEqual(['x']);
+    const kinds = env.book
+      .entries()
+      .filter((e) => e.correlationId === pending.correlationId)
+      .map((e) => e.kind);
+    expect(kinds).toContain('intent');
+    expect(kinds).toContain('approval');
+    expect(kinds.at(-1)).toBe('outcome');
   });
 });
 

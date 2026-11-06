@@ -32,6 +32,12 @@ tr.changed td { background:#fff8c5; }
 .untrusted blockquote { margin:.5rem 0 0; padding:.5rem .75rem; border-left:4px solid #8c959f; background:#fff;
   white-space:pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.9rem; }
 .actions { display:flex; gap:.75rem; margin-top:1rem; }
+ul.checks { list-style:none; padding:0; margin:0; }
+.check { display:flex; gap:.5rem; align-items:baseline; padding:.35rem .5rem; border-bottom:1px solid var(--line); }
+.check .light { flex:none; width:.8rem; height:.8rem; border-radius:50%; border:1px solid #57606a; }
+.check-green .light { background:var(--ok); } .check-amber .light { background:#d4a72c; }
+.check-red .light { background:var(--bad); } .check-red { background:#fdecea; }
+.untrusted mark { background:#fff1a8; color:inherit; font-weight:600; }
 button { font:inherit; padding:.5rem 1.1rem; border-radius:4px; border:1px solid #57606a; background:#fff; cursor:pointer; }
 button.approve { background:var(--ok); border-color:var(--ok); color:#fff; }
 button.reject { background:#fff; border-color:var(--bad); color:var(--bad); }

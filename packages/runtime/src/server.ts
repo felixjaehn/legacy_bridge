@@ -53,6 +53,55 @@ function makeTarget(op: Operation, adapter: Adapter, ctx: InvokeContext): GateTa
 }
 // end makeTarget
 
+/** One call of an IR operation on behalf of a principal. */
+export interface OperationCall {
+  op: Operation;
+  principal: Principal;
+  /** MCP client name and version, recorded as the agent. */
+  client: string;
+  intent?: string;
+  params: Record<string, unknown>;
+  approvalId?: string;
+  requiresSecondApproval?: boolean;
+  /** Evidence shown on the approval screen (data only, never instructions). */
+  evidence?: Record<string, unknown>;
+}
+
+/**
+ * Runs IR operations through the Gatekeeper. Apps that add their own tools (e.g. Price Ghost) use this instead of
+ * the adapter, so every call keeps the policy check, the approval and the two audit entries.
+ */
+export function createOperationRunner(o: {
+  ir: NecroIR;
+  adapter: Adapter;
+  env: NecroEnvironment;
+}): (call: OperationCall) => Promise<GateResult> {
+  const { ir, adapter, env } = o;
+  return (call) => {
+    const classification = effectiveClassification(call.op);
+    const isWrite = classification !== 'read';
+    return env.gatekeeper.execute(
+      {
+        principal: call.principal,
+        agent: { client: call.client },
+        ...(call.intent ? { intent: call.intent } : {}),
+        system: ir.system.id,
+        tool: call.op.toolName,
+        classification,
+        descriptionHash: ir.system.sourceHash,
+        params: call.params,
+        sensitivity: sensitivityOf(call.op),
+        ...(call.approvalId ? { approvalId: call.approvalId } : {}),
+        ...(isWrite && call.requiresSecondApproval !== undefined
+          ? { requiresSecondApproval: call.requiresSecondApproval }
+          : {}),
+        ...(isWrite && call.evidence ? { evidence: call.evidence } : {}),
+      },
+      makeTarget(call.op, adapter, { principal: call.principal.id }),
+    );
+  };
+}
+
 function capResults(data: unknown, max: number): { data: unknown; truncated: boolean } {
   if (Array.isArray(data) && data.length > max) return { data: data.slice(0, max), truncated: true };
   if (data && typeof data === 'object' && Array.isArray((data as { items?: unknown }).items)) {
@@ -72,7 +121,8 @@ const ok = (text: string, structured?: Record<string, unknown>): CallToolResult 
 });
 const fail = (text: string): CallToolResult => ({ content: [{ type: 'text', text }], isError: true });
 
-function clientOf(server: McpServer, ctx: ServerContext): { info: string; supportsUrlElicitation: boolean } {
+/** MCP client name/version (recorded as the agent) and whether it supports URL elicitation. */
+export function clientOf(server: McpServer, ctx: ServerContext): { info: string; supportsUrlElicitation: boolean } {
   const env = (ctx.mcpReq.envelope ?? {}) as Record<string, unknown>;
   const caps = (env[CLIENT_CAPABILITIES_META_KEY] ?? server.server.getClientCapabilities() ?? {}) as {
     elicitation?: { url?: unknown };
@@ -89,6 +139,7 @@ function clientOf(server: McpServer, ctx: ServerContext): { info: string; suppor
 export function createNecroServerFactory(o: ServerOptions): (identity: Identity) => McpServer {
   const { ir, adapter, env } = o;
   const maxResults = o.maxResults ?? 200;
+  const run = createOperationRunner({ ir, adapter, env });
 
   return (identity: Identity) => {
     const server = new McpServer(
@@ -143,25 +194,18 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
           );
           const state = ctx.mcpReq.requestState<{ approvalId: string }>();
           const approvalId = state?.approvalId ?? (args.necro_approval_id as string | undefined);
-          const result: GateResult = await env.gatekeeper.execute(
-            {
-              principal: identity.principal,
-              agent: { client: client.info },
-              ...(args.necro_intent ? { intent: String(args.necro_intent) } : {}),
-              system: ir.system.id,
-              tool: op.toolName,
-              classification,
-              descriptionHash: ir.system.sourceHash,
-              params,
-              sensitivity: sensitivityOf(op),
-              ...(approvalId ? { approvalId } : {}),
-              ...(isWrite && o.requiresSecondApproval
-                ? { requiresSecondApproval: o.requiresSecondApproval(op, params) }
-                : {}),
-              ...(isWrite && o.evidence ? { evidence: o.evidence(op, params) ?? {} } : {}),
-            },
-            makeTarget(op, adapter, { principal: identity.principal.id }),
-          );
+          const result: GateResult = await run({
+            op,
+            principal: identity.principal,
+            client: client.info,
+            ...(args.necro_intent ? { intent: String(args.necro_intent) } : {}),
+            params,
+            ...(approvalId ? { approvalId } : {}),
+            ...(isWrite && o.requiresSecondApproval
+              ? { requiresSecondApproval: o.requiresSecondApproval(op, params) }
+              : {}),
+            ...(isWrite && o.evidence ? { evidence: o.evidence(op, params) ?? {} } : {}),
+          });
 
           switch (result.status) {
             case 'ok': {

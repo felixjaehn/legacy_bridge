@@ -53,7 +53,45 @@ importers:
 
   apps/customer-oracle: {}
 
-  apps/price-ghost: {}
+  apps/price-ghost:
+    dependencies:
+      '@hono/node-server':
+        specifier: ^2.1.6
+        version: 2.1.6(hono@4.13.16)
+      '@modelcontextprotocol/server':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@necro/adapter-odata':
+        specifier: workspace:*
+        version: link:../../packages/adapter-odata
+      '@necro/book-of-the-dead':
+        specifier: workspace:*
+        version: link:../../packages/book-of-the-dead
+      '@necro/gatekeeper':
+        specifier: workspace:*
+        version: link:../../packages/gatekeeper
+      '@necro/ghost-sap':
+        specifier: workspace:*
+        version: link:../../mocks/ghost-sap
+      '@necro/ir':
+        specifier: workspace:*
+        version: link:../../packages/ir
+      '@necro/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
+      '@necro/web':
+        specifier: workspace:*
+        version: link:../../packages/web
+      hono:
+        specifier: ^4.13.16
+        version: 4.13.16
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@modelcontextprotocol/client':
+        specifier: ^2.4.0
+        version: 2.4.0
 
   mocks/ghost-sap:
     dependencies:

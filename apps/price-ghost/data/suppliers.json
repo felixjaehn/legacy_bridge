@@ -1,0 +1,8 @@
+{
+  "_comment": "Invented supplier master for the Price Ghost demo. Matches the seed data of Ghost SAP (mocks/ghost-sap).",
+  "suppliers": [
+    { "id": "17300001", "name": "Bonewright Metals", "domains": ["bonewright.example"] },
+    { "id": "17300002", "name": "Hollowgate Plastics", "domains": ["hollowgate.example"] },
+    { "id": "17300003", "name": "Wispwatt Electronics", "domains": ["wispwatt.example"] }
+  ]
+}

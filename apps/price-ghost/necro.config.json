@@ -1,0 +1,12 @@
+{
+  "target": "../../generated/inforecord",
+  "adapter": {
+    "baseUrl": "http://localhost:4710",
+    "servicePath": "/sap/opu/odata/sap/API_INFORECORD_PROCESS_SRV"
+  },
+  "policies": ["policies/price-ghost.cedar"],
+  "suppliers": "data/suppliers.json",
+  "deviationThreshold": 0.1,
+  "trustedAuthServId": "mx.necro-demo.example",
+  "validTo": "9999-12-31"
+}

@@ -5,6 +5,49 @@ import { AGENT_STATEMENT_LABEL, formValue, type ApprovalView } from './view.ts';
 
 const show = (v: unknown) => (typeof v === 'string' ? JSON.stringify(v) : formValue(v) || '(empty)');
 
+interface CheckItem {
+  id: string;
+  label: string;
+  status: 'green' | 'amber' | 'red';
+  reason: string;
+}
+
+/** Checks with a traffic light (`{id, label, status, reason}`) get a coloured line; anything else is shown as JSON. */
+const isCheck = (c: unknown): c is CheckItem => {
+  const x = c as Partial<CheckItem> | null;
+  return (
+    !!x &&
+    typeof x.id === 'string' &&
+    typeof x.label === 'string' &&
+    typeof x.reason === 'string' &&
+    (x.status === 'green' || x.status === 'amber' || x.status === 'red')
+  );
+};
+
+interface QuoteItem {
+  field: string;
+  value: string;
+  quote: string;
+}
+
+const isQuote = (q: unknown): q is QuoteItem => {
+  const x = q as Partial<QuoteItem> | null;
+  return !!x && typeof x.field === 'string' && typeof x.value === 'string' && typeof x.quote === 'string';
+};
+
+/** Quote with the first literal occurrence of the value marked. Text stays escaped by hono/jsx. */
+function Highlighted(props: { quote: string; value: string }) {
+  const i = props.value ? props.quote.indexOf(props.value) : -1;
+  if (i < 0) return <>{props.quote}</>;
+  return (
+    <>
+      {props.quote.slice(0, i)}
+      <mark>{props.value}</mark>
+      {props.quote.slice(i + props.value.length)}
+    </>
+  );
+}
+
 function Layout(props: { title: string; user?: DemoUser | undefined; csrf?: string; children?: Child }) {
   return (
     <html lang="en">
@@ -229,7 +272,20 @@ export function ApprovalPage(props: { view: ApprovalView; user: DemoUser; csrf: 
         {v.checks.length ? (
           <>
             <h2>Checks</h2>
-            <pre>{JSON.stringify(v.checks, null, 2)}</pre>
+            <ul class="checks">
+              {v.checks.map((c) =>
+                isCheck(c) ? (
+                  <li class={`check check-${c.status}`} data-check={c.id} data-check-status={c.status}>
+                    <span class="light" aria-hidden="true"></span>
+                    <strong>{c.label}</strong> <span class="check-status">({c.status})</span>: {c.reason}
+                  </li>
+                ) : (
+                  <li>
+                    <code>{JSON.stringify(c)}</code>
+                  </li>
+                ),
+              )}
+            </ul>
           </>
         ) : (
           ''
@@ -287,8 +343,9 @@ function Decision(props: { view: ApprovalView }) {
 /** The only place where text written by the agent or taken from legacy payloads is shown – labelled as data. */
 function UntrustedData(props: { view: ApprovalView }) {
   const v = props.view;
-  const evidence = Object.entries(v.evidence).filter(([k]) => k !== 'checks');
-  if (!v.agentStatement && !evidence.length) return <></>;
+  const quotes = Array.isArray(v.evidence.quotes) ? v.evidence.quotes.filter(isQuote) : [];
+  const evidence = Object.entries(v.evidence).filter(([k]) => k !== 'checks' && !(k === 'quotes' && quotes.length));
+  if (!v.agentStatement && !evidence.length && !quotes.length) return <></>;
   return (
     <section class="untrusted" aria-labelledby="untrusted-heading" data-untrusted="">
       <h2 id="untrusted-heading">Untrusted data</h2>
@@ -299,6 +356,18 @@ function UntrustedData(props: { view: ApprovalView }) {
         <>
           <h3>{AGENT_STATEMENT_LABEL}</h3>
           <blockquote data-untrusted="agent-statement">{v.agentStatement.text}</blockquote>
+        </>
+      ) : (
+        ''
+      )}
+      {quotes.length ? (
+        <>
+          <h3>Quotes from the source (untrusted)</h3>
+          {quotes.map((q) => (
+            <blockquote data-untrusted="quote" data-field={q.field}>
+              <strong>{q.field}</strong>: <Highlighted quote={q.quote} value={q.value} />
+            </blockquote>
+          ))}
         </>
       ) : (
         ''
