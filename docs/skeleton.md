@@ -22,6 +22,9 @@ against the in-process Ghost SAP mock: the agent sees placeholders for personal 
 write waits for a second person, and every call leaves an `intent` and an `outcome` entry with the same
 `correlationId` in a chain that verifies.
 
+`docs/auditability.md` maps every audit rule to the test that proves it on every call path
+(`packages/cli/test/auditability.test.ts`).
+
 Optional steps between the two commands:
 
 | Command                                                     | Purpose                                                                                                     |

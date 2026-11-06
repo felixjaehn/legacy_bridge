@@ -318,6 +318,7 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
                   `approval id: ${result.approvalId}`,
                   result.dryRun !== undefined ? `Dry run: ${JSON.stringify(result.dryRun)}` : '',
                   `When it is approved, call ${op.toolName} again with necro_approval_id="${result.approvalId}". Do not approve it yourself.`,
+                  `[audit ${result.correlationId}]`,
                 ]
                   .filter(Boolean)
                   .join('\n'),
@@ -327,7 +328,8 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
             case 'blocked':
               return fail(
                 `Blocked by the Gatekeeper: ${result.reason}${result.policies.length ? ` (policies: ${result.policies.join(', ')})` : ''}. ` +
-                  'Do not retry with different wording; ask a human to review the policy or the approval.',
+                  'Do not retry with different wording; ask a human to review the policy or the approval.' +
+                  `\n[audit ${result.correlationId}]`,
               );
             case 'error':
               log(`necro: ${op.toolName} failed (audit ${result.correlationId}): ${result.message}`);

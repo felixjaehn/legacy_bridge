@@ -125,12 +125,15 @@ export class Gatekeeper {
     const isWrite = call.classification !== 'read';
     let approval: Approval | undefined;
     let approvalProblem: string | undefined;
+    // An approval of this principal and tool links every attempt to its story, also a refused one (rejected, used).
+    let story: string | undefined;
     if (call.approvalId) {
       approval = this.o.approvals.get(call.approvalId);
+      if (approval && !this.checkBinding(approval, call)) story = approval.correlationId;
       approvalProblem = this.checkApproval(approval, call);
       if (approvalProblem) approval = undefined;
     }
-    const correlationId = approval?.correlationId ?? call.correlationId ?? randomUUID();
+    const correlationId = story ?? call.correlationId ?? randomUUID();
     const sensitivity = call.sensitivity ?? {};
     const kill = this.o.killSwitch.state();
     const context: GateContext = {
@@ -308,7 +311,9 @@ export class Gatekeeper {
             ...(call.evidence ? { evidence: call.evidence } : {}),
           });
         } catch (e) {
-          return { status: 'error', correlationId, message: `Call refused: ${(e as Error).message}` };
+          // Nothing to approve was opened, but the intent above is closed with an outcome (two entries per action).
+          const message = `Call refused: ${(e as Error).message}`;
+          return this.safeOutcome(common, { status: 'error', message }, { status: 'error', correlationId, message });
         }
         return this.pendingResult(created, 'A second person must approve this change.', common);
       }

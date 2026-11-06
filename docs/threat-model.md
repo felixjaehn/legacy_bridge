@@ -178,3 +178,16 @@ covered by the named test.
 
 Residual risk: an app can still register its own MCP tools that call a legacy system directly. The architecture test
 covers `packages/`; app reviews (Auditor agent) must check that app tools go through `createOperationRunner`.
+
+## Auditability of every call path (`docs/auditability.md`, auditability spec)
+
+| Threat                                                               | Control                                                                                                       | Test                                                                                                                                 |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| A call runs while the Book of the Dead cannot be written             | Intent append failure returns an error before the adapter; outcome append failure withholds the data          | `packages/cli/test/auditability.test.ts` A6 PBT "for random call sequences with random book failures …" and mutation check           |
+| An approval request that could not be recorded leaves an open intent | The Gatekeeper closes the intent with an `error` outcome and opens no approval                                | A6 "an approval request that cannot be recorded …"; `gatekeeper/test/gatekeeper.test.ts` "closes the intent with an error outcome …" |
+| A refused commit (rejected or used approval) is hard to trace back   | Recorded under the approval's correlation id when principal and tool match; foreign attempts get their own id | A2 "rejected on the screen …", "an approval cannot be replayed …"; `gatekeeper.test.ts` "links refused attempts …"                   |
+| Silent edits, deletions, reordering or replacement of the chain      | Hash chain with exact first broken line; signed daily anchor for the last entry and wholesale replacement     | A7 PBT "modify, modify and rehash, delete or swap …", A7 "the signed anchor detects a wholesale replacement …"                       |
+| Clear personal values in the record of a failure                     | Error messages, intents and corrections are pseudonymised or fingerprinted before the book filter             | A4 "an adapter error becomes an error outcome …", A2 correction, `assertAudited` in every case                                       |
+
+Residual risk: a token for another audience is refused with 401 and not recorded (there is no authenticated principal);
+the HTTP access log of the host is the place to watch for such attempts.

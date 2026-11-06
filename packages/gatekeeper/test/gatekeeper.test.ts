@@ -262,7 +262,7 @@ describe('Gatekeeper.execute', () => {
   });
 
   it('rejects approvals used for another tool or principal', async () => {
-    const { gate, approvals } = setup();
+    const { gate, approvals, book } = setup();
     const t = target();
     const r = await gate.execute(writeCall(), t);
     if (r.status !== 'pending') throw new Error('expected pending');
@@ -273,6 +273,50 @@ describe('Gatekeeper.execute', () => {
     );
     expect(other.status).toBe('blocked');
     expect(t.invoke).not.toHaveBeenCalled();
+    // A foreign attempt gets its own correlation id: it cannot write into someone else's approval story.
+    expect(other.correlationId).not.toBe(r.correlationId);
+    expect(book.byCorrelation(other.correlationId).map((e) => e.kind)).toEqual(['intent', 'outcome']);
+  });
+
+  it('links refused attempts with a rejected or used approval to the approval story (one correlation id)', async () => {
+    const { gate, approvals, book } = setup();
+    const t = target();
+    const rejected = await gate.execute(writeCall(), t);
+    if (rejected.status !== 'pending') throw new Error('expected pending');
+    approvals.decide(rejected.approvalId, { approver: 'bob', verdict: 'reject', reason: 'wrong price' });
+    const late = await gate.execute(writeCall({ approvalId: rejected.approvalId }), t);
+    expect(late).toMatchObject({ status: 'blocked', correlationId: rejected.correlationId });
+
+    const used = await gate.execute(writeCall(), t);
+    if (used.status !== 'pending') throw new Error('expected pending');
+    approvals.decide(used.approvalId, { approver: 'bob', verdict: 'approve' });
+    expect((await gate.execute(writeCall({ approvalId: used.approvalId }), t)).status).toBe('ok');
+    const replay = await gate.execute(writeCall({ approvalId: used.approvalId }), t);
+    expect(replay).toMatchObject({ status: 'blocked', correlationId: used.correlationId });
+    expect(t.invoke).toHaveBeenCalledTimes(1);
+    expect(
+      book
+        .byCorrelation(used.correlationId)
+        .filter((e) => e.kind !== 'approval')
+        .map((e) => `${e.kind}:${e.result?.status ?? e.decision?.effect}`),
+    ).toEqual(['intent:deny', 'outcome:pending', 'intent:allow', 'outcome:ok', 'intent:deny', 'outcome:blocked']);
+  });
+
+  it('closes the intent with an error outcome when the approval request cannot be recorded', async () => {
+    const { gate, book, approvals } = setup();
+    const append = book.append.bind(book);
+    vi.spyOn(book, 'append').mockImplementation((e) => {
+      if (e.kind === 'approval') throw new Error('Book of the Dead: disk full');
+      return append(e);
+    });
+    const r = await gate.execute(writeCall(), target());
+    expect(r).toMatchObject({ status: 'error', message: expect.stringMatching(/^Call refused: .*disk full/) });
+    expect(approvals.list()).toEqual([]);
+    expect(book.byCorrelation(r.correlationId).map((e) => `${e.kind}:${e.result?.status ?? ''}`)).toEqual([
+      'intent:',
+      'outcome:error',
+    ]);
+    expect(book.verify().openCorrelations).toEqual([]);
   });
 
   it('expires approvals (Req 2.7)', async () => {
