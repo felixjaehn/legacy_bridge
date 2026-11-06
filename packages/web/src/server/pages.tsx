@@ -217,13 +217,19 @@ export function ListPage(props: { user: DemoUser; csrf: string; approvals: Appro
   );
 }
 
-export function NotFoundPage(props: { user?: DemoUser; csrf?: string; message: string; title?: string }) {
+export function NotFoundPage(props: {
+  user?: DemoUser;
+  csrf?: string;
+  message: string;
+  title?: string;
+  back?: { href: string; label: string };
+}) {
   return (
     <Layout title={props.title ?? 'Not found'} user={props.user} csrf={props.csrf ?? ''}>
       <h1>{props.title ?? 'Approval not found'}</h1>
       <p>{props.message}</p>
       <p>
-        <a href="/approvals">Back to pending approvals</a>
+        <a href={props.back?.href ?? '/approvals'}>{props.back?.label ?? 'Back to pending approvals'}</a>
       </p>
     </Layout>
   );
@@ -390,8 +396,13 @@ export function ApprovalPage(props: {
   /** Cedar permits revealSensitive for this person on this tool (the reveal endpoint asks again). */
   canReveal?: boolean;
   revealed?: Revealed;
+  /** Path prefix for the decision form (console projects use `/projects/<id>`). Default: the approval screen. */
+  base?: string;
+  /** Where "back" goes. Default `/approvals`. */
+  backHref?: string;
 }) {
   const v = props.view;
+  const base = props.base ?? '';
   const canReveal = Boolean(props.canReveal);
   const revealed = props.revealed;
   const own = props.user.id === v.principal;
@@ -470,7 +481,7 @@ export function ApprovalPage(props: {
       <p id="reveal-status" class="meta" role="status" aria-live="polite">
         {revealed ? revealed.notice : ''}
       </p>
-      {canReveal && v.hasSensitive ? (
+      {canReveal && v.hasSensitive && !base ? (
         <form
           id="reveal-form"
           method="post"
@@ -483,7 +494,7 @@ export function ApprovalPage(props: {
         ''
       )}
 
-      <form method="post" action={`/approve/${v.id}`} data-approval="">
+      <form method="post" action={`${base}/approve/${v.id}`} data-approval="">
         <input type="hidden" name="csrf" value={props.csrf} />
         {s ? (
           <SummaryTable
@@ -629,7 +640,7 @@ export function ApprovalPage(props: {
 
       <UntrustedData view={v} />
       <p>
-        <a href="/approvals">Back to pending approvals</a>
+        <a href={props.backHref ?? '/approvals'}>Back to pending approvals</a>
       </p>
     </Layout>
   );

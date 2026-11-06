@@ -27,6 +27,17 @@ pnpm necro summon legacy/inforecord.edmx --system inforecord        # descriptio
 NECRO_PRINCIPAL=alice NECRO_GROUPS=inforecord-readers pnpm necro haunt generated/inforecord   # MCP over stdio
 ```
 
+## Console: summon and host from the browser
+
+```bash
+pnpm web --console .necro/console    # http://localhost:4747/projects (127.0.0.1 only)
+```
+
+Upload a description, confirm what needs a human, start a hosted MCP endpoint at `/mcp/<project>`, issue a token and
+paste the client configuration into your MCP client. Every hosted call goes through the Gatekeeper, the PII guard
+and the project's own Book of the Dead. Nothing is deployed; a hosted offering is a roadmap item. See
+[docs/hosted-console.md](docs/hosted-console.md).
+
 ## Testing instructions
 
 Detailed judge instructions follow once the demo apps are complete (see [KIRO_LOG.md](KIRO_LOG.md)).

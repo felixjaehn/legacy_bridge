@@ -1,13 +1,14 @@
 /** @jsxImportSource hono/jsx */
 import { BookOfTheDead } from '@necro/book-of-the-dead';
 import { RateLimiter, type Approval, type RateLimitOptions } from '@necro/gatekeeper';
-import { hostProblem, type NecroEnvironment } from '@necro/runtime';
+import { HostRegistry, hostProblem, type NecroEnvironment } from '@necro/runtime';
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { html } from 'hono/html';
 import type { JSX } from 'hono/jsx/jsx-runtime';
 import { APP_CSS, APPROVE_JS } from './assets.ts';
 import { mountAssistant, type AssistantOptions } from './assistant.tsx';
+import { mountConsole, type ConsoleOptions } from './console.tsx';
 import { AuditCasePage, AuditHomePage, AuditLinePage } from './audit-pages.tsx';
 import {
   buildCases,
@@ -20,13 +21,13 @@ import {
   toCsv,
   type SourceResolver,
 } from './audit.ts';
-import { decideApproval, type DecisionResult } from './decide.ts';
+import { correctionsFromForm, decideApproval, type DecisionResult } from './decide.ts';
 import { ApprovalPage, ListPage, LoginPage, NotFoundPage } from './pages.tsx';
 import { SESSION_COOKIE, SessionStore, sameOrigin, tokensEqual, type Session } from './sessions.ts';
 import { UserDirectory, type DemoUser } from './users.ts';
 import { renderPdf } from './pdf.ts';
-import { approvalLookup, isSensitiveParam, mayReveal, protectCorrections, revealValue } from './sensitive.ts';
-import { approvalView, parseFormValue } from './view.ts';
+import { approvalLookup, mayReveal, protectCorrections, revealValue } from './sensitive.ts';
+import { approvalView } from './view.ts';
 
 export interface ApprovalAppOptions {
   /**
@@ -43,6 +44,11 @@ export interface ApprovalAppOptions {
   sources?: SourceResolver;
   /** Enables the generator assistant at /assistant (drop folder and generated/ live under `root`). */
   assistant?: AssistantOptions;
+  /**
+   * Enables the console at /projects (upload, review, confirm, host) and the hosted MCP endpoints at /mcp/<project>.
+   * Each project keeps its own state directory under `console.root`.
+   */
+  console?: ConsoleOptions;
   /** Reveals of masked values per person (default burst 10, 6 per minute). */
   revealRateLimit?: RateLimitOptions;
 }
@@ -56,7 +62,7 @@ const CSP =
   "form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
 const NEXT_RE =
-  /^\/(approvals|approve\/[0-9a-f-]{36}|audit|audit\/case\/[A-Za-z0-9._:-]{1,100}|audit\/line\/\d{1,9}|assistant|assistant\/[a-z][a-z0-9_-]{0,63})$/;
+  /^\/(approvals|approve\/[0-9a-f-]{36}|audit|audit\/case\/[A-Za-z0-9._:-]{1,100}|audit\/line\/\d{1,9}|assistant|assistant\/[a-z][a-z0-9_-]{0,63}|projects|projects\/new|projects\/[a-z][a-z0-9_-]{0,63}(\/(data-map|host|audit|approve\/[0-9a-f-]{36}))?)$/;
 const CORRELATION_RE = /^[A-Za-z0-9._:-]{1,100}$/;
 const safeNext = (next: unknown) => (typeof next === 'string' && NEXT_RE.test(next) ? next : '/approvals');
 
@@ -118,6 +124,11 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
       status,
     );
 
+  // Hosted MCP endpoints: registered before the web middleware so MCP responses (including streams) pass unchanged.
+  // HostRegistry.fetch does its own Host/Origin validation; bearer tokens only, no cookies, so CSRF does not apply.
+  const hostRegistry = o.console ? (o.console.hosts ?? new HostRegistry({ allowedHosts: hosts })) : undefined;
+  if (hostRegistry) app.all('/mcp/*', (c) => hostRegistry.fetch(c.req.raw));
+
   app.use('*', async (c, next) => {
     const problem = hostProblem(c.req.raw, hosts);
     if (problem) return problem;
@@ -132,7 +143,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   app.get('/assets/app.css', (c) => c.body(APP_CSS, 200, { 'content-type': 'text/css; charset=utf-8' }));
   app.get('/assets/approve.js', (c) => c.body(APPROVE_JS, 200, { 'content-type': 'text/javascript; charset=utf-8' }));
 
-  app.get('/', (c) => c.redirect('/approvals', 303));
+  app.get('/', (c) => c.redirect(o.console ? '/projects' : '/approvals', 303));
 
   app.get('/login', (c) => {
     const next = safeNext(c.req.query('next'));
@@ -170,6 +181,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   const toLogin = (c: Context) => c.redirect(`/login?next=${encodeURIComponent(c.req.path)}`, 303);
 
   if (o.assistant) mountAssistant(app, o.assistant, { signedIn, csrfOk, page, toLogin, bookDir: o.env.paths.book });
+  if (o.console && hostRegistry) mountConsole(app, o.console, { signedIn, csrfOk, page, toLogin, hosts: hostRegistry });
 
   app.get('/approvals', (c) => {
     const s = signedIn(c);
@@ -219,21 +231,16 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
     if (!a) {
       result = { ok: false, status: 404, message: `No approval ${id}. Check the link the agent gave you.` };
     } else {
-      const corrections: Record<string, unknown> = {};
-      let parseError: string | undefined;
-      for (const [key, raw] of Object.entries(form)) {
-        if (!key.startsWith('approved.') || typeof raw !== 'string') continue;
-        const field = key.slice('approved.'.length);
-        // A sensitive field is shown masked with an empty input: empty means "keep the agent's value".
-        if (Object.hasOwn(a.params, field) && isSensitiveParam(a, field) && raw === '') continue;
-        const proposed = Object.hasOwn(a.params, field) ? a.params[field] : raw;
-        const parsed = parseFormValue(field, proposed, raw);
-        if (!parsed.ok) parseError ??= parsed.message;
-        else corrections[field] = parsed.value;
-      }
-      result = parseError
-        ? { ok: false, status: 400, message: parseError }
-        : decideApproval(store, s.user, id, { verdict: form.verdict, reason: form.reason, corrections }, protect);
+      const parsed = correctionsFromForm(a, form);
+      result = !parsed.ok
+        ? { ok: false, status: 400, message: parsed.message }
+        : decideApproval(
+            store,
+            s.user,
+            id,
+            { verdict: form.verdict, reason: form.reason, corrections: parsed.corrections },
+            protect,
+          );
     }
     if (result.ok) return c.redirect(`/approve/${id}`, 303);
     const current = store.get(id);

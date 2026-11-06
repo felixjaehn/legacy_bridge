@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "description": "Approval screen for Necro-Bridge (server-rendered with hono/jsx).",
+  "description": "Approval screen, auditor view, generator assistant and console for Necro-Bridge (server-rendered with hono/jsx).",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -19,6 +19,9 @@
     "hono": "^4.13.16"
   },
   "devDependencies": {
-    "@hono/node-server": "^2.1.6"
+    "@hono/node-server": "^2.1.6",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@necro/adapters": "workspace:*",
+    "@necro/ghost-sap": "workspace:*"
   }
 }

@@ -377,6 +377,15 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.6
         version: 2.1.6(hono@4.13.16)
+      '@modelcontextprotocol/client':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@necro/adapters':
+        specifier: workspace:*
+        version: link:../adapters
+      '@necro/ghost-sap':
+        specifier: workspace:*
+        version: link:../../mocks/ghost-sap
 
 packages:
 

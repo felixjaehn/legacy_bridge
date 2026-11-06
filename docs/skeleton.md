@@ -116,6 +116,8 @@ with `necro enrich field`. `buildDataMap(irs, { probe })` (CLI `necro data map`)
   `SourceResolver` (`approval => SourceDocument | undefined`) lets the auditor view show the app's stored document as
   untrusted data. Source text never comes from the Book of the Dead.
 - Sensitive values are masked; reveals need `revealSensitive` and are recorded.
+- `console: { root, adapterOverrides?, hosts? }` adds the console (`/projects`) and hosted endpoints (`/mcp/<id>`)
+  through `HostRegistry` and `prepareTarget` from `@necro/runtime` ([docs/hosted-console.md](hosted-console.md)).
 
 ## A minimal app
 

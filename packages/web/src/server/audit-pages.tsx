@@ -16,7 +16,8 @@ const BRAND = 'Necro-Bridge · Audit';
 const short = (id: string) => (id.length > 13 ? `${id.slice(0, 8)}…` : id);
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
-function ChainBanner(props: { status: ChainStatus; heading?: boolean }) {
+/** Chain light and message. `jump` links to the first broken line of the main auditor view (default on). */
+export function ChainBanner(props: { status: ChainStatus; heading?: boolean; jump?: boolean }) {
   const s = props.status;
   const word = s.light === 'red' ? 'broken' : s.light === 'amber' ? 'intact, open actions' : 'intact';
   return (
@@ -25,7 +26,7 @@ function ChainBanner(props: { status: ChainStatus; heading?: boolean }) {
       <p>
         <TrafficLight status={s.light} label={word} /> {s.message}
       </p>
-      {s.light === 'red' && s.brokenLine ? (
+      {s.light === 'red' && s.brokenLine && props.jump !== false ? (
         <p>
           <a href={`/audit/line/${s.brokenLine}`} data-jump="first-broken">
             Jump to the first broken entry (line {s.brokenLine})

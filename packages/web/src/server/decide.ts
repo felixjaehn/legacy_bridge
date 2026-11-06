@@ -1,6 +1,7 @@
 import type { Approval, ApprovalStore } from '@necro/gatekeeper';
 import type { DemoUser } from './users.ts';
-import { changeSummary, checkCorrections, deviationOf } from './view.ts';
+import { isSensitiveParam } from './sensitive.ts';
+import { changeSummary, checkCorrections, deviationOf, parseFormValue } from './view.ts';
 
 export interface DecisionInput {
   verdict: unknown;
@@ -18,6 +19,27 @@ export type ProtectCorrections = (
   a: Approval,
   corrections: Record<string, unknown>,
 ) => { ok: true; corrections: Record<string, unknown> } | { ok: false; message: string };
+
+/**
+ * Reads `approved.<field>` inputs of the decision form. A sensitive field is shown masked with an empty input:
+ * empty means "keep the agent's value".
+ */
+export function correctionsFromForm(
+  a: Approval,
+  form: Record<string, unknown>,
+): { ok: true; corrections: Record<string, unknown> } | { ok: false; message: string } {
+  const corrections: Record<string, unknown> = {};
+  for (const [key, raw] of Object.entries(form)) {
+    if (!key.startsWith('approved.') || typeof raw !== 'string') continue;
+    const field = key.slice('approved.'.length);
+    if (Object.hasOwn(a.params, field) && isSensitiveParam(a, field) && raw === '') continue;
+    const proposed = Object.hasOwn(a.params, field) ? a.params[field] : raw;
+    const parsed = parseFormValue(field, proposed, raw);
+    if (!parsed.ok) return { ok: false, message: parsed.message };
+    corrections[field] = parsed.value;
+  }
+  return { ok: true, corrections };
+}
 
 /**
  * Validates a human decision and hands it to the ApprovalStore, which writes it to the Book of the Dead.

@@ -22,6 +22,7 @@ import { Badge, Button, Table } from '@necro/ui-kit';
 import type { Context, Hono } from 'hono';
 import type { JSX } from 'hono/jsx/jsx-runtime';
 import { Layout } from './pages.tsx';
+import { ASSISTANT_EXTENSIONS, DEFAULT_MAX_UPLOAD_BYTES, validateUpload } from './upload.ts';
 import type { DemoUser } from './users.ts';
 
 export interface AssistantOptions {
@@ -75,7 +76,7 @@ export function listSystems(root: string): NecroIR[] {
 
 const tone = (c: Classification) => (c === 'read' ? 'ok' : c === 'write' ? 'warn' : 'bad');
 
-function Message(props: { error?: string | undefined; notice?: string | undefined }) {
+export function Message(props: { error?: string | undefined; notice?: string | undefined }) {
   return (
     <>
       {props.error ? (
@@ -96,7 +97,7 @@ function Message(props: { error?: string | undefined; notice?: string | undefine
   );
 }
 
-function StopwatchView(props: { sw: Stopwatch }) {
+export function StopwatchView(props: { sw: Stopwatch; startHint?: string }) {
   const { sw } = props;
   if (sw.seconds !== undefined)
     return (
@@ -107,8 +108,12 @@ function StopwatchView(props: { sw: Stopwatch }) {
   if (sw.droppedAt)
     return (
       <p id="stopwatch">
-        ⏱ Stopwatch running since {sw.droppedAt} (UTC). It stops at the first audited tool call; start the server with{' '}
-        <code>necro haunt</code>.
+        ⏱ Stopwatch running since {sw.droppedAt} (UTC). It stops at the first audited tool call;{' '}
+        {props.startHint ?? (
+          <>
+            start the server with <code>necro haunt</code>.
+          </>
+        )}
       </p>
     );
   return <p id="stopwatch">⏱ No summon recorded for this description yet.</p>;
@@ -159,7 +164,8 @@ export function AssistantHomePage(props: {
   );
 }
 
-function OperationRow(props: { r: ReviewRow; system: string; csrf: string }) {
+/** One operation with its effective class, the agent's proposal (untrusted text) and the human decision form. */
+export function OperationRow(props: { r: ReviewRow; action: string; csrf: string; canConfirm?: boolean }) {
   const { r } = props;
   const p = r.proposal;
   const fid = `op-${r.op.id.replace(/[^A-Za-z0-9_-]/g, '_')}`;
@@ -203,27 +209,57 @@ function OperationRow(props: { r: ReviewRow; system: string; csrf: string }) {
         ) : (
           ''
         )}
-        <form method="post" action={`/assistant/${props.system}/confirm`}>
-          <input type="hidden" name="csrf" value={props.csrf} />
-          <input type="hidden" name="id" value={r.op.id} />
-          <label for={`${fid}-class`}>Classification</label>{' '}
-          <select id={`${fid}-class`} name="classification" required>
-            <option value="">Choose</option>
-            {CLASSIFICATIONS.map((c) => (
-              <option value={c}>{c}</option>
-            ))}
-          </select>{' '}
-          {p?.toolName || p?.title || p?.description ? (
-            <label>
-              <input type="checkbox" name="naming" value="yes" /> accept proposed naming
-            </label>
-          ) : (
-            ''
-          )}{' '}
-          <Button>Confirm</Button>
-        </form>
+        {props.canConfirm === false ? (
+          <p>Only approvers can confirm.</p>
+        ) : (
+          <form method="post" action={props.action}>
+            <input type="hidden" name="csrf" value={props.csrf} />
+            <input type="hidden" name="id" value={r.op.id} />
+            <label for={`${fid}-class`}>Classification</label>{' '}
+            <select id={`${fid}-class`} name="classification" required>
+              <option value="">Choose</option>
+              {CLASSIFICATIONS.map((c) => (
+                <option value={c}>{c}</option>
+              ))}
+            </select>{' '}
+            {p?.toolName || p?.title || p?.description ? (
+              <label>
+                <input type="checkbox" name="naming" value="yes" /> accept proposed naming
+              </label>
+            ) : (
+              ''
+            )}{' '}
+            <Button>Confirm</Button>
+          </form>
+        )}
       </td>
     </tr>
+  );
+}
+
+/** System id, kind, source, description hash and operation counts. */
+export function IrSummary(props: { ir: NecroIR; rows: ReviewRow[] }) {
+  const { ir } = props;
+  const counts = Object.fromEntries(
+    CLASSIFICATIONS.map((c) => [c, props.rows.filter((r) => r.effective === c).length]),
+  );
+  return (
+    <dl id="ir-summary">
+      <dt>System id</dt>
+      <dd>{ir.system.id}</dd>
+      <dt>Kind</dt>
+      <dd>{ir.system.kind}</dd>
+      <dt>Source</dt>
+      <dd>{ir.system.sourceFile ?? '-'}</dd>
+      <dt>Description hash</dt>
+      <dd>
+        <code>{ir.system.sourceHash}</code>
+      </dd>
+      <dt>Operations</dt>
+      <dd>
+        {ir.operations.length} ({counts.read} read, {counts.write} write, {counts.critical} critical)
+      </dd>
+    </dl>
   );
 }
 
@@ -240,9 +276,6 @@ export function AssistantSystemPage(props: {
   notice?: string;
 }) {
   const { ir } = props;
-  const counts = Object.fromEntries(
-    CLASSIFICATIONS.map((c) => [c, props.rows.filter((r) => r.effective === c).length]),
-  );
   return (
     <Layout
       title={`Assistant · ${ir.system.name}`}
@@ -257,22 +290,7 @@ export function AssistantSystemPage(props: {
       <h1>{ir.system.name}</h1>
       <Message error={props.error} notice={props.notice} />
       <StopwatchView sw={props.sw} />
-      <dl id="ir-summary">
-        <dt>System id</dt>
-        <dd>{ir.system.id}</dd>
-        <dt>Kind</dt>
-        <dd>{ir.system.kind}</dd>
-        <dt>Source</dt>
-        <dd>{ir.system.sourceFile ?? '-'}</dd>
-        <dt>Description hash</dt>
-        <dd>
-          <code>{ir.system.sourceHash}</code>
-        </dd>
-        <dt>Operations</dt>
-        <dd>
-          {ir.operations.length} ({counts.read} read, {counts.write} write, {counts.critical} critical)
-        </dd>
-      </dl>
+      <IrSummary ir={ir} rows={props.rows} />
       {!props.hasProposal ? (
         <p class="notice">No proposal from the Archaeologist yet. You can still confirm each operation yourself.</p>
       ) : (
@@ -297,7 +315,7 @@ export function AssistantSystemPage(props: {
         columns={['Tool', 'Effective', 'Agent proposal', 'Your decision']}
       >
         {props.rows.map((r) => (
-          <OperationRow r={r} system={ir.system.id} csrf={props.csrf} />
+          <OperationRow r={r} action={`/assistant/${ir.system.id}/confirm`} csrf={props.csrf} />
         ))}
       </Table>
     </Layout>
@@ -306,7 +324,7 @@ export function AssistantSystemPage(props: {
 
 /** Adds the assistant routes. Approvers may confirm; any signed-in person may view and drop descriptions. */
 export function mountAssistant(app: Hono, o: AssistantOptions, d: AssistantDeps): void {
-  const max = o.maxUploadBytes ?? 2 * 1024 * 1024;
+  const max = o.maxUploadBytes ?? DEFAULT_MAX_UPLOAD_BYTES;
   const book = () => BookOfTheDead.open(d.bookDir);
   const sysDir = (id: string) => join(o.root, 'generated', id);
 
@@ -380,18 +398,11 @@ export function mountAssistant(app: Hono, o: AssistantOptions, d: AssistantDeps)
     if (!d.csrfOk(c, s, form.csrf)) return c.text('Upload refused: reload the assistant page and try again.', 403);
     const file = form.description;
     if (!(file instanceof File)) return home(c, s, 'Choose a description file to upload.', 400);
-    if (!UPLOAD_NAME_RE.test(file.name))
-      return home(
-        c,
-        s,
-        'Use a plain file name ending in .edmx, .xml, .wsdl, .cpy, .cbl, .cob or .json (letters, digits, ".", "_", "-").',
-        400,
-      );
-    if (file.size > max)
-      return home(c, s, `The file is larger than ${Math.round(max / 1024)} KiB. Upload a smaller description.`, 400);
+    const checked = validateUpload(file, { maxBytes: max, extensions: ASSISTANT_EXTENSIONS });
+    if (!checked.ok) return home(c, s, checked.message, 400);
     const legacy = join(o.root, 'legacy');
     mkdirSync(legacy, { recursive: true });
-    const target = join(legacy, file.name);
+    const target = join(legacy, checked.name);
     writeFileSync(target, Buffer.from(await file.arrayBuffer()));
     try {
       const r = summon(target, { cwd: o.root, book: book() });

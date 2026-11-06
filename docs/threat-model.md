@@ -191,3 +191,22 @@ covers `packages/`; app reviews (Auditor agent) must check that app tools go thr
 
 Residual risk: a token for another audience is refused with 401 and not recorded (there is no authenticated principal);
 the HTTP access log of the host is the place to watch for such attempts.
+
+## Console and hosted endpoints (`packages/web` `/projects`, `packages/runtime` `HostRegistry`, hosted-console spec)
+
+| Threat                                                           | Control                                                                                                                                                             | Test                                                                                              |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Path traversal, oversize or binary upload                        | Plain names and allowed extensions only, body capped before parsing, fatal UTF-8 decode, staging folder removed after parsing                                       | `packages/web/test/console.test.ts` "refuses bad names, oversize, empty, binary …"                |
+| Upload used for server-side request forgery                      | Target base URL limited to allowed hosts, no credentials in URLs, no path/query                                                                                     | same test (`http://evil.example`, `u:p@`)                                                         |
+| Token of another project or of `necro haunt --http` reused       | Audience `necro:project:<id>` and a token registry per project home; 401 with a plain-English description                                                           | `packages/runtime/test/host.test.ts` "refuses missing tokens …"; console "refuses wrong tokens …" |
+| DNS rebinding against `/mcp/<id>`                                | Host and Origin validated before routing and before the bearer check                                                                                                | host.test.ts "validates Host and Origin …"                                                        |
+| A stopped endpoint keeps answering, or projects can be listed    | Unmounted before the stop is recorded; unknown and stopped projects share one 404 answer                                                                            | host.test.ts "a stopped endpoint refuses calls …"                                                 |
+| Endpoint or token without a record                               | `endpoint-started` and `token-issued` are appended first (fail-closed); stop, kill switch, upload and confirmations are recorded                                    | host.test.ts "does not start …", "does not issue a token …"; console kill switch and summon tests |
+| A requester grants themselves access or approves their own write | Start/stop, tokens and kill switch need the approver role; token groups limited to the starter groups; decisions use the ApprovalStore rules (approver ≠ principal) | console "token groups are limited …", "holds a write for a different person …"                    |
+| Cross-site POST from another origin                              | Session, same origin and CSRF token on every console POST                                                                                                           | console "every POST needs the session CSRF token and the same origin"                             |
+| Project state mixing between tenants                             | One NECRO_HOME per project; the console's own book receives none of the project's entries                                                                           | console "summons the upload into its own project …", "an MCP client with the issued token …"      |
+
+Residual risks: the console uses demo users from `users.json` and console-issued tokens, and keeps keys in files;
+a public hosted service needs TLS, an OIDC issuer, KMS-held keys and tenant isolation (see
+`.kiro/specs/hosted-console/design.md`). `HostRegistry.closeAll()` on process shutdown writes no `endpoint-stopped`
+event. Reveals of masked values are not offered on project approval pages.

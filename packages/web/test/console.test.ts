@@ -1,0 +1,502 @@
+/**
+ * Console (/projects) end to end: upload legacy/inforecord.edmx, review and confirm, start the hosted endpoint,
+ * issue a token, call a read tool with the MCP SDK v2 client over HTTP against the in-process Ghost SAP mock, and
+ * check the project's Book of the Dead. Plus upload validation, tokens, roles, CSRF/origin and accessibility.
+ */
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import '@necro/adapters';
+import { BookOfTheDead } from '@necro/book-of-the-dead';
+import { createGhostSap } from '@necro/ghost-sap';
+import type { NecroIR } from '@necro/ir';
+import { HostRegistry } from '@necro/runtime';
+import { checkHtml } from '@necro/ui-kit';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BASE, getPage, login, setup, type App } from './helpers.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const INFORECORD = new Uint8Array(readFileSync(join(here, '../../../legacy/inforecord.edmx')));
+const SERVICE_PATH = '/sap/opu/odata/sap/API_INFORECORD_PROCESS_SRV';
+const LIST_TOOL = 'inforecord_list_pur_info_recd_prcg_cndn_validity';
+const CREATE_TOOL = 'inforecord_create_pur_info_recd_prcg_cndn_validity';
+const PLACEHOLDER = /\[\[[A-Z]+_[0-9a-f]{4,8}\]\]/;
+/** Ghost SAP seeds every price condition with this creator (a user id, i.e. personal data). */
+const SEED_USER = 'SEED';
+
+const closers: Array<() => Promise<void>> = [];
+afterEach(async () => {
+  while (closers.length) await closers.pop()!();
+});
+
+type Who = { cookie: string; csrf: string };
+
+function consoleApp(o: { maxUploadBytes?: number } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'console-'));
+  const ghost = createGhostSap({ dbFile: ':memory:' });
+  const hosts = new HostRegistry();
+  closers.push(() => hosts.closeAll());
+  const s = setup({
+    console: {
+      root,
+      hosts,
+      ...o,
+      adapterOverrides: () => ({
+        fetch: (u: RequestInfo | URL, i?: RequestInit) => ghost.app.fetch(new Request(u, i)),
+      }),
+    },
+  });
+  return { ...s, root, ghost, hosts };
+}
+
+async function upload(
+  app: App,
+  who: Who,
+  name: string,
+  body: BlobPart,
+  extra: Record<string, string> = {
+    systemId: 'inforecord',
+    baseUrl: 'http://localhost:4710',
+    servicePath: SERVICE_PATH,
+  },
+) {
+  const form = new FormData();
+  form.set('csrf', who.csrf);
+  form.set('description', new File([body], name));
+  for (const [k, v] of Object.entries(extra)) form.set(k, v);
+  return app.request(`${BASE}/projects`, { method: 'POST', headers: { cookie: who.cookie, origin: BASE }, body: form });
+}
+
+function post(app: App, who: Who, path: string, fields: Record<string, string | string[]> = {}, origin = BASE) {
+  const body = new URLSearchParams({ csrf: who.csrf });
+  for (const [k, v] of Object.entries(fields)) for (const x of Array.isArray(v) ? v : [v]) body.append(k, x);
+  return app.request(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { cookie: who.cookie, origin, 'content-type': 'application/x-www-form-urlencoded' },
+    body,
+  });
+}
+
+const projectBook = (root: string, id = 'inforecord') =>
+  BookOfTheDead.open(join(root, 'projects', id, 'home', 'book-of-the-dead'), { readOnly: true });
+
+const readIr = (root: string, id = 'inforecord') =>
+  JSON.parse(readFileSync(join(root, 'projects', id, 'generated', id, 'ir.json'), 'utf8')) as NecroIR;
+
+async function issueToken(app: App, who: Who, principal: string, groups: string[]) {
+  const res = await post(app, who, '/projects/inforecord/tokens', { principal, groups });
+  const html = await res.text();
+  expect(res.status, html).toBe(200);
+  const token =
+    /id="issued-token"[^>]*value="(necro_[A-Za-z0-9_-]+)"|value="(necro_[A-Za-z0-9_-]+)"[^>]*id="issued-token"/.exec(
+      html,
+    );
+  expect(token, 'token shown once on the page').not.toBeNull();
+  return token![1] ?? token![2]!;
+}
+
+async function mcp(app: App, token: string, id = 'inforecord') {
+  const client = new Client({ name: 'console-agent', version: '1.0.0' }, { versionNegotiation: { mode: 'auto' } });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(`${BASE}/mcp/${id}`), {
+      fetch: async (u, i) => app.fetch(new Request(u, i)),
+      requestInit: { headers: { authorization: `Bearer ${token}` } },
+    }),
+  );
+  closers.push(() => client.close());
+  return client;
+}
+
+const text = (r: unknown) =>
+  ((r as { content?: Array<{ text?: string }> }).content ?? []).map((c) => c.text ?? '').join('\n');
+
+/** Upload by bob (approver), endpoint started by bob. */
+async function hostedProject(o: { maxUploadBytes?: number } = {}) {
+  const c = consoleApp(o);
+  const bob = await login(c.app, 'bob');
+  const res = await upload(c.app, bob, 'inforecord.edmx', INFORECORD);
+  expect(res.status, await res.clone().text()).toBe(303);
+  expect(res.headers.get('location')).toBe('/projects/inforecord');
+  const started = await post(c.app, bob, '/projects/inforecord/host/start');
+  expect(started.status, await started.clone().text()).toBe(200);
+  return { ...c, bob };
+}
+
+describe('console: upload validation at the trust boundary', () => {
+  it('refuses bad names, oversize, empty, binary and disallowed targets with plain-English errors', async () => {
+    const { app, root } = consoleApp({ maxUploadBytes: 4096 });
+    const bob = await login(app, 'bob');
+    const cases: Array<[string, BlobPart, RegExp, Record<string, string>?]> = [
+      ['../evil.edmx', '<x/>', /plain file name/],
+      ['notes.txt', 'hello', /plain file name/],
+      ['.hidden.xml', '<x/>', /plain file name/],
+      ['data.json', '{}', /plain file name/],
+      ['big.edmx', 'x'.repeat(5000), /larger than 4 KiB/],
+      ['empty.edmx', '', /empty/],
+      ['binary.cpy', new Uint8Array([0xff, 0xfe, 0x00, 0x41]), /not UTF-8/],
+      ['inforecord.edmx', INFORECORD.slice(0, 10), /baseUrl|not allowed/i, { baseUrl: 'http://evil.example' }],
+      ['inforecord.edmx', INFORECORD.slice(0, 10), /credentials/, { baseUrl: 'http://u:p@localhost:1' }],
+      ['inforecord.edmx', INFORECORD.slice(0, 10), /project id/, { systemId: '../x' }],
+    ];
+    for (const [name, body, message, extra] of cases) {
+      const res = await upload(app, bob, name, body, extra ?? {});
+      const html = await res.text();
+      expect(res.status, name).toBe(400);
+      expect(html, name).toMatch(message);
+    }
+    // A body far above the cap is refused before it is parsed.
+    const huge = await upload(app, bob, 'huge.edmx', 'x'.repeat(4096 + 70 * 1024));
+    expect(huge.status).toBe(413);
+    expect(await huge.text()).toMatch(/larger than 4 KiB/);
+    // A description the parsers do not understand.
+    const unknown = await upload(app, bob, 'schema.xsd', '<schema/>', {});
+    expect(unknown.status).toBe(400);
+    expect(await unknown.text()).toMatch(/could not be read/);
+    expect(existsSync(join(root, 'projects'))).toBe(false);
+    expect(existsSync(join(root, 'evil.edmx'))).toBe(false);
+    expect(readdirSync(join(root, '.staging'))).toEqual([]);
+  });
+
+  it('auditors cannot upload, and an upload needs CSRF and the same origin', async () => {
+    const { app, root } = consoleApp();
+    const erin = await login(app, 'erin');
+    expect((await upload(app, erin, 'inforecord.edmx', INFORECORD)).status).toBe(403);
+    const bob = await login(app, 'bob');
+    expect((await upload(app, { ...bob, csrf: 'wrong' }, 'inforecord.edmx', INFORECORD)).status).toBe(403);
+    const form = new FormData();
+    form.set('csrf', bob.csrf);
+    form.set('description', new File([INFORECORD], 'inforecord.edmx'));
+    const cross = await app.request(`${BASE}/projects`, {
+      method: 'POST',
+      headers: { cookie: bob.cookie, origin: 'http://evil.example' },
+      body: form,
+    });
+    expect(cross.status).toBe(403);
+    expect(existsSync(join(root, 'projects'))).toBe(false);
+  });
+});
+
+describe('console: summon, review and confirm', () => {
+  it('summons the upload into its own project, records the upload and shows the review', async () => {
+    const { app, root, home } = consoleApp();
+    const bob = await login(app, 'bob');
+    const res = await upload(app, bob, 'inforecord.edmx', INFORECORD);
+    expect(res.status).toBe(303);
+    expect(existsSync(join(root, 'projects', 'inforecord', 'legacy', 'inforecord.edmx'))).toBe(true);
+    const cfg = JSON.parse(
+      readFileSync(join(root, 'projects', 'inforecord', 'generated', 'inforecord', 'necro.config.json'), 'utf8'),
+    );
+    expect(cfg.adapter).toEqual({ baseUrl: 'http://localhost:4710', servicePath: SERVICE_PATH });
+    const ir = readIr(root);
+    expect(ir.system.id).toBe('inforecord');
+
+    const events = projectBook(root)
+      .entries()
+      .map((e) => e.data?.type);
+    expect(events.slice(0, 2)).toEqual(['description-uploaded', 'summon']);
+    const uploaded = projectBook(root).entries()[0]!;
+    expect(uploaded.principal).toBe('bob');
+    expect(uploaded.data?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    // Project state never lands in the console's own state directory.
+    expect(BookOfTheDead.open(join(home, 'book-of-the-dead'), { readOnly: true }).entries()).toHaveLength(0);
+
+    const { status, html } = await getPage(app, bob, '/projects/inforecord');
+    expect(status).toBe(200);
+    expect(html).toContain(ir.system.sourceHash);
+    expect(html).toContain('Stopwatch running since');
+    expect(html).toContain('Fields that need a human');
+    expect(html).toContain('output.CreatedByUser');
+    const list = await getPage(app, bob, '/projects');
+    expect(list.html).toContain('data-project="inforecord"');
+    expect(list.html).toContain('data-endpoint="stopped"');
+  });
+
+  it('approvers confirm operations and fields (audited), requesters are refused', async () => {
+    const { app, root } = consoleApp();
+    const bob = await login(app, 'bob');
+    await upload(app, bob, 'inforecord.edmx', INFORECORD);
+    const op = readIr(root).operations.find((o) => o.toolName === LIST_TOOL)!;
+    const alice = await login(app, 'alice');
+    expect((await post(app, alice, '/projects/inforecord/confirm', { id: op.id, classification: 'read' })).status).toBe(
+      403,
+    );
+    expect(
+      (
+        await post(app, alice, '/projects/inforecord/fields/confirm', {
+          operation: op.id,
+          path: 'output.CreatedByUser',
+          sensitivity: 'public',
+        })
+      ).status,
+    ).toBe(403);
+
+    const confirmed = await post(app, bob, '/projects/inforecord/confirm', { id: op.id, classification: 'read' });
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.text()).toContain('bob set read');
+    const field = await post(app, bob, '/projects/inforecord/fields/confirm', {
+      operation: op.id,
+      path: 'output.CreatedByUser',
+      category: 'person-identifier',
+      sensitivity: 'personal',
+    });
+    expect(field.status, await field.clone().text()).toBe(200);
+    expect(await field.text()).toContain('bob set person-identifier/personal');
+    const types = projectBook(root)
+      .entries()
+      .map((e) => e.data?.type);
+    expect(types).toEqual(expect.arrayContaining(['classification-confirmed', 'field-semantics-confirmed']));
+    expect(readIr(root).operations.find((o) => o.id === op.id)!.classificationSource).toBe('confirmed');
+    expect(
+      (await post(app, bob, '/projects/inforecord/fields/confirm', { operation: op.id, path: 'output.X' })).status,
+    ).toBe(400);
+  });
+
+  it('shows the data map with the permits of the project policies', async () => {
+    const { app } = consoleApp();
+    const bob = await login(app, 'bob');
+    await upload(app, bob, 'inforecord.edmx', INFORECORD);
+    const { status, html } = await getPage(app, bob, '/projects/inforecord/data-map');
+    expect(status).toBe(200);
+    expect(html).toContain(LIST_TOOL);
+    expect(html).toContain('inforecord-readers-read');
+    expect(html).toContain('person-identifier');
+  });
+});
+
+describe('console: hosted MCP endpoint', () => {
+  it('an MCP client with the issued token calls a read tool: pseudonymised, intent + outcome in the project book', async () => {
+    const { app, root, bob, home } = await hostedProject();
+    const token = await issueToken(app, bob, 'alice', ['inforecord-readers']);
+    // Only the hash is stored.
+    expect(readFileSync(join(root, 'projects', 'inforecord', 'home', 'tokens.json'), 'utf8')).not.toContain(token);
+
+    const client = await mcp(app, token);
+    expect((await client.listTools()).tools.map((t) => t.name)).toContain(LIST_TOOL);
+    const r = await client.callTool({
+      name: LIST_TOOL,
+      arguments: { pageSize: 5, necro_intent: 'Check current price conditions.' },
+    });
+    expect(r.isError ?? false, text(r)).toBe(false);
+    const body = text(r);
+    expect(body).toContain('ConditionRateValue');
+    expect(body).toMatch(PLACEHOLDER);
+    expect(body).not.toContain(`"${SEED_USER}"`);
+
+    const book = projectBook(root);
+    const calls = book.entries().filter((e) => e.tool === LIST_TOOL && e.kind !== 'event');
+    expect(calls.map((e) => e.kind)).toEqual(['intent', 'outcome']);
+    expect(calls[0]!.correlationId).toBe(calls[1]!.correlationId);
+    expect(calls[0]!.principal).toBe('alice');
+    expect(calls[0]!.intent).toBe('Check current price conditions.');
+    expect(calls[1]!.result?.status).toBe('ok');
+    const types = book.entries().map((e) => e.data?.type);
+    expect(types).toEqual(expect.arrayContaining(['endpoint-started', 'token-issued', 'time-to-mcp']));
+    const v = book.verify();
+    expect(v.ok, JSON.stringify(v.firstBreak)).toBe(true);
+    expect(v.openCorrelations).toEqual([]);
+    expect(readFileSync(book.file, 'utf8')).not.toContain(`"${SEED_USER}"`);
+    expect(readFileSync(book.file, 'utf8')).not.toContain(token);
+    // Nothing of the project's calls goes to the console's own book.
+    expect(BookOfTheDead.open(join(home, 'book-of-the-dead'), { readOnly: true }).entries()).toHaveLength(0);
+
+    const host = await getPage(app, bob, '/projects/inforecord/host');
+    expect(host.html).toContain('time-to-MCP');
+    expect(host.html).toContain(`${BASE}/mcp/inforecord`);
+    expect(host.html).toContain('NECRO_TOKEN_INFORECORD');
+    expect(host.html).not.toContain(token);
+  });
+
+  it('refuses wrong tokens, and a stopped endpoint refuses every call', async () => {
+    const { app, bob } = await hostedProject();
+    const token = await issueToken(app, bob, 'alice', ['inforecord-readers']);
+    const call = (t: string, path = '/mcp/inforecord') =>
+      app.request(`${BASE}${path}`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${t}`,
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      });
+    const wrong = await call('necro_not-a-real-token');
+    expect(wrong.status).toBe(401);
+    expect(await wrong.text()).toContain('A bearer token for audience necro:project:inforecord is required.');
+    const evil = await app.request(`${BASE}/mcp/inforecord`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, origin: 'http://evil.example' },
+    });
+    expect(evil.status).toBe(403);
+
+    const stopped = await post(app, bob, '/projects/inforecord/host/stop');
+    expect(stopped.status).toBe(200);
+    expect(await stopped.text()).toContain('data-endpoint="stopped"');
+    const refused = await call(token);
+    expect(refused.status).toBe(404);
+    expect(await refused.text()).toMatch(/not running/);
+  });
+
+  it('holds a write for a different person on the project approval page, then commits it once', async () => {
+    const { app, bob, ghost, root } = await hostedProject();
+    const token = await issueToken(app, bob, 'alice', ['inforecord-writers']);
+    const client = await mcp(app, token);
+    const args = {
+      PurchasingInfoRecord: '5300000123',
+      PurchasingOrganization: '1010',
+      PurchasingInfoRecordCategory: '0',
+      Plant: '1010',
+      ConditionType: 'PB00',
+      ConditionValidityStartDate: '2026-12-01',
+      ConditionValidityEndDate: '9999-12-31',
+      ConditionRateValue: '13.1',
+      ConditionRateValueUnit: 'EUR',
+      ConditionQuantity: '100',
+      ConditionQuantityUnit: 'PC',
+      necro_intent: 'Supplier price update.',
+    };
+    const before = ghost.db.countValidities();
+    const pending = text(await client.callTool({ name: CREATE_TOOL, arguments: args }));
+    const link = /\/projects\/inforecord\/approve\/([0-9a-f-]{36})/.exec(pending);
+    expect(link, pending).not.toBeNull();
+    const aid = link![1]!;
+    expect(ghost.db.countValidities()).toBe(before);
+
+    const alice = await login(app, 'alice');
+    expect((await post(app, alice, `/projects/inforecord/approve/${aid}`, { verdict: 'approve' })).status).toBe(403);
+    const page = await getPage(app, bob, `/projects/inforecord/approve/${aid}`);
+    expect(page.status).toBe(200);
+    expect(page.html).toContain(`action="/projects/inforecord/approve/${aid}"`);
+    expect(checkHtml(page.html)).toEqual([]);
+    const decided = await post(app, bob, `/projects/inforecord/approve/${aid}`, { verdict: 'approve' });
+    expect(decided.status).toBe(303);
+
+    const done = await client.callTool({ name: CREATE_TOOL, arguments: { ...args, necro_approval_id: aid } });
+    expect(done.isError ?? false, text(done)).toBe(false);
+    expect(ghost.db.countValidities()).toBe(before + 1);
+    const replay = await client.callTool({ name: CREATE_TOOL, arguments: { ...args, necro_approval_id: aid } });
+    expect(replay.isError, text(replay)).toBe(true);
+    expect(ghost.db.countValidities()).toBe(before + 1);
+    const writes = projectBook(root)
+      .entries()
+      .filter((e) => e.tool === CREATE_TOOL);
+    expect(writes.some((e) => e.kind === 'outcome' && e.result?.status === 'ok')).toBe(true);
+    expect(writes.some((e) => e.approval?.approver === 'bob')).toBe(true);
+    expect(projectBook(root).verify().ok).toBe(true);
+  });
+
+  it('the project kill switch blocks writes while reads keep working, and is recorded', async () => {
+    const { app, bob, root } = await hostedProject();
+    const token = await issueToken(app, bob, 'alice', ['inforecord-writers']);
+    const killed = await post(app, bob, '/projects/inforecord/kill-switch', { writes: 'block' });
+    expect(await killed.text()).toContain('data-writes-killed="yes"');
+    const client = await mcp(app, token);
+    const w = await client.callTool({ name: CREATE_TOOL, arguments: { PurchasingInfoRecord: '5300000123' } });
+    expect(w.isError, text(w)).toBe(true);
+    expect(text(w)).not.toMatch(/approve\//);
+    const r = await client.callTool({ name: LIST_TOOL, arguments: { pageSize: 1 } });
+    expect(r.isError ?? false, text(r)).toBe(false);
+    expect(
+      projectBook(root)
+        .entries()
+        .some((e) => e.data?.type === 'kill-switch' && e.principal === 'bob'),
+    ).toBe(true);
+    const released = await post(app, bob, '/projects/inforecord/kill-switch', { writes: 'release' });
+    expect(await released.text()).toContain('data-writes-killed="no"');
+  });
+
+  it('token groups are limited to the project groups; requesters cannot start, stop or issue', async () => {
+    const { app, bob } = await hostedProject();
+    for (const fields of [
+      { principal: 'alice', groups: ['admins'] },
+      { principal: 'alice', groups: [] as string[] },
+      { principal: '../alice', groups: ['inforecord-readers'] },
+    ]) {
+      const res = await post(app, bob, '/projects/inforecord/tokens', fields);
+      expect(res.status).toBe(400);
+      expect(await res.text()).not.toContain('id="issued-token"');
+    }
+    const alice = await login(app, 'alice');
+    for (const path of ['/projects/inforecord/host/stop', '/projects/inforecord/kill-switch']) {
+      expect((await post(app, alice, path, { writes: 'block' })).status).toBe(403);
+    }
+    const t = await post(app, alice, '/projects/inforecord/tokens', {
+      principal: 'alice',
+      groups: ['inforecord-readers'],
+    });
+    expect(t.status).toBe(403);
+    expect(await t.text()).not.toContain('id="issued-token"');
+    // Re-uploading while the endpoint runs is refused.
+    const again = await upload(app, bob, 'inforecord.edmx', INFORECORD);
+    expect(again.status).toBe(409);
+    expect(await again.text()).toMatch(/Stop it on the Host page/);
+  });
+});
+
+describe('console: web security and accessibility', () => {
+  it('every POST needs the session CSRF token and the same origin', async () => {
+    const { app, bob, hosts } = await hostedProject();
+    const paths = [
+      '/projects/inforecord/confirm',
+      '/projects/inforecord/fields/confirm',
+      '/projects/inforecord/host/start',
+      '/projects/inforecord/host/stop',
+      '/projects/inforecord/tokens',
+      '/projects/inforecord/kill-switch',
+      '/projects/inforecord/approve/00000000-0000-0000-0000-000000000000',
+    ];
+    for (const path of paths) {
+      expect((await post(app, { ...bob, csrf: 'wrong' }, path, { writes: 'block' })).status, path).toBe(403);
+      expect((await post(app, bob, path, { writes: 'block' }, 'http://evil.example')).status, path).toBe(403);
+      expect(
+        (await app.request(`${BASE}${path}`, { method: 'POST', headers: { origin: BASE } })).status,
+        `${path} without session`,
+      ).toBe(401);
+    }
+    expect(hosts.isRunning('inforecord')).toBe(true);
+  });
+
+  it('the project audit page is for auditors and shows the project chain', async () => {
+    const { app } = await hostedProject();
+    const erin = await login(app, 'erin');
+    const audit = await getPage(app, erin, '/projects/inforecord/audit');
+    expect(audit.status).toBe(200);
+    expect(audit.html).toContain('Chain intact');
+    expect(audit.html).toContain('endpoint-started');
+    const alice = await login(app, 'alice');
+    expect((await getPage(app, alice, '/projects/inforecord/audit')).status).toBe(403);
+    expect((await getPage(app, alice, '/projects/nothing')).status).toBe(404);
+  });
+
+  it('every console page passes the static accessibility checker', async () => {
+    const { app, bob } = await hostedProject();
+    await issueToken(app, bob, 'alice', ['inforecord-readers']);
+    const erin = await login(app, 'erin');
+    const pages: Array<[Who, string]> = [
+      [bob, '/projects'],
+      [bob, '/projects/new'],
+      [bob, '/projects/inforecord'],
+      [bob, '/projects/inforecord/data-map'],
+      [bob, '/projects/inforecord/host'],
+      [erin, '/projects/inforecord/audit'],
+    ];
+    for (const [who, path] of pages) {
+      const { status, html } = await getPage(app, who, path);
+      expect(status, path).toBe(200);
+      expect(checkHtml(html), path).toEqual([]);
+    }
+    const issued = await post(app, bob, '/projects/inforecord/tokens', {
+      principal: 'alice',
+      groups: ['inforecord-readers'],
+    });
+    expect(checkHtml(await issued.text())).toEqual([]);
+  });
+
+  it('is off unless configured', async () => {
+    const { app } = setup();
+    const bob = await login(app, 'bob');
+    expect((await getPage(app, bob, '/projects')).status).toBe(404);
+    expect((await app.request(`${BASE}/mcp/inforecord`, { method: 'POST' })).status).toBe(404);
+  });
+});

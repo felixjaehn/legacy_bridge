@@ -32,4 +32,18 @@ describe('necro web', () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toContain('Sign in to review changes');
   });
+
+  it('serves the console and the hosted MCP route with --console, still on 127.0.0.1 only', async () => {
+    process.env.NECRO_HOME = mkdtempSync(join(tmpdir(), 'necro-web-'));
+    const root = mkdtempSync(join(tmpdir(), 'necro-console-'));
+    const w = await startWeb(['--port', '0', '--console', root], quiet);
+    stops.push(w.close);
+    const login = await fetch(`http://127.0.0.1:${w.port}/projects`, { redirect: 'manual' });
+    expect(login.status).toBe(303);
+    expect(login.headers.get('location')).toBe('/login?next=%2Fprojects');
+    const mcp = await fetch(`http://127.0.0.1:${w.port}/mcp/inforecord`, { method: 'POST' });
+    expect(mcp.status).toBe(404);
+    expect(await mcp.text()).toMatch(/not running/);
+    await expect(startWeb(['--console'], quiet)).rejects.toThrow(/--console/);
+  });
 });

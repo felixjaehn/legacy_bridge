@@ -1,14 +1,6 @@
 import { serve } from '@hono/node-server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import {
-  NecroEnvironment,
-  TokenRegistry,
-  createAdapter,
-  createHttpFetch,
-  createNecroServerFactory,
-  loadTarget,
-  statePaths,
-} from '@necro/runtime';
+import { TokenRegistry, createHttpFetch, prepareTarget, statePaths } from '@necro/runtime';
 import '@necro/adapters';
 import { register } from './registry.ts';
 
@@ -33,18 +25,11 @@ export async function prepareHaunt(
   targetPath: string,
   o: { policyFiles?: string[]; adapter?: Record<string, unknown> } = {},
 ) {
-  const t = loadTarget(targetPath, o.policyFiles ?? []);
-  const env = NecroEnvironment.open({ policies: t.policies, approvalBaseUrl: approvalBaseUrl() });
-  const adapter = await createAdapter(
-    o.adapter ? { ...t, config: { ...t.config, adapter: { ...t.config.adapter, ...o.adapter } } } : t,
-  );
-  const factory = createNecroServerFactory({
-    ir: t.ir,
-    adapter,
-    env,
-    ...(t.config.maxResults ? { maxResults: t.config.maxResults } : {}),
+  return prepareTarget(targetPath, {
+    approvalBaseUrl: approvalBaseUrl(),
+    ...(o.policyFiles ? { policyFiles: o.policyFiles } : {}),
+    ...(o.adapter ? { adapter: o.adapter } : {}),
   });
-  return { target: t, env, adapter, factory };
 }
 
 register('haunt', 'Start a generated MCP server (stdio by default, --http [--port 4800])', async (args, io) => {

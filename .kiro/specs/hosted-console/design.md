@@ -1,0 +1,113 @@
+# Design: Hosted console
+
+## Overview
+
+```
+browser ──▶ necro web --console <root>   (one Hono app, 127.0.0.1 only)
+             ├─ /projects, /projects/new, /projects/:id, /:id/data-map, /:id/host, /:id/audit, /:id/approve/:a
+             │     packages/web/src/server/console.tsx (pages + routes), projects.ts (project folders), upload.ts
+             └─ /mcp/:id  ──▶ HostRegistry (packages/runtime/src/host.ts)
+                               └─ createHttpFetch(host/origin ▶ bearer for necro:project:<id> ▶ MCP handler)
+                                    └─ createNecroServerFactory(ir, adapter, env of projects/<id>/home)
+                                         └─ Gatekeeper ▶ PII guard ▶ adapter ▶ Book of the Dead (per project)
+```
+
+The console reuses the generator assistant (`assistant.tsx`): `Message`, `StopwatchView`, `IrSummary`,
+`OperationRow` and `stopwatchFor` are exported from there and used by both screens; the upload check lives in
+`upload.ts` and is used by both. The assistant stays as the single-repo mode (`legacy/` + `generated/` of the
+checkout); the console is the multi-project mode.
+
+## Project layout
+
+```
+<console root>/projects/<id>/
+  project.json            id, name, kind, sourceFile, createdBy/At, updatedBy/At (no secrets)
+  legacy/<file>           the uploaded description (exact bytes)
+  generated/<id>/         summon output: ir.json, necro.config.json, policies/<id>.cedar, README, tests, mcp.json
+  home/                   NECRO_HOME of the project: book-of-the-dead/, approvals/, pii/, keys/, tokens.json, kill-switch.json
+<console root>/.staging/<uuid>/   upload is parsed here first to learn the system id, then removed
+```
+
+The project id equals the system id. A second upload of the same system updates the project (confirmations survive
+because `summon` re-applies `enrichment.confirmed.json`; `necro.config.json` and policies are kept). The console's
+own state (users, sessions) stays in the console's NECRO_HOME; project state never leaves the project folder. A
+hosted SaaS later maps one tenant to one console root and one project to one folder: a configuration change.
+
+## Upload validation (trust boundary)
+
+`validateUpload(file, {maxBytes})` in `upload.ts` (pure, tested):
+
+- name: `/^[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*\.(edmx|xml|wsdl|xsd|json|cpy|cbl|cob)$/`, at most 80
+  characters, `.json` only as `.rfc.json`. No `/`, `\`, `..` or leading dot can pass.
+- size: `0 < size <= maxBytes` (default 2 MiB). The multipart body is parsed by Hono; the size is checked before
+  the content is read into a string.
+- content: decoded with a fatal UTF-8 decoder; binary input is refused.
+- the file is written only to `.staging/<uuid>/<name>` and `projects/<id>/legacy/<name>`, paths built from the
+  validated name and the validated system id.
+
+Target settings (`baseUrl`, `servicePath`) are optional form fields. `baseUrl` must parse as `http:`/`https:` with
+a host in `allowedTargetHosts` (default localhost only), which limits server-side request forgery to what the
+operator allowed. They are written only into a new `necro.config.json`.
+
+## Hosting
+
+`HostRegistry` (runtime, generic, no web dependency):
+
+- `prepareTarget(dir, {home, approvalBaseUrl, adapter?})`: `loadTarget` + `NecroEnvironment.open` + `createAdapter`
+  - `createNecroServerFactory`. `prepareHaunt` in the CLI now delegates to it (one wiring for stdio, HTTP and
+    console).
+- `start(id, prepared, {by})`: appends `endpoint-started` to the project book (fail-closed), then mounts
+  `createHttpFetch({factory, tokens: TokenRegistry(home/tokens.json), audience: necro:project:<id>})`.
+- `stop(id, {by})`: unmounts first (the safe direction), closes the MCP handler, appends `endpoint-stopped`.
+- `fetch(req)`: host/origin check, then `/mcp/<id>` routing; unknown and stopped projects get the same 404 JSON
+  answer.
+- `issueProjectToken(env, id, {principal, groups, label, by})`: appends `token-issued` (fail-closed), then
+  `TokenRegistry.issue` (hash only).
+
+**One listener, path per project** was chosen over one port per project: one origin to validate, no port
+allocation, nothing new to bind, and the same layout a hosted gateway would use. The MCP route is registered before
+the web middleware so the MCP response is passed through unchanged; it does its own host/origin validation and has
+no cookies (bearer only), so CSRF does not apply to it.
+
+Each start re-reads ir.json and the policies, so human confirmations made before a start take effect. While an
+endpoint runs, the console uses the hosted environment for its pages, so kill switch and approvals are the same
+objects the endpoint uses.
+
+## Roles
+
+| Action                                          | Role                                      |
+| ----------------------------------------------- | ----------------------------------------- |
+| list, view project, data map, host page         | any signed-in user                        |
+| upload                                          | requester or approver                     |
+| confirm operation / field                       | approver                                  |
+| start / stop endpoint, issue token, kill switch | approver                                  |
+| decide a hosted write                           | approver who is not the requester (store) |
+| project audit page                              | auditor                                   |
+
+## Errors
+
+Plain English with the next step, e.g. "The file is larger than 2048 KiB. Upload a smaller description.",
+"A bearer token for audience necro:project:inforecord is required.", "The MCP endpoint for this project is not
+running. Start it on the project's Host page.".
+
+## Local now, hosted later
+
+Local now (implemented): everything above, one process, bound to 127.0.0.1, demo users from `users.json`, keys in
+files under each project's `home/keys` (0600), tokens as SHA-256 hashes, no TLS (loopback only).
+
+A real hosted offering would add, without changing the project model:
+
+- TLS termination and a public host name in `allowedHosts`; HSTS.
+- An OAuth 2.1 / OIDC issuer instead of console-issued tokens: the MCP endpoint validates audience
+  `necro:project:<id>` with `jose` against the issuer's JWKS (resource indicators, RFC 8707). Still no token
+  passthrough: target credentials stay per tenant in a vault.
+- Per-tenant keys (PII guard key, vault keys, anchor key) in a KMS/HSM instead of files; crypto-shredding becomes a
+  KMS key deletion.
+- Isolation: one process or container per tenant (or per project), separate storage volumes, egress allow lists
+  per project (the `allowedTargetHosts` check becomes network policy), quotas and rate limits per tenant.
+- Connectivity to on-premises systems through an outbound agent (no inbound firewall holes), since legacy systems
+  rarely live on the internet.
+- Off-site anchoring of the daily Ed25519 anchor (e.g. a transparency log) and retention per tenant contract.
+- SSO for console users, SCIM for groups instead of the starter groups.
+
+None of this is deployed or published by this repository.

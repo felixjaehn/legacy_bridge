@@ -7,6 +7,10 @@ Server-rendered (hono/jsx) screens of Necro-Bridge, served on `127.0.0.1` only:
   Valid from, Source, Checks, Action.
 - `/audit`: the auditor view (read-only, users with the `auditor` role). The case page lists every reveal of a
   sensitive value.
+- `/projects` (with `console: { root }`, CLI `necro web --console <dir>`): upload a description, review and
+  confirm, data map, start/stop a hosted MCP endpoint at `/mcp/<project>`, tokens, kill switch, project approvals
+  and audit. See [docs/hosted-console.md](../../docs/hosted-console.md).
+- `/assistant` (with `assistant: { root }`): the generator assistant for the repository's own `legacy/` folder.
 
 Sensitive values (placeholders like `[[IBAN_20c2]]` and parameters marked `personal`/`secret`) are shown masked,
 e.g. `DE89 **** **** **** 3000 (IBAN, masked)`; the clear value is never in the page or the JSON API. A person may
