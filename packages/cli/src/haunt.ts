@@ -9,6 +9,7 @@ import {
   loadTarget,
   statePaths,
 } from '@necro/runtime';
+import '@necro/adapters';
 import { register } from './registry.ts';
 
 function flag(args: string[], name: string): string | undefined {

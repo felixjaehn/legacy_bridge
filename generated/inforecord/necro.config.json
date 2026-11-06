@@ -1,0 +1,10 @@
+{
+  "adapter": {
+    "baseUrl": "http://localhost:4710",
+    "servicePath": "/sap/opu/odata/sap/API_INFORECORD_PROCESS_SRV"
+  },
+  "maxResults": 200,
+  "contract": {
+    "mock": "@necro/ghost-sap"
+  }
+}

@@ -23,6 +23,11 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@necro/adapters": "workspace:*",
+    "@necro/book-of-the-dead": "workspace:*",
+    "@necro/ghost-sap": "workspace:*",
+    "@necro/ir": "workspace:*",
+    "@necro/runtime": "workspace:*",
     "@types/node": "^22.10.0",
     "eslint": "^10.14.0",
     "fast-check": "^4.10.2",

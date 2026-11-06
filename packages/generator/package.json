@@ -10,5 +10,9 @@
   "dependencies": {
     "@necro/adapter-odata": "workspace:*",
     "@necro/ir": "workspace:*"
+  },
+  "devDependencies": {
+    "@necro/book-of-the-dead": "workspace:*",
+    "@necro/gatekeeper": "workspace:*"
   }
 }

@@ -14,6 +14,7 @@ import { effectiveClassification, toZodInput, type NecroIR, type Operation } fro
 import * as z from 'zod/v4';
 import type { Adapter, InvokeContext } from './adapter.ts';
 import type { NecroEnvironment } from './env.ts';
+import { recordFirstSuccess } from './stopwatch.ts';
 
 export interface Identity {
   principal: Principal;
@@ -164,6 +165,11 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
 
           switch (result.status) {
             case 'ok': {
+              try {
+                recordFirstSuccess(env.book, ir.system.id, ir.system.sourceHash, op.toolName);
+              } catch {
+                /* the metric must never break a call that was already executed and audited */
+              }
               const { data, truncated } = capResults(result.data, maxResults);
               const doc = result.documentNumber ? `Document number: ${result.documentNumber}\n` : '';
               const more = truncated

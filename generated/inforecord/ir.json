@@ -1,0 +1,1244 @@
+{
+  "irVersion": "1",
+  "system": {
+    "id": "inforecord",
+    "kind": "odata",
+    "name": "API_INFORECORD_PROCESS_SRV",
+    "description": "OData V2 service API_INFORECORD_PROCESS_SRV",
+    "sourceHash": "130b93d848a42591294bb3ea30145b9a5c81c3996c7e639956e7903db5163b0b",
+    "sourceFile": "legacy/inforecord.edmx"
+  },
+  "types": {
+    "A_PurchasingInfoRecordType": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "PurchasingInfoRecord",
+          "title": "Info Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": true,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "Supplier",
+          "title": "Supplier",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "Material",
+          "title": "Material",
+          "type": {
+            "kind": "string",
+            "maxLength": 40
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MaterialGroup",
+          "title": "Material Group",
+          "type": {
+            "kind": "string",
+            "maxLength": 9
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingInfoRecordDesc",
+          "title": "Short Text",
+          "type": {
+            "kind": "string",
+            "maxLength": 40
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "SupplierMaterialNumber",
+          "title": "Supplier Material",
+          "type": {
+            "kind": "string",
+            "maxLength": 35
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "CreationDate",
+          "title": "Created On",
+          "type": {
+            "kind": "string",
+            "format": "date"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "IsDeleted",
+          "title": "Deletion Flag",
+          "type": {
+            "kind": "boolean"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ]
+    },
+    "A_PurgInfoRecdOrgPlantDataType": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "PurchasingInfoRecord",
+          "title": "Info Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": true,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingInfoRecordCategory",
+          "title": "Info Record Category",
+          "type": {
+            "kind": "string",
+            "maxLength": 1
+          },
+          "required": false,
+          "key": true,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingOrganization",
+          "title": "Purchasing Organization",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": true,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "Plant",
+          "title": "Plant",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": true,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingGroup",
+          "title": "Purchasing Group",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "Currency",
+          "title": "Currency",
+          "type": {
+            "kind": "string",
+            "maxLength": 5
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "NetPriceAmount",
+          "title": "Net Price",
+          "description": "decimal as string, precision 12, scale 3",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MaterialPriceUnitQty",
+          "title": "Price Unit",
+          "description": "decimal as string, precision 5, scale 0",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchaseOrderPriceUnit",
+          "title": "Order Price Unit",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MinimumPurchaseOrderQuantity",
+          "title": "Minimum Quantity",
+          "description": "decimal as string, precision 13, scale 3",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "StandardPurchaseOrderQuantity",
+          "title": "Standard Quantity",
+          "description": "decimal as string, precision 13, scale 3",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MaterialPlannedDeliveryDurn",
+          "title": "Planned Delivery Time (Days)",
+          "description": "decimal as string, precision 3, scale 0",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ]
+    },
+    "A_PurInfoRecdPrcgCndnValidityType": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "ConditionRecord",
+          "title": "Condition Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": true,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionValidityEndDate",
+          "title": "Valid To",
+          "type": {
+            "kind": "string",
+            "format": "date"
+          },
+          "required": false,
+          "key": true,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionValidityStartDate",
+          "title": "Valid From",
+          "type": {
+            "kind": "string",
+            "format": "date"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingInfoRecord",
+          "title": "Info Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingOrganization",
+          "title": "Purchasing Organization",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "Plant",
+          "title": "Plant",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingInfoRecordCategory",
+          "title": "Info Record Category",
+          "type": {
+            "kind": "string",
+            "maxLength": 1
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionType",
+          "title": "Condition Type",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionRateValue",
+          "title": "Amount",
+          "description": "decimal as string, precision 24, scale 9",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionRateValueUnit",
+          "title": "Currency",
+          "type": {
+            "kind": "string",
+            "maxLength": 5
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionQuantity",
+          "title": "Pricing Unit",
+          "description": "decimal as string, precision 5, scale 0",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionQuantityUnit",
+          "title": "Unit of Measure",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "CreatedByUser",
+          "title": "Created By",
+          "type": {
+            "kind": "string",
+            "maxLength": 12
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ]
+    }
+  },
+  "operations": [
+    {
+      "id": "A_PurchasingInfoRecord.list",
+      "toolName": "inforecord_list_purchasing_info_record",
+      "title": "List Purchasing Info Record",
+      "description": "Lists Purchasing Info Record records from A_PurchasingInfoRecord. All filters are optional and combined with AND (equality).",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "PurchasingInfoRecord",
+          "title": "Info Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "Supplier",
+          "title": "Supplier",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "Material",
+          "title": "Material",
+          "type": {
+            "kind": "string",
+            "maxLength": 40
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MaterialGroup",
+          "title": "Material Group",
+          "type": {
+            "kind": "string",
+            "maxLength": 9
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingInfoRecordDesc",
+          "title": "Short Text",
+          "type": {
+            "kind": "string",
+            "maxLength": 40
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "SupplierMaterialNumber",
+          "title": "Supplier Material",
+          "type": {
+            "kind": "string",
+            "maxLength": 35
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "CreationDate",
+          "title": "Created On",
+          "type": {
+            "kind": "string",
+            "format": "date"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "IsDeleted",
+          "title": "Deletion Flag",
+          "type": {
+            "kind": "boolean"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ],
+      "output": {
+        "kind": "array",
+        "items": {
+          "kind": "ref",
+          "name": "A_PurchasingInfoRecordType"
+        }
+      },
+      "paging": {
+        "style": "offset",
+        "defaultPageSize": 50
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "odata",
+        "version": "2",
+        "entitySet": "A_PurchasingInfoRecord",
+        "entityType": "A_PurchasingInfoRecordType",
+        "keys": [
+          "PurchasingInfoRecord"
+        ],
+        "kind": "list",
+        "method": "GET"
+      }
+    },
+    {
+      "id": "A_PurchasingInfoRecord.get",
+      "toolName": "inforecord_get_purchasing_info_record",
+      "title": "Get Purchasing Info Record",
+      "description": "Reads one Purchasing Info Record by its key (PurchasingInfoRecord).",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "PurchasingInfoRecord",
+          "title": "Info Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "internal"
+        }
+      ],
+      "output": {
+        "kind": "ref",
+        "name": "A_PurchasingInfoRecordType"
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "odata",
+        "version": "2",
+        "entitySet": "A_PurchasingInfoRecord",
+        "entityType": "A_PurchasingInfoRecordType",
+        "keys": [
+          "PurchasingInfoRecord"
+        ],
+        "kind": "get",
+        "method": "GET"
+      }
+    },
+    {
+      "id": "A_PurgInfoRecdOrgPlantData.list",
+      "toolName": "inforecord_list_purg_info_recd_org_plant_data",
+      "title": "List Purchasing Organization / Plant Data",
+      "description": "Lists Purchasing Organization / Plant Data records from A_PurgInfoRecdOrgPlantData. All filters are optional and combined with AND (equality).",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "PurchasingInfoRecord",
+          "title": "Info Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingInfoRecordCategory",
+          "title": "Info Record Category",
+          "type": {
+            "kind": "string",
+            "maxLength": 1
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingOrganization",
+          "title": "Purchasing Organization",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "Plant",
+          "title": "Plant",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingGroup",
+          "title": "Purchasing Group",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "Currency",
+          "title": "Currency",
+          "type": {
+            "kind": "string",
+            "maxLength": 5
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "NetPriceAmount",
+          "title": "Net Price",
+          "description": "decimal as string, precision 12, scale 3",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MaterialPriceUnitQty",
+          "title": "Price Unit",
+          "description": "decimal as string, precision 5, scale 0",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchaseOrderPriceUnit",
+          "title": "Order Price Unit",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MinimumPurchaseOrderQuantity",
+          "title": "Minimum Quantity",
+          "description": "decimal as string, precision 13, scale 3",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "StandardPurchaseOrderQuantity",
+          "title": "Standard Quantity",
+          "description": "decimal as string, precision 13, scale 3",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MaterialPlannedDeliveryDurn",
+          "title": "Planned Delivery Time (Days)",
+          "description": "decimal as string, precision 3, scale 0",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ],
+      "output": {
+        "kind": "array",
+        "items": {
+          "kind": "ref",
+          "name": "A_PurgInfoRecdOrgPlantDataType"
+        }
+      },
+      "paging": {
+        "style": "offset",
+        "defaultPageSize": 50
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "odata",
+        "version": "2",
+        "entitySet": "A_PurgInfoRecdOrgPlantData",
+        "entityType": "A_PurgInfoRecdOrgPlantDataType",
+        "keys": [
+          "PurchasingInfoRecord",
+          "PurchasingInfoRecordCategory",
+          "PurchasingOrganization",
+          "Plant"
+        ],
+        "kind": "list",
+        "method": "GET"
+      }
+    },
+    {
+      "id": "A_PurgInfoRecdOrgPlantData.get",
+      "toolName": "inforecord_get_purg_info_recd_org_plant_data",
+      "title": "Get Purchasing Organization / Plant Data",
+      "description": "Reads one Purchasing Organization / Plant Data by its key (PurchasingInfoRecord, PurchasingInfoRecordCategory, PurchasingOrganization, Plant).",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "PurchasingInfoRecord",
+          "title": "Info Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingInfoRecordCategory",
+          "title": "Info Record Category",
+          "type": {
+            "kind": "string",
+            "maxLength": 1
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingOrganization",
+          "title": "Purchasing Organization",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "Plant",
+          "title": "Plant",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "internal"
+        }
+      ],
+      "output": {
+        "kind": "ref",
+        "name": "A_PurgInfoRecdOrgPlantDataType"
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "odata",
+        "version": "2",
+        "entitySet": "A_PurgInfoRecdOrgPlantData",
+        "entityType": "A_PurgInfoRecdOrgPlantDataType",
+        "keys": [
+          "PurchasingInfoRecord",
+          "PurchasingInfoRecordCategory",
+          "PurchasingOrganization",
+          "Plant"
+        ],
+        "kind": "get",
+        "method": "GET"
+      }
+    },
+    {
+      "id": "A_PurInfoRecdPrcgCndnValidity.list",
+      "toolName": "inforecord_list_pur_info_recd_prcg_cndn_validity",
+      "title": "List Price Condition Validity",
+      "description": "Lists Price Condition Validity records from A_PurInfoRecdPrcgCndnValidity. All filters are optional and combined with AND (equality).",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "ConditionRecord",
+          "title": "Condition Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionValidityEndDate",
+          "title": "Valid To",
+          "type": {
+            "kind": "string",
+            "format": "date"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionValidityStartDate",
+          "title": "Valid From",
+          "type": {
+            "kind": "string",
+            "format": "date"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingInfoRecord",
+          "title": "Info Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingOrganization",
+          "title": "Purchasing Organization",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "Plant",
+          "title": "Plant",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingInfoRecordCategory",
+          "title": "Info Record Category",
+          "type": {
+            "kind": "string",
+            "maxLength": 1
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionType",
+          "title": "Condition Type",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionRateValue",
+          "title": "Amount",
+          "description": "decimal as string, precision 24, scale 9",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionRateValueUnit",
+          "title": "Currency",
+          "type": {
+            "kind": "string",
+            "maxLength": 5
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionQuantity",
+          "title": "Pricing Unit",
+          "description": "decimal as string, precision 5, scale 0",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionQuantityUnit",
+          "title": "Unit of Measure",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "CreatedByUser",
+          "title": "Created By",
+          "type": {
+            "kind": "string",
+            "maxLength": 12
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ],
+      "output": {
+        "kind": "array",
+        "items": {
+          "kind": "ref",
+          "name": "A_PurInfoRecdPrcgCndnValidityType"
+        }
+      },
+      "paging": {
+        "style": "offset",
+        "defaultPageSize": 50
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "odata",
+        "version": "2",
+        "entitySet": "A_PurInfoRecdPrcgCndnValidity",
+        "entityType": "A_PurInfoRecdPrcgCndnValidityType",
+        "keys": [
+          "ConditionRecord",
+          "ConditionValidityEndDate"
+        ],
+        "kind": "list",
+        "method": "GET"
+      }
+    },
+    {
+      "id": "A_PurInfoRecdPrcgCndnValidity.get",
+      "toolName": "inforecord_get_pur_info_recd_prcg_cndn_validity",
+      "title": "Get Price Condition Validity",
+      "description": "Reads one Price Condition Validity by its key (ConditionRecord, ConditionValidityEndDate).",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "ConditionRecord",
+          "title": "Condition Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionValidityEndDate",
+          "title": "Valid To",
+          "type": {
+            "kind": "string",
+            "format": "date"
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "internal"
+        }
+      ],
+      "output": {
+        "kind": "ref",
+        "name": "A_PurInfoRecdPrcgCndnValidityType"
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "odata",
+        "version": "2",
+        "entitySet": "A_PurInfoRecdPrcgCndnValidity",
+        "entityType": "A_PurInfoRecdPrcgCndnValidityType",
+        "keys": [
+          "ConditionRecord",
+          "ConditionValidityEndDate"
+        ],
+        "kind": "get",
+        "method": "GET"
+      }
+    },
+    {
+      "id": "A_PurInfoRecdPrcgCndnValidity.create",
+      "toolName": "inforecord_create_pur_info_recd_prcg_cndn_validity",
+      "title": "Create Price Condition Validity",
+      "description": "Creates a new Price Condition Validity in A_PurInfoRecdPrcgCndnValidity.",
+      "classification": "write",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "ConditionValidityEndDate",
+          "title": "Valid To",
+          "type": {
+            "kind": "string",
+            "format": "date"
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionValidityStartDate",
+          "title": "Valid From",
+          "type": {
+            "kind": "string",
+            "format": "date"
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingInfoRecord",
+          "title": "Info Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingOrganization",
+          "title": "Purchasing Organization",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "Plant",
+          "title": "Plant",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PurchasingInfoRecordCategory",
+          "title": "Info Record Category",
+          "type": {
+            "kind": "string",
+            "maxLength": 1
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionType",
+          "title": "Condition Type",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionRateValue",
+          "title": "Amount",
+          "description": "decimal as string, precision 24, scale 9",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionRateValueUnit",
+          "title": "Currency",
+          "type": {
+            "kind": "string",
+            "maxLength": 5
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionQuantity",
+          "title": "Pricing Unit",
+          "description": "decimal as string, precision 5, scale 0",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionQuantityUnit",
+          "title": "Unit of Measure",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ],
+      "output": {
+        "kind": "ref",
+        "name": "A_PurInfoRecdPrcgCndnValidityType"
+      },
+      "supportsDryRun": true,
+      "binding": {
+        "protocol": "odata",
+        "version": "2",
+        "entitySet": "A_PurInfoRecdPrcgCndnValidity",
+        "entityType": "A_PurInfoRecdPrcgCndnValidityType",
+        "keys": [
+          "ConditionRecord",
+          "ConditionValidityEndDate"
+        ],
+        "kind": "create",
+        "method": "POST",
+        "dryRunFunction": "CheckPriceConditionValidity"
+      }
+    },
+    {
+      "id": "function.CheckPriceConditionValidity",
+      "toolName": "inforecord_check_price_condition_validity",
+      "title": "Dry run: check a new price validity",
+      "description": "Function import CheckPriceConditionValidity (HTTP GET).",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "PurchasingInfoRecord",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionValidityStartDate",
+          "type": {
+            "kind": "string",
+            "format": "datetime"
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionRateValue",
+          "description": "decimal as string, precision 24, scale 9",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ConditionRateValueUnit",
+          "type": {
+            "kind": "string",
+            "maxLength": 5
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ],
+      "output": {
+        "kind": "ref",
+        "name": "A_PurInfoRecdPrcgCndnValidityType"
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "odata",
+        "version": "2",
+        "kind": "function",
+        "functionName": "CheckPriceConditionValidity",
+        "httpMethod": "GET"
+      }
+    }
+  ]
+}

@@ -10,6 +10,8 @@ export interface NecroConfig {
   /** Cedar policy files relative to the config. */
   policies?: string[];
   maxResults?: number;
+  /** Contract test settings: module exporting createContractMock(). */
+  contract?: { mock?: string };
 }
 
 export interface LoadedTarget {

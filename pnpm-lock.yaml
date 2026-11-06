@@ -11,6 +11,21 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.14.0)
+      '@necro/adapters':
+        specifier: workspace:*
+        version: link:packages/adapters
+      '@necro/book-of-the-dead':
+        specifier: workspace:*
+        version: link:packages/book-of-the-dead
+      '@necro/ghost-sap':
+        specifier: workspace:*
+        version: link:mocks/ghost-sap
+      '@necro/ir':
+        specifier: workspace:*
+        version: link:packages/ir
+      '@necro/runtime':
+        specifier: workspace:*
+        version: link:packages/runtime
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.5
@@ -67,6 +82,19 @@ importers:
       fast-xml-parser:
         specifier: ^5.12.0
         version: 5.12.0
+    devDependencies:
+      '@necro/ghost-sap':
+        specifier: workspace:*
+        version: link:../../mocks/ghost-sap
+
+  packages/adapters:
+    dependencies:
+      '@necro/adapter-odata':
+        specifier: workspace:*
+        version: link:../adapter-odata
+      '@necro/runtime':
+        specifier: workspace:*
+        version: link:../runtime
 
   packages/book-of-the-dead: {}
 
@@ -78,6 +106,9 @@ importers:
       '@modelcontextprotocol/server':
         specifier: ^2.4.0
         version: 2.4.0
+      '@necro/adapters':
+        specifier: workspace:*
+        version: link:../adapters
       '@necro/book-of-the-dead':
         specifier: workspace:*
         version: link:../book-of-the-dead
@@ -111,6 +142,13 @@ importers:
       '@necro/ir':
         specifier: workspace:*
         version: link:../ir
+    devDependencies:
+      '@necro/book-of-the-dead':
+        specifier: workspace:*
+        version: link:../book-of-the-dead
+      '@necro/gatekeeper':
+        specifier: workspace:*
+        version: link:../gatekeeper
 
   packages/ir:
     dependencies:
