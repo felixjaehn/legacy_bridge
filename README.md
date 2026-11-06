@@ -27,7 +27,8 @@ Detailed judge instructions follow once the demo apps are complete (see [KIRO_LO
 
 - `packages/` – the skeleton (IR, Book of the Dead, Gatekeeper, runtime, generator, adapters, CLI, UI)
 - `apps/price-ghost` – procurement: supplier price mail → approved SAP price condition
-- `apps/customer-oracle` – customer service: read-only answers across COBOL, OData and SOAP
+- `apps/payroll-phantom` – payroll: master data changes (IBAN, salaries) with pseudonymised data and four-eyes
+  approval (placeholder, built next)
 - `.kiro/` – specs, steering, hooks, agents and workflows used to build it
 
 ## License

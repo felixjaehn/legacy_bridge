@@ -57,7 +57,7 @@ importers:
         specifier: ^5.1.0
         version: 5.1.0(@types/node@22.20.5)(vite@8.3.6(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15))
 
-  apps/customer-oracle: {}
+  apps/payroll-phantom: {}
 
   apps/price-ghost:
     dependencies:
@@ -102,6 +102,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui-kit
 
+  mocks/cobol-batch:
+    dependencies:
+      '@necro/adapter-copybook':
+        specifier: workspace:*
+        version: link:../../packages/adapter-copybook
+
   mocks/ghost-sap:
     dependencies:
       '@hono/node-server':
@@ -120,12 +126,6 @@ importers:
       '@types/better-sqlite3':
         specifier: ^7.6.13
         version: 7.6.13
-
-  mocks/cobol-batch:
-    dependencies:
-      '@necro/adapter-copybook':
-        specifier: workspace:*
-        version: link:../../packages/adapter-copybook
 
   mocks/haunted-post:
     dependencies:

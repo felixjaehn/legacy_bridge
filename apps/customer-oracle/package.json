@@ -1,8 +1,0 @@
-{
-  "name": "@necro/customer-oracle",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "description": "Customer Oracle – read-only customer service answers across COBOL, OData and SOAP, built on Necro-Bridge.",
-  "license": "Apache-2.0"
-}
