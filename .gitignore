@@ -6,6 +6,9 @@ test-results/
 *.log
 .DS_Store
 
+# Agent planning state (not part of the submission)
+.agents/
+
 # Local runtime state (Totenbuch, approvals, mock databases, keys)
 .necro/
 *.sqlite
