@@ -1,0 +1,17 @@
+{
+  "name": "@necro/adapter-copybook",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@necro/ir": "workspace:*"
+  },
+  "devDependencies": {
+    "@necro/cobol-batch": "workspace:*",
+    "@necro/runtime": "workspace:*"
+  }
+}

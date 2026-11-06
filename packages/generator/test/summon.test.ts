@@ -134,3 +134,26 @@ describe('necro summon – WSDL (wsdl-adapter Req 4)', () => {
     });
   });
 });
+
+describe('necro summon – COBOL copybook (copybook-adapter Req 4)', () => {
+  it('detects a .cpy file, writes a copybook IR with read-only tools and starter policies', () => {
+    const root = mkdtempSync(join(tmpdir(), 'summon-cpy-'));
+    const file = join(root, 'customer.cpy');
+    cpSync(join(here, '../../../legacy/customer.cpy'), file);
+    const r = summon(file, {
+      cwd: root,
+      outDir: join(root, 'generated'),
+      systemId: 'customer-master',
+      mock: '@necro/cobol-batch',
+    });
+    expect(r.format).toBe('copybook');
+    expect(r.ir.system).toMatchObject({ kind: 'copybook', sourceFile: 'customer.cpy' });
+    expect(r.ir.operations.map((o) => o.toolName)).toEqual([
+      'customer_master_list_customers',
+      'customer_master_get_customer',
+    ]);
+    const cedar = readFileSync(join(r.dir, 'policies/customer-master.cedar'), 'utf8');
+    expect(() => PolicyEngine.load({ appPolicies: [cedar] })).not.toThrow();
+    expect(readFileSync(join(r.dir, 'tests/contract.test.ts'), 'utf8')).toContain('...(m.adapter ?? {})');
+  });
+});

@@ -1,0 +1,15 @@
+{
+  "adapter": {
+    "dataFile": "../../mocks/cobol-batch/data/CUSTMAST.EBCDIC.DAT",
+    "encoding": "ebcdic",
+    "recordSeparator": "none"
+  },
+  "maxResults": 200,
+  "contract": {
+    "mock": "@necro/cobol-batch",
+    "samples": {
+      "customer_master_get_customer": { "customerId": 1000 },
+      "customer_master_list_customers": { "pageSize": 2 }
+    }
+  }
+}

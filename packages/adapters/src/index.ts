@@ -3,6 +3,7 @@
  *   import '@necro/adapters';
  * A new legacy system type = a package with describe/invoke/dryRun + one line here.
  */
+import { CopybookFileAdapter, type CopybookAdapterConfig } from '@necro/adapter-copybook';
 import { ODataAdapter, type ODataAdapterConfig } from '@necro/adapter-odata';
 import { SoapAdapter, type SoapAdapterConfig } from '@necro/adapter-soap';
 import { getSecret, registerAdapter } from '@necro/runtime';
@@ -15,4 +16,9 @@ registerAdapter(
 registerAdapter(
   'soap',
   (ir, cfg) => new SoapAdapter(ir, { secret: (name) => getSecret(name), ...(cfg as unknown as SoapAdapterConfig) }),
+);
+// File-based and read-only: data files are resolved relative to the generated server directory.
+registerAdapter(
+  'copybook',
+  (ir, cfg, baseDir) => new CopybookFileAdapter(ir, { baseDir, ...(cfg as unknown as CopybookAdapterConfig) }),
 );

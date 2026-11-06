@@ -1,0 +1,926 @@
+{
+  "irVersion": "1",
+  "system": {
+    "id": "customer-master",
+    "kind": "copybook",
+    "name": "Customer Master",
+    "description": "Fixed-length CUSTOMER-RECORD records described by the COBOL copybook customer.cpy.",
+    "sourceHash": "18aad1e55190d27d53977f3c882e5ab67873eb71853c04a0f3f634b95528c13f",
+    "sourceFile": "legacy/customer.cpy"
+  },
+  "types": {
+    "Customer": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "customerId",
+          "title": "CUSTOMER-ID",
+          "description": "PIC 9(10)",
+          "type": {
+            "kind": "integer",
+            "min": 0,
+            "max": 9999999999
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "customerName",
+          "title": "CUSTOMER-NAME",
+          "description": "PIC X(35)",
+          "type": {
+            "kind": "string",
+            "maxLength": 35
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "customerType",
+          "title": "CUSTOMER-TYPE",
+          "description": "PIC X; one of: \"C\" (CUSTOMER-IS-COMPANY), \"P\" (CUSTOMER-IS-PERSON)",
+          "type": {
+            "kind": "string",
+            "maxLength": 1
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "customerStatus",
+          "title": "CUSTOMER-STATUS",
+          "description": "PIC X; one of: \"A\" (STATUS-ACTIVE), \"B\" (STATUS-BLOCKED), \"X\" (STATUS-ARCHIVED)",
+          "type": {
+            "kind": "string",
+            "maxLength": 1
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "customerSince",
+          "title": "CUSTOMER-SINCE",
+          "description": "PIC 9(8)",
+          "type": {
+            "kind": "integer",
+            "min": 0,
+            "max": 99999999
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "customerSinceParts",
+          "title": "CUSTOMER-SINCE-PARTS",
+          "description": "group CUSTOMER-SINCE-PARTS; same bytes as CUSTOMER-SINCE (REDEFINES); omitted when the bytes do not fit this view",
+          "type": {
+            "kind": "object",
+            "fields": [
+              {
+                "name": "sinceYear",
+                "title": "SINCE-YEAR",
+                "description": "PIC 9(4)",
+                "type": {
+                  "kind": "integer",
+                  "min": 0,
+                  "max": 9999
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "internal"
+              },
+              {
+                "name": "sinceMonth",
+                "title": "SINCE-MONTH",
+                "description": "PIC 99",
+                "type": {
+                  "kind": "integer",
+                  "min": 0,
+                  "max": 99
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "internal"
+              },
+              {
+                "name": "sinceDay",
+                "title": "SINCE-DAY",
+                "description": "PIC 99",
+                "type": {
+                  "kind": "integer",
+                  "min": 0,
+                  "max": 99
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "internal"
+              }
+            ]
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "postalAddress",
+          "title": "POSTAL-ADDRESS",
+          "description": "group POSTAL-ADDRESS",
+          "type": {
+            "kind": "object",
+            "fields": [
+              {
+                "name": "street",
+                "title": "STREET",
+                "description": "PIC X(30)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 30
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "internal"
+              },
+              {
+                "name": "postalCode",
+                "title": "POSTAL-CODE",
+                "description": "PIC X(10)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 10
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "internal"
+              },
+              {
+                "name": "city",
+                "title": "CITY",
+                "description": "PIC X(25)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 25
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "internal"
+              },
+              {
+                "name": "countryCode",
+                "title": "COUNTRY-CODE",
+                "description": "PIC X(2)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 2
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "internal"
+              }
+            ]
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "contactEmail",
+          "title": "CONTACT-EMAIL",
+          "description": "PIC X(40)",
+          "type": {
+            "kind": "string",
+            "maxLength": 40
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "personal"
+        },
+        {
+          "name": "contactPhone",
+          "title": "CONTACT-PHONE",
+          "description": "PIC X(20)",
+          "type": {
+            "kind": "string",
+            "maxLength": 20
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "personal"
+        },
+        {
+          "name": "bankDetails",
+          "title": "BANK-DETAILS",
+          "description": "group BANK-DETAILS",
+          "type": {
+            "kind": "object",
+            "fields": [
+              {
+                "name": "bankAccountHolder",
+                "title": "BANK-ACCOUNT-HOLDER",
+                "description": "PIC X(35)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 35
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "personal"
+              },
+              {
+                "name": "bankIban",
+                "title": "BANK-IBAN",
+                "description": "PIC X(34)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 34
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "personal"
+              },
+              {
+                "name": "bankBic",
+                "title": "BANK-BIC",
+                "description": "PIC X(11)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 11
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "personal"
+              }
+            ]
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "personal"
+        },
+        {
+          "name": "creditLimit",
+          "title": "CREDIT-LIMIT",
+          "description": "PIC S9(9)V99 COMP-3; decimal as string, up to 9 digits before and 2 after the point",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "openBalance",
+          "title": "OPEN-BALANCE",
+          "description": "PIC S9(9)V99 COMP-3; decimal as string, up to 9 digits before and 2 after the point",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "paymentTermsDays",
+          "title": "PAYMENT-TERMS-DAYS",
+          "description": "PIC 9(3) COMP",
+          "type": {
+            "kind": "integer",
+            "min": 0,
+            "max": 999
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "quarterSales",
+          "title": "QUARTER-SALES",
+          "description": "group QUARTER-SALES; OCCURS 4",
+          "type": {
+            "kind": "array",
+            "items": {
+              "kind": "object",
+              "fields": [
+                {
+                  "name": "quarterRevenue",
+                  "title": "QUARTER-REVENUE",
+                  "description": "PIC S9(9)V99 COMP-3; decimal as string, up to 9 digits before and 2 after the point",
+                  "type": {
+                    "kind": "string",
+                    "format": "decimal"
+                  },
+                  "required": true,
+                  "key": false,
+                  "sensitivity": "internal"
+                },
+                {
+                  "name": "quarterOrders",
+                  "title": "QUARTER-ORDERS",
+                  "description": "PIC 9(5) COMP",
+                  "type": {
+                    "kind": "integer",
+                    "min": 0,
+                    "max": 99999
+                  },
+                  "required": true,
+                  "key": false,
+                  "sensitivity": "internal"
+                }
+              ]
+            },
+            "maxItems": 4
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ]
+    }
+  },
+  "operations": [
+    {
+      "id": "ListCustomers",
+      "toolName": "customer_master_list_customers",
+      "title": "List Customers",
+      "description": "Lists CUSTOMER-RECORD records (340 bytes each) from the fixed-length file of Customer Master, in file order. Read-only.",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [],
+      "output": {
+        "kind": "array",
+        "items": {
+          "kind": "ref",
+          "name": "Customer"
+        }
+      },
+      "paging": {
+        "style": "offset",
+        "defaultPageSize": 50
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "copybook",
+        "entitySet": "CUSTOMER-RECORD",
+        "record": "CUSTOMER-RECORD",
+        "recordLength": 340,
+        "keys": [
+          "customerId"
+        ],
+        "layout": {
+          "name": "CUSTOMER-RECORD",
+          "field": "customerRecord",
+          "offset": 0,
+          "size": 340,
+          "children": [
+            {
+              "name": "CUSTOMER-ID",
+              "field": "customerId",
+              "offset": 0,
+              "size": 10,
+              "kind": "zoned",
+              "pic": "9(10)",
+              "digits": 10,
+              "scale": 0,
+              "signed": false
+            },
+            {
+              "name": "CUSTOMER-NAME",
+              "field": "customerName",
+              "offset": 10,
+              "size": 35,
+              "kind": "alphanumeric",
+              "pic": "X(35)"
+            },
+            {
+              "name": "CUSTOMER-TYPE",
+              "field": "customerType",
+              "offset": 45,
+              "size": 1,
+              "kind": "alphanumeric",
+              "pic": "X"
+            },
+            {
+              "name": "CUSTOMER-STATUS",
+              "field": "customerStatus",
+              "offset": 46,
+              "size": 1,
+              "kind": "alphanumeric",
+              "pic": "X"
+            },
+            {
+              "name": "CUSTOMER-SINCE",
+              "field": "customerSince",
+              "offset": 47,
+              "size": 8,
+              "kind": "zoned",
+              "pic": "9(8)",
+              "digits": 8,
+              "scale": 0,
+              "signed": false
+            },
+            {
+              "name": "CUSTOMER-SINCE-PARTS",
+              "field": "customerSinceParts",
+              "offset": 47,
+              "size": 8,
+              "redefines": "CUSTOMER-SINCE",
+              "children": [
+                {
+                  "name": "SINCE-YEAR",
+                  "field": "sinceYear",
+                  "offset": 0,
+                  "size": 4,
+                  "kind": "zoned",
+                  "pic": "9(4)",
+                  "digits": 4,
+                  "scale": 0,
+                  "signed": false
+                },
+                {
+                  "name": "SINCE-MONTH",
+                  "field": "sinceMonth",
+                  "offset": 4,
+                  "size": 2,
+                  "kind": "zoned",
+                  "pic": "99",
+                  "digits": 2,
+                  "scale": 0,
+                  "signed": false
+                },
+                {
+                  "name": "SINCE-DAY",
+                  "field": "sinceDay",
+                  "offset": 6,
+                  "size": 2,
+                  "kind": "zoned",
+                  "pic": "99",
+                  "digits": 2,
+                  "scale": 0,
+                  "signed": false
+                }
+              ]
+            },
+            {
+              "name": "POSTAL-ADDRESS",
+              "field": "postalAddress",
+              "offset": 55,
+              "size": 67,
+              "children": [
+                {
+                  "name": "STREET",
+                  "field": "street",
+                  "offset": 0,
+                  "size": 30,
+                  "kind": "alphanumeric",
+                  "pic": "X(30)"
+                },
+                {
+                  "name": "POSTAL-CODE",
+                  "field": "postalCode",
+                  "offset": 30,
+                  "size": 10,
+                  "kind": "alphanumeric",
+                  "pic": "X(10)"
+                },
+                {
+                  "name": "CITY",
+                  "field": "city",
+                  "offset": 40,
+                  "size": 25,
+                  "kind": "alphanumeric",
+                  "pic": "X(25)"
+                },
+                {
+                  "name": "COUNTRY-CODE",
+                  "field": "countryCode",
+                  "offset": 65,
+                  "size": 2,
+                  "kind": "alphanumeric",
+                  "pic": "X(2)"
+                }
+              ]
+            },
+            {
+              "name": "CONTACT-EMAIL",
+              "field": "contactEmail",
+              "offset": 122,
+              "size": 40,
+              "kind": "alphanumeric",
+              "pic": "X(40)"
+            },
+            {
+              "name": "CONTACT-PHONE",
+              "field": "contactPhone",
+              "offset": 162,
+              "size": 20,
+              "kind": "alphanumeric",
+              "pic": "X(20)"
+            },
+            {
+              "name": "BANK-DETAILS",
+              "field": "bankDetails",
+              "offset": 182,
+              "size": 80,
+              "children": [
+                {
+                  "name": "BANK-ACCOUNT-HOLDER",
+                  "field": "bankAccountHolder",
+                  "offset": 0,
+                  "size": 35,
+                  "kind": "alphanumeric",
+                  "pic": "X(35)"
+                },
+                {
+                  "name": "BANK-IBAN",
+                  "field": "bankIban",
+                  "offset": 35,
+                  "size": 34,
+                  "kind": "alphanumeric",
+                  "pic": "X(34)"
+                },
+                {
+                  "name": "BANK-BIC",
+                  "field": "bankBic",
+                  "offset": 69,
+                  "size": 11,
+                  "kind": "alphanumeric",
+                  "pic": "X(11)"
+                }
+              ]
+            },
+            {
+              "name": "CREDIT-LIMIT",
+              "field": "creditLimit",
+              "offset": 262,
+              "size": 6,
+              "kind": "packed",
+              "pic": "S9(9)V99",
+              "digits": 11,
+              "scale": 2,
+              "signed": true
+            },
+            {
+              "name": "OPEN-BALANCE",
+              "field": "openBalance",
+              "offset": 268,
+              "size": 6,
+              "kind": "packed",
+              "pic": "S9(9)V99",
+              "digits": 11,
+              "scale": 2,
+              "signed": true
+            },
+            {
+              "name": "PAYMENT-TERMS-DAYS",
+              "field": "paymentTermsDays",
+              "offset": 274,
+              "size": 2,
+              "kind": "binary",
+              "pic": "9(3)",
+              "digits": 3,
+              "scale": 0,
+              "signed": false
+            },
+            {
+              "name": "QUARTER-SALES",
+              "field": "quarterSales",
+              "offset": 276,
+              "size": 10,
+              "occurs": 4,
+              "children": [
+                {
+                  "name": "QUARTER-REVENUE",
+                  "field": "quarterRevenue",
+                  "offset": 0,
+                  "size": 6,
+                  "kind": "packed",
+                  "pic": "S9(9)V99",
+                  "digits": 11,
+                  "scale": 2,
+                  "signed": true
+                },
+                {
+                  "name": "QUARTER-ORDERS",
+                  "field": "quarterOrders",
+                  "offset": 6,
+                  "size": 4,
+                  "kind": "binary",
+                  "pic": "9(5)",
+                  "digits": 5,
+                  "scale": 0,
+                  "signed": false
+                }
+              ]
+            },
+            {
+              "name": "FILLER",
+              "offset": 316,
+              "size": 24,
+              "kind": "alphanumeric",
+              "pic": "X(24)"
+            }
+          ]
+        },
+        "kind": "list"
+      }
+    },
+    {
+      "id": "GetCustomer",
+      "toolName": "customer_master_get_customer",
+      "title": "Get Customer",
+      "description": "Reads one CUSTOMER-RECORD record by CUSTOMER-ID from the fixed-length file of Customer Master. Read-only.",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "customerId",
+          "title": "CUSTOMER-ID",
+          "description": "PIC 9(10)",
+          "type": {
+            "kind": "integer",
+            "min": 0,
+            "max": 9999999999
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "internal"
+        }
+      ],
+      "output": {
+        "kind": "ref",
+        "name": "Customer"
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "copybook",
+        "entitySet": "CUSTOMER-RECORD",
+        "record": "CUSTOMER-RECORD",
+        "recordLength": 340,
+        "keys": [
+          "customerId"
+        ],
+        "layout": {
+          "name": "CUSTOMER-RECORD",
+          "field": "customerRecord",
+          "offset": 0,
+          "size": 340,
+          "children": [
+            {
+              "name": "CUSTOMER-ID",
+              "field": "customerId",
+              "offset": 0,
+              "size": 10,
+              "kind": "zoned",
+              "pic": "9(10)",
+              "digits": 10,
+              "scale": 0,
+              "signed": false
+            },
+            {
+              "name": "CUSTOMER-NAME",
+              "field": "customerName",
+              "offset": 10,
+              "size": 35,
+              "kind": "alphanumeric",
+              "pic": "X(35)"
+            },
+            {
+              "name": "CUSTOMER-TYPE",
+              "field": "customerType",
+              "offset": 45,
+              "size": 1,
+              "kind": "alphanumeric",
+              "pic": "X"
+            },
+            {
+              "name": "CUSTOMER-STATUS",
+              "field": "customerStatus",
+              "offset": 46,
+              "size": 1,
+              "kind": "alphanumeric",
+              "pic": "X"
+            },
+            {
+              "name": "CUSTOMER-SINCE",
+              "field": "customerSince",
+              "offset": 47,
+              "size": 8,
+              "kind": "zoned",
+              "pic": "9(8)",
+              "digits": 8,
+              "scale": 0,
+              "signed": false
+            },
+            {
+              "name": "CUSTOMER-SINCE-PARTS",
+              "field": "customerSinceParts",
+              "offset": 47,
+              "size": 8,
+              "redefines": "CUSTOMER-SINCE",
+              "children": [
+                {
+                  "name": "SINCE-YEAR",
+                  "field": "sinceYear",
+                  "offset": 0,
+                  "size": 4,
+                  "kind": "zoned",
+                  "pic": "9(4)",
+                  "digits": 4,
+                  "scale": 0,
+                  "signed": false
+                },
+                {
+                  "name": "SINCE-MONTH",
+                  "field": "sinceMonth",
+                  "offset": 4,
+                  "size": 2,
+                  "kind": "zoned",
+                  "pic": "99",
+                  "digits": 2,
+                  "scale": 0,
+                  "signed": false
+                },
+                {
+                  "name": "SINCE-DAY",
+                  "field": "sinceDay",
+                  "offset": 6,
+                  "size": 2,
+                  "kind": "zoned",
+                  "pic": "99",
+                  "digits": 2,
+                  "scale": 0,
+                  "signed": false
+                }
+              ]
+            },
+            {
+              "name": "POSTAL-ADDRESS",
+              "field": "postalAddress",
+              "offset": 55,
+              "size": 67,
+              "children": [
+                {
+                  "name": "STREET",
+                  "field": "street",
+                  "offset": 0,
+                  "size": 30,
+                  "kind": "alphanumeric",
+                  "pic": "X(30)"
+                },
+                {
+                  "name": "POSTAL-CODE",
+                  "field": "postalCode",
+                  "offset": 30,
+                  "size": 10,
+                  "kind": "alphanumeric",
+                  "pic": "X(10)"
+                },
+                {
+                  "name": "CITY",
+                  "field": "city",
+                  "offset": 40,
+                  "size": 25,
+                  "kind": "alphanumeric",
+                  "pic": "X(25)"
+                },
+                {
+                  "name": "COUNTRY-CODE",
+                  "field": "countryCode",
+                  "offset": 65,
+                  "size": 2,
+                  "kind": "alphanumeric",
+                  "pic": "X(2)"
+                }
+              ]
+            },
+            {
+              "name": "CONTACT-EMAIL",
+              "field": "contactEmail",
+              "offset": 122,
+              "size": 40,
+              "kind": "alphanumeric",
+              "pic": "X(40)"
+            },
+            {
+              "name": "CONTACT-PHONE",
+              "field": "contactPhone",
+              "offset": 162,
+              "size": 20,
+              "kind": "alphanumeric",
+              "pic": "X(20)"
+            },
+            {
+              "name": "BANK-DETAILS",
+              "field": "bankDetails",
+              "offset": 182,
+              "size": 80,
+              "children": [
+                {
+                  "name": "BANK-ACCOUNT-HOLDER",
+                  "field": "bankAccountHolder",
+                  "offset": 0,
+                  "size": 35,
+                  "kind": "alphanumeric",
+                  "pic": "X(35)"
+                },
+                {
+                  "name": "BANK-IBAN",
+                  "field": "bankIban",
+                  "offset": 35,
+                  "size": 34,
+                  "kind": "alphanumeric",
+                  "pic": "X(34)"
+                },
+                {
+                  "name": "BANK-BIC",
+                  "field": "bankBic",
+                  "offset": 69,
+                  "size": 11,
+                  "kind": "alphanumeric",
+                  "pic": "X(11)"
+                }
+              ]
+            },
+            {
+              "name": "CREDIT-LIMIT",
+              "field": "creditLimit",
+              "offset": 262,
+              "size": 6,
+              "kind": "packed",
+              "pic": "S9(9)V99",
+              "digits": 11,
+              "scale": 2,
+              "signed": true
+            },
+            {
+              "name": "OPEN-BALANCE",
+              "field": "openBalance",
+              "offset": 268,
+              "size": 6,
+              "kind": "packed",
+              "pic": "S9(9)V99",
+              "digits": 11,
+              "scale": 2,
+              "signed": true
+            },
+            {
+              "name": "PAYMENT-TERMS-DAYS",
+              "field": "paymentTermsDays",
+              "offset": 274,
+              "size": 2,
+              "kind": "binary",
+              "pic": "9(3)",
+              "digits": 3,
+              "scale": 0,
+              "signed": false
+            },
+            {
+              "name": "QUARTER-SALES",
+              "field": "quarterSales",
+              "offset": 276,
+              "size": 10,
+              "occurs": 4,
+              "children": [
+                {
+                  "name": "QUARTER-REVENUE",
+                  "field": "quarterRevenue",
+                  "offset": 0,
+                  "size": 6,
+                  "kind": "packed",
+                  "pic": "S9(9)V99",
+                  "digits": 11,
+                  "scale": 2,
+                  "signed": true
+                },
+                {
+                  "name": "QUARTER-ORDERS",
+                  "field": "quarterOrders",
+                  "offset": 6,
+                  "size": 4,
+                  "kind": "binary",
+                  "pic": "9(5)",
+                  "digits": 5,
+                  "scale": 0,
+                  "signed": false
+                }
+              ]
+            },
+            {
+              "name": "FILLER",
+              "offset": 316,
+              "size": 24,
+              "kind": "alphanumeric",
+              "pic": "X(24)"
+            }
+          ]
+        },
+        "kind": "get"
+      }
+    }
+  ]
+}

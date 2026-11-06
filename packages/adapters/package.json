@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@necro/adapter-copybook": "workspace:*",
     "@necro/adapter-odata": "workspace:*",
     "@necro/adapter-soap": "workspace:*",
     "@necro/runtime": "workspace:*"

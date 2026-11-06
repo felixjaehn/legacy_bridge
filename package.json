@@ -28,6 +28,7 @@
     "@eslint/js": "^10.0.1",
     "@necro/adapters": "workspace:*",
     "@necro/book-of-the-dead": "workspace:*",
+    "@necro/cobol-batch": "workspace:*",
     "@necro/ghost-sap": "workspace:*",
     "@necro/haunted-post": "workspace:*",
     "@necro/ir": "workspace:*",

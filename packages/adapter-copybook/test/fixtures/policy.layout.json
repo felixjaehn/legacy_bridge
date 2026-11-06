@@ -1,0 +1,155 @@
+{
+  "name": "POLICY",
+  "field": "policy",
+  "offset": 0,
+  "size": 53,
+  "children": [
+    {
+      "name": "POLICY-NO",
+      "field": "policyNo",
+      "offset": 0,
+      "size": 8,
+      "kind": "alphanumeric",
+      "pic": "X(8)"
+    },
+    {
+      "name": "HOLDER-KIND",
+      "field": "holderKind",
+      "offset": 8,
+      "size": 1,
+      "kind": "alphanumeric",
+      "pic": "X"
+    },
+    {
+      "name": "HOLDER-DATA",
+      "field": "holderData",
+      "offset": 9,
+      "size": 12,
+      "kind": "alphanumeric",
+      "pic": "X(12)"
+    },
+    {
+      "name": "HOLDER-PERSON",
+      "field": "holderPerson",
+      "offset": 9,
+      "size": 12,
+      "redefines": "HOLDER-DATA",
+      "children": [
+        {
+          "name": "BIRTH-DATE",
+          "field": "birthDate",
+          "offset": 0,
+          "size": 8,
+          "kind": "zoned",
+          "pic": "9(8)",
+          "digits": 8,
+          "scale": 0,
+          "signed": false
+        },
+        {
+          "name": "FILLER",
+          "offset": 8,
+          "size": 4,
+          "kind": "alphanumeric",
+          "pic": "X(4)"
+        }
+      ]
+    },
+    {
+      "name": "HOLDER-FIRM",
+      "field": "holderFirm",
+      "offset": 9,
+      "size": 12,
+      "redefines": "HOLDER-DATA",
+      "children": [
+        {
+          "name": "FIRM-REG-NO",
+          "field": "firmRegNo",
+          "offset": 0,
+          "size": 4,
+          "kind": "packed",
+          "pic": "9(7)",
+          "digits": 7,
+          "scale": 0,
+          "signed": false
+        },
+        {
+          "name": "FIRM-EMPLOYEES",
+          "field": "firmEmployees",
+          "offset": 4,
+          "size": 2,
+          "kind": "binary",
+          "pic": "9(4)",
+          "digits": 4,
+          "scale": 0,
+          "signed": false
+        },
+        {
+          "name": "FILLER",
+          "offset": 6,
+          "size": 6,
+          "kind": "alphanumeric",
+          "pic": "X(6)"
+        }
+      ]
+    },
+    {
+      "name": "PREMIUM-SCHEDULE",
+      "field": "premiumSchedule",
+      "offset": 21,
+      "size": 7,
+      "occurs": 3,
+      "children": [
+        {
+          "name": "DUE-MONTH",
+          "field": "dueMonth",
+          "offset": 0,
+          "size": 2,
+          "kind": "zoned",
+          "pic": "99",
+          "digits": 2,
+          "scale": 0,
+          "signed": false
+        },
+        {
+          "name": "AMOUNT",
+          "field": "amount",
+          "offset": 2,
+          "size": 4,
+          "kind": "packed",
+          "pic": "S9(5)V99",
+          "digits": 7,
+          "scale": 2,
+          "signed": true
+        },
+        {
+          "name": "PAID-FLAG",
+          "field": "paidFlag",
+          "offset": 6,
+          "size": 1,
+          "kind": "alphanumeric",
+          "pic": "X"
+        }
+      ]
+    },
+    {
+      "name": "RISK-SCORES",
+      "field": "riskScores",
+      "offset": 42,
+      "size": 3,
+      "occurs": 2,
+      "kind": "zoned",
+      "pic": "S9(3)",
+      "digits": 3,
+      "scale": 0,
+      "signed": true
+    },
+    {
+      "name": "FILLER",
+      "offset": 48,
+      "size": 5,
+      "kind": "alphanumeric",
+      "pic": "X(5)"
+    }
+  ]
+}

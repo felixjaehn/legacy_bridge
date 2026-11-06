@@ -26,3 +26,6 @@ nwrfcsdk/
 
 # Private planning document (German concept, not part of the submission)
 Chalk Ghost*.pdf
+
+# Output of the GnuCOBOL batch in Docker (mocks/cobol-batch/scripts/regenerate.sh)
+mocks/cobol-batch/.out/

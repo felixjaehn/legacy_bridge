@@ -1,0 +1,19 @@
+{
+  "name": "@necro/cobol-batch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Cobol Batch – GnuCOBOL program and invented customer master file described by legacy/customer.cpy.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "sample": "tsx src/write-sample.ts",
+    "sample:check": "tsx src/write-sample.ts --check",
+    "regenerate": "sh scripts/regenerate.sh"
+  },
+  "dependencies": {
+    "@necro/adapter-copybook": "workspace:*"
+  }
+}

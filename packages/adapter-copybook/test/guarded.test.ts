@@ -1,0 +1,61 @@
+/**
+ * The copybook adapter behind the runtime: Gatekeeper, Book of the Dead and masking apply as for every adapter.
+ */
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildCustomerMaster } from '@necro/cobol-batch';
+import { effectiveClassification } from '@necro/ir';
+import { createOperationRunner, NecroEnvironment } from '@necro/runtime';
+import { describe, expect, it } from 'vitest';
+import { CopybookFileAdapter, parseCopybook } from '../src/index.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '../../..');
+const ir = parseCopybook(readFileSync(join(root, 'legacy/customer.cpy'), 'utf8'), { systemId: 'customer-master' });
+const policies = [readFileSync(join(root, 'generated/customer-master/policies/customer-master.cedar'), 'utf8')];
+const op = (kind: string) => ir.operations.find((o) => o.binding.kind === kind)!;
+
+function setup() {
+  const env = NecroEnvironment.open({
+    home: mkdtempSync(join(tmpdir(), 'copybook-guarded-')),
+    policies,
+    approvalBaseUrl: 'http://localhost:4747',
+  });
+  const bytes = buildCustomerMaster('ebcdic');
+  const adapter = new CopybookFileAdapter(ir, { dataFile: 'CUSTMAST.DAT', encoding: 'ebcdic', readFile: () => bytes });
+  return { env, run: createOperationRunner({ ir, adapter, env }) };
+}
+
+describe('copybook adapter behind the Gatekeeper', () => {
+  it('offers read tools only', () => {
+    expect(ir.operations.map((o) => effectiveClassification(o))).toEqual(['read', 'read']);
+  });
+
+  it('masks bank details and contact data of customer 1000 and keeps them out of the Book of the Dead', async () => {
+    const { env, run } = setup();
+    const r = await run({
+      op: op('get'),
+      principal: { id: 'carol', groups: ['customer-master-readers'] },
+      client: 'test',
+      params: { customerId: 1000 },
+    });
+    expect(r.status).toBe('ok');
+    const json = JSON.stringify(r);
+    expect(json).toContain('Ravenmoor Lantern Works Ltd');
+    expect(json).toContain('25000.00');
+    for (const secret of ['XX13GHOST00000001000', 'GHOSXXR1XXX', 'morticia.vale@', '+99 555 0100 13'])
+      expect(json, secret).not.toContain(secret);
+    expect(json).toContain('[masked: personal]');
+    expect(env.book.entries().map((e) => e.kind)).toEqual(['intent', 'outcome']);
+    expect(JSON.stringify(env.book.entries())).not.toContain('XX13GHOST');
+  });
+
+  it('denies principals without a policy (default deny) and still audits the attempt', async () => {
+    const { env, run } = setup();
+    const r = await run({ op: op('list'), principal: { id: 'mallory', groups: [] }, client: 'test', params: {} });
+    expect(r.status).toBe('blocked');
+    expect(env.book.entries().length).toBeGreaterThan(0);
+  });
+});

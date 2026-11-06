@@ -17,6 +17,9 @@ importers:
       '@necro/book-of-the-dead':
         specifier: workspace:*
         version: link:packages/book-of-the-dead
+      '@necro/cobol-batch':
+        specifier: workspace:*
+        version: link:mocks/cobol-batch
       '@necro/ghost-sap':
         specifier: workspace:*
         version: link:mocks/ghost-sap
@@ -118,6 +121,12 @@ importers:
         specifier: ^7.6.13
         version: 7.6.13
 
+  mocks/cobol-batch:
+    dependencies:
+      '@necro/adapter-copybook':
+        specifier: workspace:*
+        version: link:../../packages/adapter-copybook
+
   mocks/haunted-post:
     dependencies:
       '@hono/node-server':
@@ -133,6 +142,19 @@ importers:
       '@necro/adapter-soap':
         specifier: workspace:*
         version: link:../../packages/adapter-soap
+
+  packages/adapter-copybook:
+    dependencies:
+      '@necro/ir':
+        specifier: workspace:*
+        version: link:../ir
+    devDependencies:
+      '@necro/cobol-batch':
+        specifier: workspace:*
+        version: link:../../mocks/cobol-batch
+      '@necro/runtime':
+        specifier: workspace:*
+        version: link:../runtime
 
   packages/adapter-odata:
     dependencies:
@@ -165,6 +187,9 @@ importers:
 
   packages/adapters:
     dependencies:
+      '@necro/adapter-copybook':
+        specifier: workspace:*
+        version: link:../adapter-copybook
       '@necro/adapter-odata':
         specifier: workspace:*
         version: link:../adapter-odata
@@ -218,6 +243,9 @@ importers:
 
   packages/generator:
     dependencies:
+      '@necro/adapter-copybook':
+        specifier: workspace:*
+        version: link:../adapter-copybook
       '@necro/adapter-odata':
         specifier: workspace:*
         version: link:../adapter-odata

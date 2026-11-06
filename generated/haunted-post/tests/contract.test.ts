@@ -19,15 +19,20 @@ const ctx = { principal: 'contract-test' };
 async function mockedAdapter() {
   const mockModule = target.config.contract?.mock;
   if (!mockModule) return undefined;
-  const mock = (await import(mockModule)) as { createContractMock: () => { fetch: (r: Request) => Promise<Response> } };
+  // A mock answers HTTP (fetch) or hands the adapter extra settings, e.g. an in-memory file reader.
+  const mock = (await import(mockModule)) as {
+    createContractMock: () => { fetch?: (r: Request) => Promise<Response>; adapter?: Record<string, unknown> };
+  };
   const m = mock.createContractMock();
+  const mockFetch = m.fetch;
   return createAdapter({
     ...target,
     config: {
       ...target.config,
       adapter: {
         ...target.config.adapter,
-        fetch: (u: RequestInfo | URL, i?: RequestInit) => m.fetch(new Request(u, i)),
+        ...(m.adapter ?? {}),
+        ...(mockFetch ? { fetch: (u: RequestInfo | URL, i?: RequestInit) => mockFetch(new Request(u, i)) } : {}),
       },
     },
   });
