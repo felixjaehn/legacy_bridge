@@ -40,8 +40,13 @@ importers:
 
   apps/price-ghost: {}
 
+  packages/book-of-the-dead: {}
+
   packages/cli:
     dependencies:
+      '@necro/book-of-the-dead':
+        specifier: workspace:*
+        version: link:../book-of-the-dead
       '@necro/ir':
         specifier: workspace:*
         version: link:../ir

@@ -11,6 +11,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@necro/ir": "workspace:*"
+    "@necro/ir": "workspace:*",
+    "@necro/book-of-the-dead": "workspace:*"
   }
 }

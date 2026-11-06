@@ -3,6 +3,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { summarize, validateIR } from '@necro/ir';
+import { BookOfTheDead, loadOrCreateAnchorKey } from '@necro/book-of-the-dead';
+import { paths } from './state.ts';
 
 export interface Io {
   out: (line: string) => void;
@@ -41,6 +43,31 @@ register('ir validate', 'Validate a Necro-IR JSON file', (args, io) => {
   const s = summarize(r.ir);
   io.out(`✔ ${file}: system "${r.ir.system.id}" (${r.ir.system.kind}), ${r.ir.operations.length} operations`);
   io.out(`  read ${s.read} · write ${s.write} · critical ${s.critical}`);
+  return 0;
+});
+
+register('verify', 'Recompute the Book of the Dead hash chain and check signed anchors', (_args, io) => {
+  const book = BookOfTheDead.open(paths.book(), { readOnly: true });
+  const { publicKey } = loadOrCreateAnchorKey(paths.anchorKey());
+  const r = book.verify({ publicKey });
+  if (!r.ok) {
+    const b = r.firstBreak!;
+    io.err(`✖ Book of the Dead BROKEN at entry ${b.seq}${b.line ? ` (line ${b.line})` : ''}: ${b.reason}`);
+    io.err(`  ${r.count} entries before the break are intact. File: ${book.file}`);
+    return 1;
+  }
+  io.out(`✔ Book of the Dead intact: ${r.count} entries, head ${r.head.hash.slice(0, 12)}…, ${r.anchorsChecked} anchor(s) valid`);
+  if (r.openCorrelations.length) {
+    io.out(`  ${r.openCorrelations.length} call(s) without outcome (crashed or pending): ${r.openCorrelations.join(', ')}`);
+  }
+  return 0;
+});
+
+register('anchor', 'Sign the current chain head (daily anchor)', (_args, io) => {
+  const book = BookOfTheDead.open(paths.book());
+  const { privateKey } = loadOrCreateAnchorKey(paths.anchorKey());
+  const a = book.anchor(privateKey);
+  io.out(`⚓ anchored entry ${a.seq} (${a.hash.slice(0, 12)}…) for ${a.date}, key ${a.keyId}`);
   return 0;
 });
 
