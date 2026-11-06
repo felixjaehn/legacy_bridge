@@ -1,0 +1,282 @@
+import { all, checkHtml, focusOrder, parseHtml, textContent } from '@necro/ui-kit';
+import { describe, expect, it } from 'vitest';
+import {
+  BASE,
+  PRICE_PARAMS,
+  PRICE_SENTENCE,
+  getPage,
+  login,
+  postForm,
+  priceEvidence,
+  recordingTarget,
+  requestApproval,
+  setup,
+} from './helpers.ts';
+
+const COLUMNS = ['Position', 'Old / New', 'Deviation', 'Valid from', 'Source', 'Checks', 'Action'];
+
+async function priceCase(o: { newPrice?: string; second?: boolean } = {}) {
+  const s = setup();
+  const rec = recordingTarget();
+  const params = { ...PRICE_PARAMS, ...(o.newPrice ? { ConditionRateValue: o.newPrice } : {}) };
+  const id = await requestApproval(s.env, rec.target, params, {
+    intent: 'Supplier announced a new price.',
+    evidence: priceEvidence({ ...(o.newPrice ? { newPrice: o.newPrice } : {}), status: o.second ? 'amber' : 'green' }),
+    requiresSecondApproval: o.second ?? false,
+  });
+  return { ...s, ...rec, id };
+}
+
+const cell = (html: string, col: string) => {
+  const td = all(parseHtml(html), (e) => e.tag === 'td' && e.attrs['data-col'] === col)[0];
+  if (!td) throw new Error(`no ${col} column`);
+  return td;
+};
+
+const lines = (n: ReturnType<typeof cell>) => all(n, (e) => e.tag === 'div').map(textContent);
+
+/** Removes every element marked as untrusted data, so the rest of the page can be checked for agent/mail text. */
+const trustedPart = (html: string) =>
+  html
+    .replace(/<blockquote data-untrusted[\s\S]*?<\/blockquote>/g, '')
+    .replace(/<section class="untrusted"[\s\S]*?<\/section>/g, '');
+
+describe('approval screen – change summary (task 11)', () => {
+  it('shows position, old/new, deviation, valid from, source, checks and action columns', async () => {
+    const { app, id } = await priceCase();
+    const bob = await login(app, 'bob');
+    const { status, html } = await getPage(app, bob, `/approve/${id}`);
+    expect(status).toBe(200);
+    const headers = all(parseHtml(html), (e) => e.tag === 'th' && e.attrs.scope === 'col').map(textContent);
+    expect(headers.slice(0, COLUMNS.length)).toEqual(COLUMNS);
+
+    expect(lines(cell(html, 'position'))).toEqual([
+      'Supplier: 17300001 Bonewright Metals',
+      'Material: RM-1000',
+      'Plant: 1000',
+      'Info record: 5300000123',
+    ]);
+    expect(lines(cell(html, 'old-new'))).toEqual(['Old: 12.50 EUR / 100 PC', 'New: 13.1 EUR / 100 PC']);
+    expect(textContent(cell(html, 'deviation'))).toBe('+4.8 % within the 10 % threshold');
+    expect(html).toContain('data-deviation-above="false"');
+    expect(textContent(cell(html, 'valid-from'))).toBe('2026-12-01');
+    // The source sentence is highlighted and labelled as untrusted data.
+    expect(html).toContain(
+      '<blockquote data-untrusted="source">The new price is <mark>13.10</mark> <mark>EUR</mark> per <mark>100</mark> pieces.</blockquote>',
+    );
+    expect(textContent(cell(html, 'source'))).toMatch(/^Supplier mail \(untrusted data\):/);
+    expect(trustedPart(html)).not.toContain(PRICE_SENTENCE);
+    expect(trustedPart(html)).not.toContain('Supplier announced a new price.');
+    // Checks: traffic light plus the status word and the reason.
+    expect(textContent(cell(html, 'checks'))).toContain('green SPF: the sending server is allowed');
+    expect(html).toContain('data-check="deviation" data-check-status="green"');
+    // Actions
+    const action = cell(html, 'action');
+    expect(all(action, (e) => e.tag === 'button' && !('hidden' in e.attrs)).map(textContent)).toEqual([
+      'Approve',
+      'Reject',
+    ]);
+    expect(all(action, (e) => e.tag === 'input' && e.attrs.name === 'approved.ConditionRateValue')).toHaveLength(1);
+  });
+
+  it('colours and labels a deviation above the threshold and asks for two approvals', async () => {
+    const { app, id } = await priceCase({ newPrice: '14.5', second: true });
+    const bob = await login(app, 'bob');
+    const { html } = await getPage(app, bob, `/approve/${id}`);
+    expect(textContent(cell(html, 'deviation'))).toBe('+16.0 % above the 10 % threshold');
+    expect(html).toContain('class="deviation deviation-above" data-deviation-above="true"');
+    expect(html).toContain('data-approvals-given="0" data-approvals-needed="2"');
+    expect(html).toContain('Four-eyes rule');
+  });
+
+  it('nothing is preselected: no checked/selected/autofocus, the default button is disabled, no verdict is refused', async () => {
+    const { app, id, env } = await priceCase();
+    const bob = await login(app, 'bob');
+    const { html } = await getPage(app, bob, `/approve/${id}`);
+    expect(html).not.toMatch(/\b(checked|selected|autofocus)\b/);
+    const form = all(parseHtml(html), (e) => e.tag === 'form' && 'data-approval' in e.attrs)[0]!;
+    const firstSubmit = all(form, (e) => e.tag === 'button' && e.attrs.type === 'submit')[0]!;
+    expect(firstSubmit.attrs).toMatchObject({ disabled: '', hidden: '' });
+    // Pressing Enter in a field submits without a verdict: refused, nothing decided.
+    const r = await postForm(app, bob, id, { 'approved.ConditionRateValue': '13.1', reason: '' });
+    expect(r.status).toBe(400);
+    expect(await r.text()).toContain('Choose approve or reject.');
+    expect(env.approvals.get(id)!.status).toBe('pending');
+  });
+});
+
+describe('approval screen – flows through the form (task 11)', () => {
+  it('approve: one approver, the agent value is executed', async () => {
+    const { app, id, env, target, invoked } = await priceCase();
+    const bob = await login(app, 'bob');
+    const r = await postForm(app, bob, id, { verdict: 'approve', 'approved.ConditionRateValue': '13.1', reason: '' });
+    expect(r.status).toBe(303);
+    expect(env.approvals.get(id)!.status).toBe('approved');
+    const { html } = await getPage(app, bob, `/approve/${id}`);
+    expect(html).toContain('data-approvals-given="1" data-approvals-needed="1"');
+    expect(textContent(cell(html, 'action'))).toBe('Decided: approved.');
+    const done = await env.gatekeeper.execute(
+      {
+        principal: { id: 'alice', groups: ['clerks'] },
+        system: 'echo',
+        tool: 'echo_store_message',
+        classification: 'write',
+        params: {},
+        approvalId: id,
+      },
+      target,
+    );
+    expect(done.status).toBe('ok');
+    expect(invoked[0]).toEqual(PRICE_PARAMS);
+  });
+
+  it('reject with reason: refused without a reason, recorded with it', async () => {
+    const { app, id, env } = await priceCase();
+    const bob = await login(app, 'bob');
+    const empty = await postForm(app, bob, id, { verdict: 'reject', reason: '  ' });
+    expect(empty.status).toBe(400);
+    expect(await empty.text()).toContain('A reason is required to reject.');
+    const r = await postForm(app, bob, id, { verdict: 'reject', reason: 'Price not agreed with purchasing.' });
+    expect(r.status).toBe(303);
+    expect(env.approvals.get(id)).toMatchObject({ status: 'rejected', reason: 'Price not agreed with purchasing.' });
+    const entry = env.book
+      .entries()
+      .filter((e) => e.kind === 'approval')
+      .at(-1)!;
+    expect(entry.approval).toMatchObject({
+      status: 'rejected',
+      approver: 'bob',
+      reason: 'Price not agreed with purchasing.',
+    });
+  });
+
+  it('correct value: the correction is logged as "agent proposed X, human set Y" and executed', async () => {
+    const { app, id, env, target, invoked } = await priceCase();
+    const bob = await login(app, 'bob');
+    const r = await postForm(app, bob, id, {
+      verdict: 'approve',
+      'approved.ConditionRateValue': '13.05',
+      'approved.ConditionValidityStartDate': '2026-12-01',
+      reason: 'Typo in the agent value, mail says 13.05 in the attachment.',
+    });
+    expect(r.status).toBe(303);
+    const a = env.approvals.get(id)!;
+    expect(a.corrections).toEqual([{ field: 'ConditionRateValue', proposed: '13.1', approved: '13.05' }]);
+    const entry = env.book
+      .entries()
+      .filter((e) => e.kind === 'approval')
+      .at(-1)!;
+    expect(entry.approval?.corrections).toEqual([{ field: 'ConditionRateValue', proposed: '13.1', approved: '13.05' }]);
+    expect(String(entry.data?.message)).toContain('ConditionRateValue: agent proposed "13.1", human set "13.05"');
+
+    const { html } = await getPage(app, bob, `/approve/${id}`);
+    expect(textContent(cell(html, 'old-new'))).toContain('agent proposed 13.1, human set 13.05');
+    expect(textContent(cell(html, 'deviation'))).toBe('+4.4 % within the 10 % threshold');
+
+    await env.gatekeeper.execute(
+      {
+        principal: { id: 'alice', groups: ['clerks'] },
+        system: 'echo',
+        tool: 'echo_store_message',
+        classification: 'write',
+        params: { ConditionRateValue: '99' },
+        approvalId: id,
+      },
+      target,
+    );
+    expect(invoked[0]!.ConditionRateValue).toBe('13.05');
+  });
+
+  it('refuses a correction that would cross the four-eyes threshold with a single approver', async () => {
+    const { app, id, env } = await priceCase();
+    const bob = await login(app, 'bob');
+    const r = await postForm(app, bob, id, { verdict: 'approve', 'approved.ConditionRateValue': '20' });
+    expect(r.status).toBe(400);
+    expect(await r.text()).toMatch(/above the 10 % threshold that needs two approvers\. Reject the request/);
+    expect(env.approvals.get(id)!.status).toBe('pending');
+  });
+
+  it('second approval above the threshold: shown and enforced (differs from first approver and principal)', async () => {
+    const { app, id, env } = await priceCase({ newPrice: '14.5', second: true });
+    const bob = await login(app, 'bob');
+    expect((await postForm(app, bob, id, { verdict: 'approve' })).status).toBe(303);
+    expect(env.approvals.get(id)).toMatchObject({ status: 'pending', approver: 'bob' });
+
+    const again = await getPage(app, bob, `/approve/${id}`);
+    expect(again.html).toContain('data-approvals-given="1" data-approvals-needed="2"');
+    expect(textContent(cell(again.html, 'action'))).toBe(
+      'You gave the first approval. A different person must confirm.',
+    );
+    const twice = await postForm(app, bob, id, { verdict: 'approve' });
+    expect(twice.status).toBe(403);
+
+    const alice = await login(app, 'alice');
+    expect((await postForm(app, alice, id, { verdict: 'approve' })).status).toBe(403);
+
+    const carol = await login(app, 'carol');
+    const view = await getPage(app, carol, `/approve/${id}`);
+    expect(view.html).toContain('Confirm as second approver');
+    expect(view.html).not.toContain('name="approved.ConditionRateValue"');
+    const change = await postForm(app, carol, id, { verdict: 'approve', 'approved.ConditionRateValue': '14.4' });
+    expect(change.status).toBe(400);
+    expect((await postForm(app, carol, id, { verdict: 'approve' })).status).toBe(303);
+    expect(env.approvals.get(id)).toMatchObject({ status: 'approved', approver: 'bob', secondApprover: 'carol' });
+    const done = await getPage(app, carol, `/approve/${id}`);
+    expect(done.html).toContain('data-approvals-given="2" data-approvals-needed="2"');
+  });
+});
+
+describe('approval screen – keyboard and accessibility (task 11)', () => {
+  it('every action is a native, labelled control in a logical tab order without positive tabindex', async () => {
+    const { app, id } = await priceCase();
+    const bob = await login(app, 'bob');
+    const { html } = await getPage(app, bob, `/approve/${id}`);
+    const order = focusOrder(html);
+    expect(order.every((f) => f.tabindex === undefined || f.tabindex <= 0)).toBe(true);
+    expect(order.every((f) => f.name.length > 0)).toBe(true);
+    const names = order.map((f) => `${f.tag}:${f.name}`);
+    const decision = [
+      'input:Correct new price (optional)',
+      'input:Correct valid from (optional, YYYY-MM-DD)',
+      'textarea:Reason (required to reject)',
+      'button:Approve',
+      'button:Reject',
+    ];
+    const start = names.indexOf(decision[0]!);
+    expect(names.slice(start, start + decision.length)).toEqual(decision);
+    expect(names.indexOf('button:Sign out')).toBeLessThan(start);
+    // No click handlers on non-interactive elements, no fake buttons.
+    expect(html).not.toMatch(/onclick|role="button"/);
+  });
+
+  it('serves :focus-visible styles for every interactive element', async () => {
+    const { app } = setup();
+    const css = await (await app.request(`${BASE}/assets/app.css`)).text();
+    expect(css).toMatch(/button:focus-visible/);
+    expect(css).toMatch(/input:focus-visible/);
+    expect(css).toMatch(/a:focus-visible/);
+    expect(css).toMatch(/outline:3px solid var\(--color-focus\)/);
+  });
+
+  it('the static a11y checker reports zero findings on every screen', async () => {
+    const s = await priceCase({ newPrice: '14.5', second: true });
+    const plain = await requestApproval(s.env, s.target, { message: 'hello', Price: 13.1 }, { intent: '<b>x</b>' });
+    const login_ = await (await s.app.request(`${BASE}/login`)).text();
+    const bob = await login(s.app, 'bob');
+    const alice = await login(s.app, 'alice');
+    const pages = {
+      login: login_,
+      list: (await getPage(s.app, bob, '/approvals')).html,
+      price: (await getPage(s.app, bob, `/approve/${s.id}`)).html,
+      plain: (await getPage(s.app, bob, `/approve/${plain}`)).html,
+      own: (await getPage(s.app, alice, `/approve/${s.id}`)).html,
+      missing: (await getPage(s.app, bob, '/approve/00000000-0000-0000-0000-000000000000')).html,
+    };
+    await postForm(s.app, bob, s.id, { verdict: 'approve' });
+    const carol = await login(s.app, 'carol');
+    Object.assign(pages, { second: (await getPage(s.app, carol, `/approve/${s.id}`)).html });
+    await postForm(s.app, carol, s.id, { verdict: 'reject', reason: 'no' });
+    Object.assign(pages, { decided: (await getPage(s.app, carol, `/approve/${s.id}`)).html });
+    for (const [name, html] of Object.entries(pages)) expect(checkHtml(html), name).toEqual([]);
+  });
+});

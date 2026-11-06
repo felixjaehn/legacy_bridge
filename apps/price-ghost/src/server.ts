@@ -85,7 +85,7 @@ const QuoteSchema = z
   .describe('The exact sentence from the mail that states this value (copied verbatim).');
 
 export function createPriceGhostServerFactory(o: PriceGhostOptions): (identity: Identity) => McpServer {
-  const { ir, adapter, env, config, mails } = o;
+  const { ir, adapter, env, config, mails, suppliers } = o;
   const today = o.today ?? (() => new Date().toISOString().slice(0, 10));
   const readOnly: NecroIR = { ...ir, operations: ir.operations.filter((op) => effectiveClassification(op) === 'read') };
   const base = createNecroServerFactory({ ir: readOnly, adapter, env, serverName: 'price-ghost' });
@@ -96,6 +96,7 @@ export function createPriceGhostServerFactory(o: PriceGhostOptions): (identity: 
     return op;
   };
   const createOp = opByName(CREATE_TOOL);
+  const supplierName = (id: string) => suppliers.find((x) => x.id === id)?.name;
 
   return (identity: Identity) => {
     const server = base(identity);
@@ -252,6 +253,38 @@ export function createPriceGhostServerFactory(o: PriceGhostOptions): (identity: 
         requiresSecondApproval,
         evidence: {
           checks,
+          // Business view for the approval screen (computed here from the target system, never from the agent).
+          summary: {
+            position: [
+              {
+                label: 'Supplier',
+                value: `${supplierId}${supplierName(supplierId) ? ` ${supplierName(supplierId)}` : ''}`,
+              },
+              { label: 'Material', value: String(record.Material ?? '') },
+              { label: 'Plant', value: String(org.Plant) },
+              { label: 'Info record', value: a.infoRecord },
+            ],
+            ...(current
+              ? {
+                  oldValue: `${String(current.ConditionRateValue)} ${existingCurrency} / ${String(current.ConditionQuantity ?? 1)} ${quantityUnit}`,
+                }
+              : {}),
+            newValue: {
+              field: 'ConditionRateValue',
+              label: 'new price',
+              unit: '{ConditionRateValueUnit} / {ConditionQuantity} {ConditionQuantityUnit}',
+            },
+            ...(dev
+              ? {
+                  deviation: {
+                    currentPerUnit: dev.current,
+                    threshold: config.deviationThreshold,
+                    perUnitField: 'ConditionQuantity',
+                  },
+                }
+              : {}),
+            validFrom: { field: 'ConditionValidityStartDate' },
+          },
           mail: {
             id: mail.id,
             sha256: mail.sha256,

@@ -222,6 +222,12 @@ importers:
         specifier: ^2.4.0
         version: 2.4.0
 
+  packages/ui-kit:
+    dependencies:
+      hono:
+        specifier: ^4.13.16
+        version: 4.13.16
+
   packages/web:
     dependencies:
       '@necro/book-of-the-dead':
@@ -233,10 +239,16 @@ importers:
       '@necro/runtime':
         specifier: workspace:*
         version: link:../runtime
+      '@necro/ui-kit':
+        specifier: workspace:*
+        version: link:../ui-kit
       hono:
         specifier: ^4.13.16
         version: 4.13.16
     devDependencies:
+      '@hono/node-server':
+        specifier: ^2.1.6
+        version: 2.1.6(hono@4.13.16)
       '@necro/ir':
         specifier: workspace:*
         version: link:../ir

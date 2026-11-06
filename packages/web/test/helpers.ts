@@ -40,7 +40,12 @@ export async function requestApproval(
   env: NecroEnvironment,
   target: GateTarget,
   params: Record<string, unknown>,
-  extra: { intent?: string; sensitivity?: Record<string, FieldSensitivity>; requiresSecondApproval?: boolean } = {},
+  extra: {
+    intent?: string;
+    sensitivity?: Record<string, FieldSensitivity>;
+    requiresSecondApproval?: boolean;
+    evidence?: Record<string, unknown>;
+  } = {},
 ): Promise<string> {
   const r = await env.gatekeeper.execute(
     {
@@ -96,4 +101,59 @@ export function postForm(app: App, who: { cookie: string; csrf: string }, id: st
     headers: { cookie: who.cookie, origin: BASE, 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ csrf: who.csrf, ...fields }),
   });
+}
+
+export const getPage = async (app: App, who: { cookie: string }, path: string) => {
+  const res = await app.request(`${BASE}${path}`, { headers: { cookie: who.cookie } });
+  return { status: res.status, html: await res.text(), res };
+};
+
+/** Parameters and evidence shaped like a Price Ghost proposal (invented data). */
+export const PRICE_PARAMS = {
+  PurchasingInfoRecord: '5300000123',
+  PurchasingOrganization: '1010',
+  Plant: '1000',
+  ConditionType: 'PB00',
+  ConditionValidityStartDate: '2026-12-01',
+  ConditionValidityEndDate: '9999-12-31',
+  ConditionRateValue: '13.1',
+  ConditionRateValueUnit: 'EUR',
+  ConditionQuantity: '100',
+  ConditionQuantityUnit: 'PC',
+};
+
+export const PRICE_SENTENCE = 'The new price is 13.10 EUR per 100 pieces.';
+
+export function priceEvidence(o: { newPrice?: string; status?: 'green' | 'amber' | 'red' } = {}) {
+  const status = o.status ?? 'green';
+  const sentence = PRICE_SENTENCE.replace('13.10', o.newPrice ?? '13.10');
+  return {
+    checks: [
+      { id: 'spf', label: 'SPF', status: 'green', reason: 'the sending server is allowed for bonewright.example' },
+      { id: 'deviation', label: 'Price deviation', status, reason: 'compared with the current price' },
+    ],
+    summary: {
+      position: [
+        { label: 'Supplier', value: '17300001 Bonewright Metals' },
+        { label: 'Material', value: 'RM-1000' },
+        { label: 'Plant', value: '1000' },
+        { label: 'Info record', value: '5300000123' },
+      ],
+      oldValue: '12.50 EUR / 100 PC',
+      newValue: {
+        field: 'ConditionRateValue',
+        label: 'new price',
+        unit: '{ConditionRateValueUnit} / {ConditionQuantity} {ConditionQuantityUnit}',
+      },
+      deviation: { currentPerUnit: 0.125, threshold: 0.1, perUnitField: 'ConditionQuantity' },
+      validFrom: { field: 'ConditionValidityStartDate' },
+    },
+    mail: { id: 'mail-0123456789abcdef', subject: 'Price update' },
+    quotes: [
+      { field: 'newPrice', value: o.newPrice ?? '13.10', quote: sentence },
+      { field: 'currency', value: 'EUR', quote: sentence },
+      { field: 'priceUnit', value: '100', quote: sentence },
+      { field: 'validFrom', value: '1 December 2026', quote: 'The new price is valid from 1 December 2026.' },
+    ],
+  };
 }

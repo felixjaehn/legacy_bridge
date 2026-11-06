@@ -84,6 +84,17 @@ describe('Price Ghost – end to end (mail → proposal → approval by bob → 
     const untrusted = page.slice(page.indexOf('data-untrusted=""'));
     expect(untrusted).toContain('<mark>13.10</mark>');
     expect(page.slice(0, page.indexOf('data-untrusted=""'))).not.toContain('The new price is 13.10');
+    // Change summary row: position from Ghost SAP, old/new, deviation, source sentence as labelled untrusted data.
+    expect(page).toContain('<strong>17300001 Bonewright Metals</strong>');
+    expect(page).toContain('<strong data-new-value="13.1">13.1 EUR / 100 PC</strong>');
+    expect(page).toContain('data-deviation-above="false"');
+    expect(page).toContain(
+      '<blockquote data-untrusted="source">The new price is <mark>13.10</mark> <mark>EUR</mark> per <mark>100</mark> pieces.</blockquote>',
+    );
+    const trusted = page
+      .replace(/<blockquote data-untrusted[\s\S]*?<\/blockquote>/g, '')
+      .replace(/<section class="untrusted"[\s\S]*?<\/section>/g, '');
+    expect(trusted).not.toMatch(/The new price is/);
 
     const early = await client.callTool({ name: 'apply_price_change', arguments: { approvalId } });
     expect(text(early)).toMatch(/Still waiting/);

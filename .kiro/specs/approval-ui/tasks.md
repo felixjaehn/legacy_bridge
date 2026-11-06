@@ -12,3 +12,12 @@
 - [x] 5. `necro web` command + `pnpm web`, port from `NECRO_APPROVAL_URL`
   - _Requirements: 5.1_
 - [x] 6. Document the React deviation in `structure.md` and this design; threat model entry
+- [x] 7. Task 11: `packages/ui-kit` (tokens in audit and spooky mode, contrast checks, Button, TrafficLight, Table,
+      Badge, Field, static a11y checker `checkHtml`/`focusOrder`)
+  - _Requirements: 6.8, 6.9_
+- [x] 8. Task 11: change summary row (Position, Old / New, Deviation, Valid from, Source, Checks, Action), approval
+      progress, disabled default button, threshold check for corrections; Price Ghost fills `evidence.summary`
+  - _Requirements: 6.1–6.7_
+- [x] 9. Task 11: Vitest flow tests through `app.request()` (approve, reject, correct, second approval, keyboard,
+      a11y on every screen) and Playwright + axe specs in `packages/web/e2e` for the user to run
+  - _Requirements: 6.1–6.9_

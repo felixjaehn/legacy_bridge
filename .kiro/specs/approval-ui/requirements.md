@@ -50,3 +50,24 @@ every decision in the Book of the Dead through that store.
 
 1. `necro web` (and `pnpm web`) SHALL serve the screen on the port of `NECRO_APPROVAL_URL` (default 4747), `--port`
    overriding it; `--no-dev-login` SHALL require passwords.
+
+## Requirement 6 – Full approval screen and design system (task 11)
+
+1. WHEN the approval carries `evidence.summary` (computed by the app, e.g. Price Ghost from the target system) THE
+   screen SHALL show one row with the columns Position (supplier, material, plant, info record), Old / New,
+   Deviation, Valid from, Source, Checks and Action.
+2. WHEN the deviation is above the threshold THE Deviation cell SHALL be coloured and SHALL say "above the N %
+   threshold" in words (colour is never the only signal).
+3. THE Source cell SHALL show the mail sentences from `evidence.quotes` with every quoted value highlighted, inside an
+   element labelled "Supplier mail (untrusted data)".
+4. THE Checks cell SHALL show a traffic light with the status word and the reason for every check.
+5. THE Action cell SHALL offer approve, reject with reason and correction of the new value and the start date.
+   Nothing SHALL be preselected: the default submit button is disabled, so Enter in a field never decides, and a
+   form without an explicit verdict SHALL be refused with HTTP 400.
+6. THE screen SHALL show "Approvals: n of m" and the names of the first and second approver.
+7. IF a correction by a single approver moves the value beyond the four-eyes threshold of the summary THEN THE
+   decision SHALL be refused with HTTP 400 and the user told to reject and ask for a new request.
+8. EVERY interactive element SHALL be a native, labelled control in DOM tab order, without positive `tabindex`, with
+   a visible `:focus-visible` outline; all token text colours SHALL reach WCAG AA (4.5:1).
+9. THE static accessibility checker (`@necro/ui-kit` `checkHtml`) SHALL report zero findings on every screen; the
+   Playwright + axe specs in `packages/web/e2e` SHALL report no critical or serious violation.

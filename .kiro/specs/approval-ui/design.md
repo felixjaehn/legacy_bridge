@@ -45,3 +45,20 @@ corrections and dry-run results before they enter the chain and writes the reada
 The runtime retries with `necro_approval_id`; `Gatekeeper.execute` uses `approval.approvedParams` (never the retry's
 params) and consumes the approval once. The web PBT drives arbitrary proposals and corrections through the JSON API
 and asserts that the recording target received exactly `approvedParams`.
+
+## Task 11: full screen and design system
+
+- `@necro/ui-kit` holds the tokens (`TOKENS.audit`, `TOKENS.spooky`) exported both as TypeScript and as CSS custom
+  properties (`tokensCss()`), the base stylesheet `UI_CSS` and hono/jsx components. The approval screen and the
+  auditor view use audit mode (`<html data-mode="audit">`).
+- The business view is a convention, not Price Ghost code in the web package: an app may put
+  `evidence.summary = {position[], oldValue, newValue{field,label,unit}, deviation{currentPerUnit,threshold,perUnitField},
+validFrom{field}}` into the approval. `approvalView` turns it into `SummaryView` using the _approved_ values, so a
+  correction is visible at once. `decideApproval` uses the same `deviationOf` to refuse a single-approver correction
+  above the threshold.
+- Playwright and axe cannot be installed offline. Instead the checker in `packages/ui-kit/src/a11y.ts` parses the
+  rendered HTML and applies the statically decidable axe rules (`html-has-lang`, `document-title`, `label`,
+  `select-name`, `button-name`, `link-name`, `image-alt`, `duplicate-id`, `aria-valid-attr(-value)`, `aria-roles`,
+  `td-has-header`, `tabindex`, `list`, `meta-viewport`); colour contrast is checked on the tokens. Real Playwright +
+  axe specs live in `packages/web/e2e` (excluded from tsconfig, ESLint and Vitest) and run against
+  `e2e/serve.ts`, which adds seed and tamper routes that exist only in that test server.

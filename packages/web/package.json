@@ -12,9 +12,11 @@
     "@necro/book-of-the-dead": "workspace:*",
     "@necro/gatekeeper": "workspace:*",
     "@necro/runtime": "workspace:*",
+    "@necro/ui-kit": "workspace:*",
     "hono": "^4.13.16"
   },
   "devDependencies": {
+    "@hono/node-server": "^2.1.6",
     "@necro/ir": "workspace:*"
   }
 }

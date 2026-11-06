@@ -1,0 +1,14 @@
+{
+  "name": "@necro/ui-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Design tokens (audit and spooky mode), shared hono/jsx components and a static accessibility checker.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "hono": "^4.13.16"
+  }
+}

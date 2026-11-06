@@ -13,6 +13,7 @@
     "necro": "tsx packages/cli/src/bin.ts",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test -c packages/web",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",

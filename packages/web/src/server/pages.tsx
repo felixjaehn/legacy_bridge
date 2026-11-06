@@ -1,7 +1,8 @@
 /** @jsxImportSource hono/jsx */
+import { Badge, Button, Field, Table, TrafficLight } from '@necro/ui-kit';
 import type { Child } from 'hono/jsx';
 import type { DemoUser } from './users.ts';
-import { AGENT_STATEMENT_LABEL, formValue, type ApprovalView } from './view.ts';
+import { AGENT_STATEMENT_LABEL, formValue, isQuote, type ApprovalView, type SummaryView } from './view.ts';
 
 const show = (v: unknown) => (typeof v === 'string' ? JSON.stringify(v) : formValue(v) || '(empty)');
 
@@ -24,59 +25,61 @@ const isCheck = (c: unknown): c is CheckItem => {
   );
 };
 
-interface QuoteItem {
-  field: string;
-  value: string;
-  quote: string;
+/** Quote with the first literal occurrence of every value marked. Text stays escaped by hono/jsx. */
+export function Highlighted(props: { quote: string; values: string[] }) {
+  const ranges: Array<[number, number]> = [];
+  for (const v of props.values) {
+    const i = v ? props.quote.indexOf(v) : -1;
+    if (i >= 0 && !ranges.some(([s, e]) => i < e && i + v.length > s)) ranges.push([i, i + v.length]);
+  }
+  ranges.sort((x, y) => x[0] - y[0]);
+  const parts: Child[] = [];
+  let at = 0;
+  for (const [s, e] of ranges) {
+    parts.push(props.quote.slice(at, s), <mark>{props.quote.slice(s, e)}</mark>);
+    at = e;
+  }
+  parts.push(props.quote.slice(at));
+  return <>{parts}</>;
 }
 
-const isQuote = (q: unknown): q is QuoteItem => {
-  const x = q as Partial<QuoteItem> | null;
-  return !!x && typeof x.field === 'string' && typeof x.value === 'string' && typeof x.quote === 'string';
-};
-
-/** Quote with the first literal occurrence of the value marked. Text stays escaped by hono/jsx. */
-function Highlighted(props: { quote: string; value: string }) {
-  const i = props.value ? props.quote.indexOf(props.value) : -1;
-  if (i < 0) return <>{props.quote}</>;
+export function Layout(props: {
+  title: string;
+  user?: DemoUser | undefined;
+  csrf?: string;
+  brand?: string;
+  children?: Child;
+}) {
+  const roles = props.user?.roles ?? [];
   return (
-    <>
-      {props.quote.slice(0, i)}
-      <mark>{props.value}</mark>
-      {props.quote.slice(i + props.value.length)}
-    </>
-  );
-}
-
-function Layout(props: { title: string; user?: DemoUser | undefined; csrf?: string; children?: Child }) {
-  return (
-    <html lang="en">
+    <html lang="en" data-mode="audit">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{props.title} · Necro-Bridge approvals</title>
+        <title>{props.title} · Necro-Bridge</title>
         <link rel="stylesheet" href="/assets/app.css" />
         <script src="/assets/approve.js" defer></script>
       </head>
       <body>
-        <header>
-          <span class="brand">Necro-Bridge · Approvals</span>
+        <header class="site">
+          <span class="brand">{props.brand ?? 'Necro-Bridge · Approvals'}</span>
           {props.user ? (
-            <span>
-              Signed in as <strong>{props.user.id}</strong> ·{' '}
-              <form method="post" action="/logout">
-                <input type="hidden" name="csrf" value={props.csrf ?? ''} />
-                <button class="link" type="submit">
-                  Sign out
-                </button>
-              </form>
-            </span>
+            <nav aria-label="Main">
+              {roles.includes('approver') || roles.includes('requester') ? <a href="/approvals">Approvals</a> : ''}
+              <span>
+                Signed in as <strong>{props.user.id}</strong> ·{' '}
+                <form method="post" action="/logout">
+                  <input type="hidden" name="csrf" value={props.csrf ?? ''} />
+                  <Button variant="link">Sign out</Button>
+                </form>
+              </span>
+            </nav>
           ) : (
             ''
           )}
         </header>
         <main>{props.children}</main>
-        <footer>
+        <footer class="site">
           Every decision is recorded in the Book of the Dead. Local demo with invented data. Works with SAP systems; not
           affiliated with SAP SE.
         </footer>
@@ -98,21 +101,25 @@ export function LoginPage(props: { users: DemoUser[]; devLogin: boolean; next: s
       )}
       <form method="post" action="/login">
         <input type="hidden" name="next" value={props.next} />
-        <label for="user">User</label>
-        {props.devLogin ? (
-          <select id="user" name="user" required>
-            <option value="">Choose a demo user</option>
-            {props.users.map((u) => (
-              <option value={u.id}>{u.displayName}</option>
-            ))}
-          </select>
-        ) : (
-          <input id="user" type="text" name="user" autocomplete="username" required />
-        )}
-        <label for="password">Password{props.devLogin ? ' (only for users that have one)' : ''}</label>
-        <input id="password" type="password" name="password" autocomplete="current-password" />
-        <div class="actions">
-          <button type="submit">Sign in</button>
+        <div class="ui-field">
+          <label for="user">User</label>
+          {props.devLogin ? (
+            <select id="user" name="user" required>
+              <option value="">Choose a demo user</option>
+              {props.users.map((u) => (
+                <option value={u.id}>{u.displayName}</option>
+              ))}
+            </select>
+          ) : (
+            <input id="user" type="text" name="user" autocomplete="username" required />
+          )}
+        </div>
+        <div class="ui-field">
+          <label for="password">Password{props.devLogin ? ' (only for users that have one)' : ''}</label>
+          <input id="password" type="password" name="password" autocomplete="current-password" />
+        </div>
+        <div class="ui-actions">
+          <Button>Sign in</Button>
         </div>
       </form>
       {props.devLogin ? <p class="notice">Dev login is on: demo users without a password can sign in by name.</p> : ''}
@@ -127,48 +134,195 @@ export function ListPage(props: { user: DemoUser; csrf: string; approvals: Appro
       {props.approvals.length === 0 ? (
         <p>Nothing is waiting for a decision.</p>
       ) : (
-        <table>
-          <thead>
+        <Table
+          caption="Requests waiting for a decision"
+          columns={['Tool', 'System', 'Requested by', 'Requested at (UTC)', 'Expires (UTC)', 'Review']}
+        >
+          {props.approvals.map((a) => (
             <tr>
-              <th scope="col">Tool</th>
-              <th scope="col">System</th>
-              <th scope="col">Requested by</th>
-              <th scope="col">Requested at (UTC)</th>
-              <th scope="col">Expires (UTC)</th>
-              <th scope="col">Review</th>
+              <td>
+                <code>{a.tool}</code>
+              </td>
+              <td>{a.system}</td>
+              <td>{a.principal}</td>
+              <td>{a.createdAt}</td>
+              <td>{a.expiresAt}</td>
+              <td>
+                <a href={`/approve/${a.id}`}>
+                  Review {a.tool}
+                  {a.awaitingSecondApproval ? ' (second approval)' : ''}
+                </a>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {props.approvals.map((a) => (
-              <tr>
-                <td>
-                  <code>{a.tool}</code>
-                </td>
-                <td>{a.system}</td>
-                <td>{a.principal}</td>
-                <td>{a.createdAt}</td>
-                <td>{a.expiresAt}</td>
-                <td>
-                  <a href={`/approve/${a.id}`}>Review {a.awaitingSecondApproval ? '(second approval)' : ''}</a>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          ))}
+        </Table>
       )}
     </Layout>
   );
 }
 
-export function NotFoundPage(props: { user?: DemoUser; csrf?: string; message: string }) {
+export function NotFoundPage(props: { user?: DemoUser; csrf?: string; message: string; title?: string }) {
   return (
-    <Layout title="Not found" user={props.user} csrf={props.csrf ?? ''}>
-      <h1>Approval not found</h1>
+    <Layout title={props.title ?? 'Not found'} user={props.user} csrf={props.csrf ?? ''}>
+      <h1>{props.title ?? 'Approval not found'}</h1>
       <p>{props.message}</p>
       <p>
         <a href="/approvals">Back to pending approvals</a>
       </p>
     </Layout>
+  );
+}
+
+function CheckList(props: { checks: unknown[] }) {
+  return (
+    <ul class="checks">
+      {props.checks.map((c) =>
+        isCheck(c) ? (
+          <li class={`check check-${c.status}`} data-check={c.id} data-check-status={c.status}>
+            <TrafficLight status={c.status} /> <strong>{c.label}</strong>: {c.reason}
+          </li>
+        ) : (
+          <li>
+            <code>{JSON.stringify(c)}</code>
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}
+
+/** Status of the four-eyes rule: how many approvals exist and how many are needed. */
+function ApprovalProgress(props: { view: ApprovalView }) {
+  const v = props.view;
+  const needed = v.requiresSecondApproval ? 2 : 1;
+  const given = v.secondApprover ? 2 : v.approver && v.status !== 'rejected' ? 1 : 0;
+  return (
+    <p class="meta" data-approvals-given={String(given)} data-approvals-needed={String(needed)}>
+      <Badge tone={given >= needed ? 'ok' : 'warn'}>
+        Approvals: {given} of {needed}
+      </Badge>
+      {v.approver && v.status !== 'rejected' ? <> · first approval by {v.approver}</> : ''}
+      {v.secondApprover ? <> · second approval by {v.secondApprover}</> : ''}
+    </p>
+  );
+}
+
+/** The decision controls. Nothing is preselected: the first (default) submit button is disabled and hidden, so
+ *  pressing Enter in a field never approves; the server also refuses a decision without an explicit verdict. */
+function DecisionControls(props: { view: ApprovalView; editable: boolean; summary?: SummaryView }) {
+  const v = props.view;
+  const s = props.summary;
+  return (
+    <div class="decision" data-decision="">
+      <button type="submit" disabled hidden aria-hidden="true" tabindex={-1}>
+        No default action
+      </button>
+      {props.editable && s ? (
+        <>
+          <Field
+            id="correct-value"
+            label={`Correct ${s.newLabel} (optional)`}
+            name={`approved.${s.newField}`}
+            value={s.approvedNew}
+            hint={`Agent proposed ${s.proposedNew}. Leave it to approve that value.`}
+            inputmode="decimal"
+            data={{ proposed: s.proposedNew }}
+          />
+          {s.validFromField ? (
+            <Field
+              id="correct-valid-from"
+              label="Correct valid from (optional, YYYY-MM-DD)"
+              name={`approved.${s.validFromField}`}
+              value={s.validFrom ?? ''}
+              hint={`Agent proposed ${s.proposedValidFrom ?? ''}.`}
+              data={{ proposed: s.proposedValidFrom ?? '' }}
+            />
+          ) : (
+            ''
+          )}
+        </>
+      ) : (
+        ''
+      )}
+      <Field id="reason" label="Reason (required to reject)" name="reason" multiline maxlength={500} />
+      <div class="ui-actions">
+        <Button variant="approve" name="verdict" value="approve">
+          {v.awaitingSecondApproval ? 'Confirm as second approver' : 'Approve'}
+        </Button>
+        <Button variant="reject" name="verdict" value="reject">
+          Reject
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function SummaryTable(props: { view: ApprovalView; summary: SummaryView; actions: Child }) {
+  const s = props.summary;
+  const v = props.view;
+  return (
+    <Table
+      caption="Change to approve"
+      id="change"
+      class="change"
+      columns={['Position', 'Old / New', 'Deviation', 'Valid from', 'Source', 'Checks', 'Action']}
+    >
+      <tr class={s.corrected ? 'changed' : ''}>
+        <td data-col="position">
+          {s.position.map((p) => (
+            <div>
+              <span class="meta">{p.label}:</span> <strong>{p.value}</strong>
+            </div>
+          ))}
+        </td>
+        <td data-col="old-new">
+          <div>
+            <span class="meta">Old:</span> {s.oldValue ?? '(none)'}
+          </div>
+          <div>
+            <span class="meta">New:</span>{' '}
+            <strong data-new-value={s.approvedNew}>
+              {s.approvedNew} {s.unit}
+            </strong>
+          </div>
+          {s.corrected ? (
+            <div class="meta">
+              agent proposed {s.proposedNew}, human set {s.approvedNew}
+            </div>
+          ) : (
+            ''
+          )}
+        </td>
+        <td data-col="deviation">
+          {s.deviation ? (
+            <span
+              class={`deviation ${s.deviation.aboveThreshold ? 'deviation-above' : 'deviation-within'}`}
+              data-deviation-above={String(s.deviation.aboveThreshold)}
+            >
+              <strong>{s.deviation.text}</strong>{' '}
+              {s.deviation.aboveThreshold
+                ? `above the ${(s.deviation.threshold * 100).toFixed(0)} % threshold`
+                : `within the ${(s.deviation.threshold * 100).toFixed(0)} % threshold`}
+            </span>
+          ) : (
+            '(no current value)'
+          )}
+        </td>
+        <td data-col="valid-from">{s.validFrom ?? ''}</td>
+        <td data-col="source">
+          <span class="meta">Supplier mail (untrusted data):</span>
+          {s.sources.map((q) => (
+            <blockquote data-untrusted="source">
+              <Highlighted quote={q.quote} values={q.values} />
+            </blockquote>
+          ))}
+        </td>
+        <td data-col="checks">
+          <CheckList checks={v.checks} />
+        </td>
+        <td data-col="action">{props.actions}</td>
+      </tr>
+    </Table>
   );
 }
 
@@ -178,6 +332,17 @@ export function ApprovalPage(props: { view: ApprovalView; user: DemoUser; csrf: 
   const isApprover = props.user.roles.includes('approver');
   const canDecide = v.status === 'pending' && !own && isApprover && v.approver !== props.user.id;
   const editable = canDecide && !v.awaitingSecondApproval;
+  const s = v.summary;
+  const why =
+    v.status !== 'pending'
+      ? `Decided: ${v.status}.`
+      : own
+        ? 'You requested this change. A different person must decide.'
+        : !isApprover
+          ? 'Only approvers can decide.'
+          : v.approver === props.user.id
+            ? 'You gave the first approval. A different person must confirm.'
+            : '';
 
   return (
     <Layout title={`Review ${v.tool}`} user={props.user} csrf={props.csrf}>
@@ -185,9 +350,17 @@ export function ApprovalPage(props: { view: ApprovalView; user: DemoUser; csrf: 
         Review change: <code>{v.tool}</code> on {v.system}
       </h1>
       <p class="meta">
-        <span class={`status status-${v.status}`}>{v.status}</span> · requested by <strong>{v.principal}</strong> at{' '}
-        {v.createdAt} UTC · expires {v.expiresAt} UTC · approval id <code>{v.id}</code>
+        <span class={`status status-${v.status}`} data-status={v.status}>
+          <Badge
+            tone={v.status === 'pending' ? 'warn' : v.status === 'rejected' || v.status === 'expired' ? 'bad' : 'ok'}
+          >
+            {v.status}
+          </Badge>
+        </span>{' '}
+        · requested by <strong>{v.principal}</strong> at {v.createdAt} UTC · expires {v.expiresAt} UTC · approval id{' '}
+        <code>{v.id}</code>
       </p>
+      <ApprovalProgress view={v} />
       {v.requiresSecondApproval ? (
         <p class="notice">Four-eyes rule: this change needs two approvers who are not the requester.</p>
       ) : (
@@ -221,44 +394,50 @@ export function ApprovalPage(props: { view: ApprovalView; user: DemoUser; csrf: 
 
       <form method="post" action={`/approve/${v.id}`} data-approval="">
         <input type="hidden" name="csrf" value={props.csrf} />
-        <h2>Parameters to be written</h2>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Parameter</th>
-              <th scope="col">Proposed by the agent</th>
-              <th scope="col">Approved value</th>
+        {s ? (
+          <SummaryTable
+            view={v}
+            summary={s}
+            actions={canDecide ? <DecisionControls view={v} editable={editable} summary={s} /> : <p>{why}</p>}
+          />
+        ) : (
+          ''
+        )}
+
+        <h2 id="params-heading">Parameters to be written</h2>
+        <Table
+          caption="Exactly these values are sent to the target system"
+          columns={['Parameter', 'Proposed by the agent', 'Approved value']}
+        >
+          {v.parameters.map((p) => (
+            <tr class={p.corrected ? 'changed' : ''}>
+              <th scope="row">
+                <code>{p.name}</code>
+              </th>
+              <td>
+                <code>{show(p.proposed)}</code>
+              </td>
+              <td>
+                {editable && !p.sensitive && !s ? (
+                  <input
+                    type="text"
+                    id={`approved-${p.name}`}
+                    name={`approved.${p.name}`}
+                    value={formValue(p.approved)}
+                    data-proposed={formValue(p.proposed)}
+                    aria-label={`Approved value for ${p.name}`}
+                    autocomplete="off"
+                  />
+                ) : (
+                  <code>
+                    {show(p.approved)}
+                    {p.sensitive ? ' (sensitive, masked)' : ''}
+                  </code>
+                )}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {v.parameters.map((p) => (
-              <tr class={p.corrected ? 'changed' : ''}>
-                <th scope="row">
-                  <code>{p.name}</code>
-                </th>
-                <td>
-                  <code>{show(p.proposed)}</code>
-                </td>
-                <td>
-                  {editable && !p.sensitive ? (
-                    <input
-                      type="text"
-                      name={`approved.${p.name}`}
-                      value={formValue(p.approved)}
-                      data-proposed={formValue(p.proposed)}
-                      aria-label={`Approved value for ${p.name}`}
-                    />
-                  ) : (
-                    <code>
-                      {show(p.approved)}
-                      {p.sensitive ? ' (sensitive, masked)' : ''}
-                    </code>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          ))}
+        </Table>
 
         {v.dryRun !== undefined ? (
           <>
@@ -269,23 +448,10 @@ export function ApprovalPage(props: { view: ApprovalView; user: DemoUser; csrf: 
           <p class="meta">The target system offers no dry run for this operation.</p>
         )}
 
-        {v.checks.length ? (
+        {v.checks.length && !s ? (
           <>
             <h2>Checks</h2>
-            <ul class="checks">
-              {v.checks.map((c) =>
-                isCheck(c) ? (
-                  <li class={`check check-${c.status}`} data-check={c.id} data-check-status={c.status}>
-                    <span class="light" aria-hidden="true"></span>
-                    <strong>{c.label}</strong> <span class="check-status">({c.status})</span>: {c.reason}
-                  </li>
-                ) : (
-                  <li>
-                    <code>{JSON.stringify(c)}</code>
-                  </li>
-                ),
-              )}
-            </ul>
+            <CheckList checks={v.checks} />
           </>
         ) : (
           ''
@@ -293,22 +459,7 @@ export function ApprovalPage(props: { view: ApprovalView; user: DemoUser; csrf: 
 
         {v.status !== 'pending' ? <Decision view={v} /> : ''}
 
-        {canDecide ? (
-          <>
-            <label for="reason">Reason (required to reject)</label>
-            <textarea id="reason" name="reason" rows={3} maxlength={500}></textarea>
-            <div class="actions">
-              <button class="approve" type="submit" name="verdict" value="approve">
-                {v.awaitingSecondApproval ? 'Confirm as second approver' : 'Approve'}
-              </button>
-              <button class="reject" type="submit" name="verdict" value="reject">
-                Reject
-              </button>
-            </div>
-          </>
-        ) : (
-          ''
-        )}
+        {canDecide && !s ? <DecisionControls view={v} editable={editable} /> : ''}
       </form>
 
       <UntrustedData view={v} />
@@ -344,7 +495,9 @@ function Decision(props: { view: ApprovalView }) {
 function UntrustedData(props: { view: ApprovalView }) {
   const v = props.view;
   const quotes = Array.isArray(v.evidence.quotes) ? v.evidence.quotes.filter(isQuote) : [];
-  const evidence = Object.entries(v.evidence).filter(([k]) => k !== 'checks' && !(k === 'quotes' && quotes.length));
+  const evidence = Object.entries(v.evidence).filter(
+    ([k]) => k !== 'checks' && k !== 'summary' && !(k === 'quotes' && quotes.length),
+  );
   if (!v.agentStatement && !evidence.length && !quotes.length) return <></>;
   return (
     <section class="untrusted" aria-labelledby="untrusted-heading" data-untrusted="">
@@ -365,7 +518,7 @@ function UntrustedData(props: { view: ApprovalView }) {
           <h3>Quotes from the source (untrusted)</h3>
           {quotes.map((q) => (
             <blockquote data-untrusted="quote" data-field={q.field}>
-              <strong>{q.field}</strong>: <Highlighted quote={q.quote} value={q.value} />
+              <strong>{q.field}</strong>: <Highlighted quote={q.quote} values={[q.value]} />
             </blockquote>
           ))}
         </>
