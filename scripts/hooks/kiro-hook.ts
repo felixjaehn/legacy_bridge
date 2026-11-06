@@ -6,7 +6,9 @@
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { describeFile } from '../../packages/generator/src/index.ts';
 import { repoRoot, runGuard } from '../guard-lib.ts';
+import { LEGACY_RE, kiroCli, legacySummonSteps } from './legacy-summon.ts';
 
 type HookPayload = Record<string, unknown>;
 
@@ -60,8 +62,24 @@ switch (name) {
     break;
   case 'legacy-summon': {
     const file = findString(payload, /path|file/i);
-    if (!file || !/legacy\/[^/]+\.(edmx|xml|wsdl|cpy|cbl|rfc\.json)$/i.test(file)) process.exit(0);
-    process.exit(run('pnpm', ['necro', 'summon', file]));
+    if (!file || !LEGACY_RE.test(file)) process.exit(0);
+    let systemId: string | undefined;
+    try {
+      systemId = describeFile(file, { cwd: root }).ir.system.id;
+    } catch {
+      systemId = undefined; // summon prints the plain-English reason
+    }
+    const steps = legacySummonSteps(file, kiroCli(), systemId);
+    for (const s of steps) {
+      if (s.skip) {
+        console.error(s.skip);
+        continue;
+      }
+      const code = run(s.cmd, s.args);
+      if (code !== 0 && !s.optional) process.exit(code);
+      if (code !== 0) console.error(`${s.label} failed (exit ${code}); continuing without it.`);
+    }
+    process.exit(0);
     break;
   }
   default:

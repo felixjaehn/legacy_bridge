@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { BookOfTheDead } from '@necro/book-of-the-dead';
 import { effectiveClassification, type NecroIR, type Operation } from '@necro/ir';
 import { describeFile, type Format } from './describe.ts';
+import { applyConfirmations, readConfirmations } from './enrichment.ts';
 import { contractTestTemplate } from './templates.ts';
 
 export interface SummonOptions {
@@ -109,11 +110,24 @@ until a human adds an explicit policy.
 `;
 }
 
+const FORMATS: readonly string[] = ['odata', 'soap', 'rfc', 'copybook'];
+
+/** Rewrites the derived files (README, contract tests) after a human confirmed operations. */
+export function renderDerived(dir: string, ir: NecroIR): void {
+  const format = (FORMATS.includes(ir.system.kind) ? ir.system.kind : 'odata') as Format;
+  writeFileSync(join(dir, 'README.md'), readme(ir, format, ir.system.sourceFile ?? '<description>'));
+  mkdirSync(join(dir, 'tests'), { recursive: true });
+  writeFileSync(join(dir, 'tests', 'contract.test.ts'), contractTestTemplate(ir));
+}
+
 /** Turns a legacy description into a generated MCP server folder. */
 export function summon(file: string, o: SummonOptions = {}): SummonResult {
   const cwd = o.cwd ?? process.cwd();
-  const { format, ir } = describeFile(file, { cwd, ...(o.systemId ? { systemId: o.systemId } : {}) });
-  const dir = join(o.outDir ?? join(cwd, 'generated'), ir.system.id);
+  const described = describeFile(file, { cwd, ...(o.systemId ? { systemId: o.systemId } : {}) });
+  const { format } = described;
+  const dir = join(o.outDir ?? join(cwd, 'generated'), described.ir.system.id);
+  // Human confirmations (enrichment.confirmed.json) survive every regeneration; stale ones are ignored.
+  const ir = applyConfirmations(described.ir, readConfirmations(dir));
   mkdirSync(join(dir, 'policies'), { recursive: true });
   mkdirSync(join(dir, 'tests'), { recursive: true });
 

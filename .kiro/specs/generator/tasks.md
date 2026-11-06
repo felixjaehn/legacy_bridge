@@ -8,3 +8,9 @@
   - _Requirements: 2.1–2.3_
 - [x] 4. time-to-MCP event in runtime; `necro stopwatch`
   - _Requirements: 3.1–3.3_
+- [x] 5. Enrichment schema, confirmations layered over the parsed IR, `necro enrich show|apply`
+  - _Requirements: 4.1–4.4_
+- [x] 6. Archaeologist agent, `legacy-summon` hook, workflow `resurrect-legacy-system` + offline recipe validator
+  - _Requirements: 4.5, 4.6_
+- [x] 7. Generator assistant `/assistant` in `packages/web`
+  - _Requirements: 4.7_

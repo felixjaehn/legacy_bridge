@@ -7,6 +7,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { html } from 'hono/html';
 import type { JSX } from 'hono/jsx/jsx-runtime';
 import { APP_CSS, APPROVE_JS } from './assets.ts';
+import { mountAssistant, type AssistantOptions } from './assistant.tsx';
 import { AuditCasePage, AuditHomePage, AuditLinePage } from './audit-pages.tsx';
 import {
   buildCases,
@@ -36,13 +37,16 @@ export interface ApprovalAppOptions {
   sessionTtlMs?: number;
   /** Resolves the source document of an approval for the auditor view (e.g. Price Ghost's stored mail). */
   sources?: SourceResolver;
+  /** Enables the generator assistant at /assistant (drop folder and generated/ live under `root`). */
+  assistant?: AssistantOptions;
 }
 
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; " +
   "form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
-const NEXT_RE = /^\/(approvals|approve\/[0-9a-f-]{36}|audit|audit\/case\/[A-Za-z0-9._:-]{1,100}|audit\/line\/\d{1,9})$/;
+const NEXT_RE =
+  /^\/(approvals|approve\/[0-9a-f-]{36}|audit|audit\/case\/[A-Za-z0-9._:-]{1,100}|audit\/line\/\d{1,9}|assistant|assistant\/[a-z][a-z0-9_-]{0,63})$/;
 const CORRELATION_RE = /^[A-Za-z0-9._:-]{1,100}$/;
 const safeNext = (next: unknown) => (typeof next === 'string' && NEXT_RE.test(next) ? next : '/approvals');
 
@@ -73,7 +77,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   };
 
   /** Same origin and the session's CSRF token are required for every state change. */
-  const csrfOk = (c: Context, s: Signed, token: unknown) =>
+  const csrfOk = (c: Context, s: { session: { csrf: string } }, token: unknown) =>
     sameOrigin(c.req.raw) && tokensEqual(typeof token === 'string' ? token : undefined, s.session.csrf);
 
   const visible = (a: Approval) => approvalView(a, store.isExpired(a));
@@ -128,6 +132,8 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   });
 
   const toLogin = (c: Context) => c.redirect(`/login?next=${encodeURIComponent(c.req.path)}`, 303);
+
+  if (o.assistant) mountAssistant(app, o.assistant, { signedIn, csrfOk, page, toLogin, bookDir: o.env.paths.book });
 
   app.get('/approvals', (c) => {
     const s = signedIn(c);

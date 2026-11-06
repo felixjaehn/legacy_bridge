@@ -67,6 +67,7 @@ export function Layout(props: {
             <nav aria-label="Main">
               {roles.includes('approver') || roles.includes('requester') ? <a href="/approvals">Approvals</a> : ''}
               {roles.includes('auditor') ? <a href="/audit">Audit</a> : ''}
+              {roles.includes('approver') || roles.includes('requester') ? <a href="/assistant">Assistant</a> : ''}
               <span>
                 Signed in as <strong>{props.user.id}</strong> ·{' '}
                 <form method="post" action="/logout">

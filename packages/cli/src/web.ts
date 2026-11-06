@@ -20,7 +20,7 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
   const devLogin = !args.includes('--no-dev-login');
   // The screen only needs the approval store and the Book of the Dead; no app policies are evaluated here.
   const env = NecroEnvironment.open({ policies: [], approvalBaseUrl: base });
-  const app = createApprovalApp({ env, devLogin });
+  const app = createApprovalApp({ env, devLogin, assistant: { root: process.cwd() } });
   const server = serve({ fetch: app.fetch, port: webPort(args, base), hostname: '127.0.0.1' });
   await new Promise<void>((ok, fail) => {
     if (server.listening) ok();
@@ -29,6 +29,7 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
   });
   const port = (server.address() as AddressInfo).port;
   io.err(`🕯 approval screen at http://localhost:${port}/approvals (state ${env.paths.home})`);
+  io.err(`  generator assistant at http://localhost:${port}/assistant (drop folder ${process.cwd()}/legacy)`);
   io.err(
     devLogin
       ? `  dev login is on: demo users from ${env.paths.users} sign in by name. Use --no-dev-login to require passwords.`

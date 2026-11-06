@@ -26,3 +26,19 @@
    event with the seconds since the drop.
 3. `necro stopwatch` SHALL list measured times; `necro stopwatch --live` SHALL show a running clock until the next
    time-to-mcp event appears.
+
+## Requirement 4 – Enrichment by the Archaeologist, confirmation by a human
+
+1. THE Archaeologist agent SHALL only write `generated/<system>/enrichment.proposed.json` (tool name, title,
+   description, classification, rationale per operation id); the schema SHALL reject any other key.
+2. WHILE an operation has no human confirmation THE runtime SHALL treat it as `critical`, whatever the agent proposed.
+3. WHEN a person confirms an operation (`necro enrich apply` or `/assistant`) THE generator SHALL write
+   `enrichment.confirmed.json`, set `classificationSource: "confirmed"` in `ir.json`, record "agent proposed X,
+   human set Y" in the Book of the Dead and refuse agent names as confirmer.
+4. IF the operation changes later THEN its old confirmation SHALL be ignored (fingerprint mismatch).
+5. WHEN a file is created in `legacy/` THE `legacy-summon` hook SHALL run summon, the Archaeologist (headless Kiro
+   CLI, skipped with a message if missing) and the contract tests.
+6. THE workflow `resurrect-legacy-system` SHALL chain summon, enrich, human confirmation, contract tests and a
+   security review, and SHALL pass the documented recipe checks.
+7. THE generator assistant (`/assistant`) SHALL accept a dropped description, show an IR summary, let approvers
+   confirm the classification per operation and show the time-to-MCP stopwatch. It SHALL contain no LLM.

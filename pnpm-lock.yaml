@@ -186,6 +186,9 @@ importers:
       '@necro/ir':
         specifier: workspace:*
         version: link:../ir
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@necro/book-of-the-dead':
         specifier: workspace:*
@@ -239,6 +242,12 @@ importers:
       '@necro/gatekeeper':
         specifier: workspace:*
         version: link:../gatekeeper
+      '@necro/generator':
+        specifier: workspace:*
+        version: link:../generator
+      '@necro/ir':
+        specifier: workspace:*
+        version: link:../ir
       '@necro/runtime':
         specifier: workspace:*
         version: link:../runtime
@@ -252,9 +261,6 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.6
         version: 2.1.6(hono@4.13.16)
-      '@necro/ir':
-        specifier: workspace:*
-        version: link:../ir
 
 packages:
 

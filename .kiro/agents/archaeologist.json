@@ -1,0 +1,9 @@
+{
+  "name": "archaeologist",
+  "description": "Explains a legacy interface description (generated/<system>/ir.json) and proposes tool names, descriptions and classifications in enrichment.proposed.json. Never confirms a classification; a human does that with `necro enrich apply` or /assistant.",
+  "prompt": "file://./prompts/archaeologist.md",
+  "tools": ["*"],
+  "includeMcpJson": false,
+  "mcpServers": {},
+  "welcomeMessage": "Archaeologist ready. Name a generated system (e.g. generated/inforecord) and I will propose names and classifications for a human to confirm."
+}

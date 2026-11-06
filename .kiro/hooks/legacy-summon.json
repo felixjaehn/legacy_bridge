@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "legacy-summon",
+      "description": "When a description is dropped into legacy/, run necro summon, ask the Archaeologist for proposals (headless Kiro CLI, skipped if not installed) and run the new contract tests.",
+      "trigger": "PostFileCreate",
+      "matcher": "^legacy/[^/]+\\.(edmx|xml|wsdl|cpy|cbl|cob|json)$",
+      "action": {
+        "type": "command",
+        "command": "pnpm -s exec tsx scripts/hooks/kiro-hook.ts legacy-summon"
+      }
+    }
+  ]
+}
