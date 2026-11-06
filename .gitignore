@@ -23,6 +23,8 @@ test-results/
 legacy/sap-original/
 # NW RFC SDK must never be committed
 nwrfcsdk/
+# Local RFC transport modules for a real SAP system (see .kiro/specs/rfc-adapter/design.md)
+generated/*/local-rfc.*
 
 # Private planning document (German concept, not part of the submission)
 Chalk Ghost*.pdf

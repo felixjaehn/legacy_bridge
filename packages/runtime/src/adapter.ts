@@ -4,6 +4,11 @@ export interface InvokeContext {
   /** Pseudonymous principal on whose behalf the agent acts. Adapters must use their own credentials. */
   principal: string;
   correlationId?: string;
+  /**
+   * Set by the Gatekeeper only for writes whose approval by a different person exists and was consumed (the intent
+   * entry is already in the Book of the Dead). Adapters that commit (RFC BAPI_TRANSACTION_COMMIT) refuse without it.
+   */
+  approval?: { id: string; approver: string; secondApprover?: string };
 }
 
 export interface InvokeResult {

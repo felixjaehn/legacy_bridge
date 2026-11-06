@@ -1,0 +1,126 @@
+{
+  "system": {
+    "id": "purchasing",
+    "name": "Ghost SAP Purchasing (RFC)",
+    "description": "Self-authored, SE37-like signatures of purchasing BAPIs served by the Ghost SAP RFC mock. Invented data, not affiliated with SAP SE."
+  },
+  "commitFunction": "BAPI_TRANSACTION_COMMIT",
+  "rollbackFunction": "BAPI_TRANSACTION_ROLLBACK",
+  "structures": {
+    "BAPIRET2": [
+      {
+        "name": "TYPE",
+        "type": "CHAR",
+        "length": 1,
+        "description": "Message type: S success, E error, W warning, I info, A abort"
+      },
+      { "name": "ID", "type": "CHAR", "length": 20, "description": "Message class" },
+      { "name": "NUMBER", "type": "NUMC", "length": 3, "description": "Message number" },
+      { "name": "MESSAGE", "type": "CHAR", "length": 220, "description": "Message text" },
+      { "name": "PARAMETER", "type": "CHAR", "length": 32, "description": "Parameter the message refers to" },
+      { "name": "ROW", "type": "INT4", "description": "Table row the message refers to" },
+      { "name": "FIELD", "type": "CHAR", "length": 30, "description": "Field the message refers to" }
+    ],
+    "BAPIEINA": [
+      { "name": "INFO_REC", "type": "CHAR", "length": 10, "description": "Purchasing info record" },
+      { "name": "VENDOR", "type": "CHAR", "length": 10, "description": "Supplier" },
+      { "name": "MATERIAL", "type": "CHAR", "length": 18, "description": "Material" },
+      { "name": "MAT_GRP", "type": "CHAR", "length": 9, "description": "Material group" },
+      { "name": "SHORT_TEXT", "type": "CHAR", "length": 40, "description": "Info record short text" },
+      { "name": "VEND_MAT", "type": "CHAR", "length": 35, "description": "Supplier material number" },
+      { "name": "CREATED_AT", "type": "DATS", "description": "Creation date" }
+    ],
+    "BAPIEINE": [
+      { "name": "INFO_REC", "type": "CHAR", "length": 10, "description": "Purchasing info record" },
+      { "name": "PURCH_ORG", "type": "CHAR", "length": 4, "description": "Purchasing organization" },
+      { "name": "PLANT", "type": "CHAR", "length": 4, "description": "Plant" },
+      { "name": "PUR_GROUP", "type": "CHAR", "length": 3, "description": "Purchasing group" },
+      { "name": "NET_PRICE", "type": "CURR", "length": 11, "decimals": 2, "description": "Net price" },
+      { "name": "CURRENCY", "type": "CUKY", "description": "Currency" },
+      { "name": "PRICE_UNIT", "type": "DEC", "length": 5, "description": "Price unit" },
+      { "name": "ORDERPR_UN", "type": "UNIT", "description": "Order price unit" },
+      { "name": "PLND_DELRY", "type": "DEC", "length": 3, "description": "Planned delivery time in days" }
+    ],
+    "BAPIMEPOHEADER": [
+      { "name": "PO_NUMBER", "type": "CHAR", "length": 10, "description": "Purchase order number (assigned by SAP)" },
+      { "name": "COMP_CODE", "type": "CHAR", "length": 4, "description": "Company code" },
+      { "name": "DOC_TYPE", "type": "CHAR", "length": 4, "description": "Order type, e.g. NB" },
+      { "name": "VENDOR", "type": "CHAR", "length": 10, "description": "Supplier" },
+      { "name": "PURCH_ORG", "type": "CHAR", "length": 4, "description": "Purchasing organization" },
+      { "name": "PUR_GROUP", "type": "CHAR", "length": 3, "description": "Purchasing group" },
+      { "name": "CURRENCY", "type": "CUKY", "description": "Currency" },
+      { "name": "DOC_DATE", "type": "DATS", "description": "Document date" }
+    ],
+    "BAPIMEPOITEM": [
+      { "name": "PO_ITEM", "type": "NUMC", "length": 5, "description": "Item number, e.g. 00010" },
+      { "name": "MATERIAL", "type": "CHAR", "length": 18, "description": "Material" },
+      { "name": "PLANT", "type": "CHAR", "length": 4, "description": "Plant" },
+      { "name": "QUANTITY", "type": "QUAN", "length": 13, "decimals": 3, "description": "Order quantity" },
+      { "name": "PO_UNIT", "type": "UNIT", "description": "Order unit" },
+      { "name": "NET_PRICE", "type": "CURR", "length": 11, "decimals": 2, "description": "Net price per price unit" },
+      { "name": "INFO_REC", "type": "CHAR", "length": 10, "description": "Purchasing info record" }
+    ]
+  },
+  "functionModules": [
+    {
+      "functionModule": "BAPI_INFORECORD_GETLIST",
+      "tool": "list_info_records",
+      "title": "List purchasing info records",
+      "description": "Lists purchasing info records with their purchasing organization data (net price, currency, price unit), filtered by supplier, material, purchasing organization or plant.",
+      "importing": [
+        { "name": "VENDOR", "type": "CHAR", "length": 10, "optional": true, "description": "Supplier" },
+        { "name": "MATERIAL", "type": "CHAR", "length": 18, "optional": true, "description": "Material" },
+        {
+          "name": "PURCH_ORG",
+          "type": "CHAR",
+          "length": 4,
+          "optional": true,
+          "description": "Purchasing organization"
+        },
+        { "name": "PLANT", "type": "CHAR", "length": 4, "optional": true, "description": "Plant" },
+        { "name": "MAX_ROWS", "type": "INT4", "optional": true, "description": "Maximum number of info records" }
+      ],
+      "tables": [
+        { "name": "INFORECORD_GENERAL", "structure": "BAPIEINA", "direction": "out", "description": "General data" },
+        {
+          "name": "INFORECORD_PURCHORG",
+          "structure": "BAPIEINE",
+          "direction": "out",
+          "description": "Purchasing organization data"
+        },
+        { "name": "RETURN", "structure": "BAPIRET2", "direction": "out", "description": "Messages" }
+      ]
+    },
+    {
+      "functionModule": "BAPI_PO_GETDETAIL1",
+      "tool": "get_purchase_order",
+      "title": "Read a purchase order",
+      "description": "Reads the header and items of one purchase order.",
+      "importing": [{ "name": "PURCHASEORDER", "type": "CHAR", "length": 10, "description": "Purchase order number" }],
+      "exporting": [{ "name": "POHEADER", "type": "BAPIMEPOHEADER", "description": "Header data" }],
+      "tables": [
+        { "name": "POITEM", "structure": "BAPIMEPOITEM", "direction": "out", "description": "Items" },
+        { "name": "RETURN", "structure": "BAPIRET2", "direction": "out", "description": "Messages" }
+      ]
+    },
+    {
+      "functionModule": "BAPI_PO_CREATE1",
+      "tool": "create_purchase_order",
+      "title": "Create a purchase order",
+      "description": "Creates a standard purchase order for one supplier. The approver sees the TESTRUN result first; the order is committed with BAPI_TRANSACTION_COMMIT only after approval.",
+      "importing": [
+        { "name": "POHEADER", "type": "BAPIMEPOHEADER", "description": "Header data (leave PO_NUMBER empty)" },
+        { "name": "TESTRUN", "type": "FLAG", "optional": true, "description": "Check only, do not create" }
+      ],
+      "exporting": [
+        { "name": "EXPPURCHASEORDER", "type": "CHAR", "length": 10, "description": "Number of the new purchase order" }
+      ],
+      "tables": [
+        { "name": "POITEM", "structure": "BAPIMEPOITEM", "direction": "in", "optional": false, "description": "Items" },
+        { "name": "RETURN", "structure": "BAPIRET2", "direction": "out", "description": "Messages" }
+      ],
+      "testRun": "TESTRUN",
+      "documentNumber": "EXPPURCHASEORDER"
+    }
+  ]
+}

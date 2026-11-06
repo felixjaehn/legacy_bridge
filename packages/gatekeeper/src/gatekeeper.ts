@@ -35,8 +35,20 @@ export interface GateCall {
   evidence?: Record<string, unknown>;
 }
 
+/**
+ * What the Gatekeeper hands the target when it executes: the intent entry is written and, for writes, the approval
+ * by a different person exists and was consumed. Adapters that must not commit without approval (RFC) check it.
+ */
+export interface GateExecution {
+  correlationId: string;
+  approval?: { id: string; approver: string; secondApprover?: string };
+}
+
 export interface GateTarget {
-  invoke(params: Record<string, unknown>): Promise<{ data: unknown; documentNumber?: string }>;
+  invoke(
+    params: Record<string, unknown>,
+    execution?: GateExecution,
+  ): Promise<{ data: unknown; documentNumber?: string }>;
   dryRun?(params: Record<string, unknown>): Promise<unknown>;
 }
 
@@ -158,7 +170,20 @@ export class Gatekeeper {
         }
       }
       try {
-        const raw = await target.invoke(effectiveParams);
+        // Only a consumed write approval is passed on; reads never look approved to the adapter.
+        const execution: GateExecution = {
+          correlationId,
+          ...(isWrite && approval?.approver
+            ? {
+                approval: {
+                  id: approval.id,
+                  approver: approval.approver,
+                  ...(approval.secondApprover ? { secondApprover: approval.secondApprover } : {}),
+                },
+              }
+            : {}),
+        };
+        const raw = await target.invoke(effectiveParams, execution);
         // Secrets this process loaded never leave it, not even when a legacy system echoes them.
         const res = scrubSecrets(raw);
         const resultSensitivity = call.resultSensitivity ?? {};

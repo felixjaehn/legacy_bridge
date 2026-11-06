@@ -145,6 +145,28 @@ describe('Gatekeeper.execute', () => {
     expect(entries[1]!.result!.responseHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it('hands the target an approval only for approved writes, never for reads (RFC commit gate)', async () => {
+    const { gate, approvals } = setup();
+    const t = target();
+    const pending = await gate.execute(writeCall(), t);
+    if (pending.status !== 'pending') throw new Error('expected pending');
+    // A read that carries a (still pending) approval id must not look approved to the adapter.
+    const read = await gate.execute(
+      { ...writeCall(), classification: 'read', tool: 'inforecord_read', approvalId: pending.approvalId },
+      t,
+    );
+    expect(read.status).not.toBe('ok');
+    const plainRead = await gate.execute({ ...writeCall(), classification: 'read', tool: 'inforecord_read' }, t);
+    expect(plainRead.status).toBe('ok');
+    expect(t.invoke).toHaveBeenLastCalledWith(expect.anything(), { correlationId: plainRead.correlationId });
+    approvals.decide(pending.approvalId, { approver: 'bob', verdict: 'approve' });
+    await gate.execute(writeCall({ approvalId: pending.approvalId }), t);
+    expect(t.invoke).toHaveBeenLastCalledWith(expect.anything(), {
+      correlationId: pending.correlationId,
+      approval: { id: pending.approvalId, approver: 'bob' },
+    });
+  });
+
   it('blocks unknown principals and writes a blocked outcome (Req 3.3)', async () => {
     const { gate, book } = setup();
     const t = target();
@@ -188,7 +210,10 @@ describe('Gatekeeper.execute', () => {
       t,
     );
     expect(retry.status).toBe('ok');
-    expect(t.invoke).toHaveBeenCalledWith({ InfoRecord: '5300000123', Price: '13.05' });
+    expect(t.invoke).toHaveBeenCalledWith(
+      { InfoRecord: '5300000123', Price: '13.05' },
+      { correlationId: first.correlationId, approval: { id: first.approvalId, approver: 'bob' } },
+    );
     const approvalEntry = book.find((e) => e.kind === 'approval' && e.approval?.status === 'approved')[0]!;
     expect(approvalEntry.approval!.corrections).toEqual([{ field: 'Price', proposed: '13.10', approved: '13.05' }]);
 
@@ -330,7 +355,10 @@ describe('Gatekeeper.execute', () => {
           }
           expect(retry.status).toBe('ok');
           const allowedCorrections = Object.fromEntries(Object.entries(corrections ?? {}).filter(([k]) => k in params));
-          expect(t.invoke).toHaveBeenCalledWith({ ...params, ...allowedCorrections });
+          expect(t.invoke).toHaveBeenCalledWith(
+            { ...params, ...allowedCorrections },
+            expect.objectContaining({ approval: expect.objectContaining({ approver: 'bob' }) }),
+          );
         },
       ),
       { numRuns: 40 },

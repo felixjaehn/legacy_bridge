@@ -10,6 +10,7 @@
   "dependencies": {
     "@necro/adapter-copybook": "workspace:*",
     "@necro/adapter-odata": "workspace:*",
+    "@necro/adapter-rfc": "workspace:*",
     "@necro/adapter-soap": "workspace:*",
     "@necro/runtime": "workspace:*"
   }

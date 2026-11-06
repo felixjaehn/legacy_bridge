@@ -315,7 +315,7 @@ describe('threat: confused deputy / token passthrough', () => {
     });
     await client.callTool({ name: 'crm_list_customers', arguments: { city: 'Gloomhaven' } });
     expect(adapter.calls).toHaveLength(1);
-    expect(adapter.calls[0]!.ctx).toEqual({ principal: 'alice' });
+    expect(adapter.calls[0]!.ctx).toEqual({ principal: 'alice', correlationId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(JSON.stringify(adapter.calls)).not.toContain(token);
   });
 });

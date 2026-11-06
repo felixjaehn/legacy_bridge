@@ -1,0 +1,1387 @@
+{
+  "irVersion": "1",
+  "system": {
+    "id": "purchasing",
+    "kind": "rfc",
+    "name": "Ghost SAP Purchasing (RFC)",
+    "description": "Self-authored, SE37-like signatures of purchasing BAPIs served by the Ghost SAP RFC mock. Invented data, not affiliated with SAP SE.",
+    "sourceHash": "3f7fef61d1a361aaeeb5ed070fbecc33a70fe81d5dfc38bd30ebe7db76699473",
+    "sourceFile": "legacy/purchasing.rfc.json"
+  },
+  "types": {
+    "BAPIEINA": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "INFO_REC",
+          "description": "Purchasing info record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "VENDOR",
+          "description": "Supplier",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MATERIAL",
+          "description": "Material",
+          "type": {
+            "kind": "string",
+            "maxLength": 18
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MAT_GRP",
+          "description": "Material group",
+          "type": {
+            "kind": "string",
+            "maxLength": 9
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "SHORT_TEXT",
+          "description": "Info record short text",
+          "type": {
+            "kind": "string",
+            "maxLength": 40
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "VEND_MAT",
+          "description": "Supplier material number",
+          "type": {
+            "kind": "string",
+            "maxLength": 35
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "CREATED_AT",
+          "description": "Creation date",
+          "type": {
+            "kind": "string",
+            "format": "date"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ]
+    },
+    "BAPIEINE": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "INFO_REC",
+          "description": "Purchasing info record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PURCH_ORG",
+          "description": "Purchasing organization",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PLANT",
+          "description": "Plant",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PUR_GROUP",
+          "description": "Purchasing group",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "NET_PRICE",
+          "description": "Net price",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "CURRENCY",
+          "description": "Currency",
+          "type": {
+            "kind": "string",
+            "maxLength": 5
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PRICE_UNIT",
+          "description": "Price unit",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ORDERPR_UN",
+          "description": "Order price unit",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PLND_DELRY",
+          "description": "Planned delivery time in days",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ]
+    },
+    "BAPIRET2": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "TYPE",
+          "description": "Message type: S success, E error, W warning, I info, A abort",
+          "type": {
+            "kind": "string",
+            "maxLength": 1
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ID",
+          "description": "Message class",
+          "type": {
+            "kind": "string",
+            "maxLength": 20
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "NUMBER",
+          "description": "Message number",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MESSAGE",
+          "description": "Message text",
+          "type": {
+            "kind": "string",
+            "maxLength": 220
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PARAMETER",
+          "description": "Parameter the message refers to",
+          "type": {
+            "kind": "string",
+            "maxLength": 32
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "ROW",
+          "description": "Table row the message refers to",
+          "type": {
+            "kind": "integer",
+            "min": -2147483648,
+            "max": 2147483647
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "FIELD",
+          "description": "Field the message refers to",
+          "type": {
+            "kind": "string",
+            "maxLength": 30
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ]
+    },
+    "BAPIMEPOHEADER": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "PO_NUMBER",
+          "description": "Purchase order number (assigned by SAP)",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "COMP_CODE",
+          "description": "Company code",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "DOC_TYPE",
+          "description": "Order type, e.g. NB",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "VENDOR",
+          "description": "Supplier",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PURCH_ORG",
+          "description": "Purchasing organization",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PUR_GROUP",
+          "description": "Purchasing group",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "CURRENCY",
+          "description": "Currency",
+          "type": {
+            "kind": "string",
+            "maxLength": 5
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "DOC_DATE",
+          "description": "Document date",
+          "type": {
+            "kind": "string",
+            "format": "date"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ]
+    },
+    "BAPIMEPOITEM": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "PO_ITEM",
+          "description": "Item number, e.g. 00010",
+          "type": {
+            "kind": "string",
+            "maxLength": 5
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MATERIAL",
+          "description": "Material",
+          "type": {
+            "kind": "string",
+            "maxLength": 18
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PLANT",
+          "description": "Plant",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "QUANTITY",
+          "description": "Order quantity",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PO_UNIT",
+          "description": "Order unit",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "NET_PRICE",
+          "description": "Net price per price unit",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "INFO_REC",
+          "description": "Purchasing info record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ]
+    }
+  },
+  "operations": [
+    {
+      "id": "BAPI_INFORECORD_GETLIST",
+      "toolName": "purchasing_list_info_records",
+      "title": "List purchasing info records",
+      "description": "Lists purchasing info records with their purchasing organization data (net price, currency, price unit), filtered by supplier, material, purchasing organization or plant.",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "VENDOR",
+          "description": "Supplier",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MATERIAL",
+          "description": "Material",
+          "type": {
+            "kind": "string",
+            "maxLength": 18
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PURCH_ORG",
+          "description": "Purchasing organization",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "PLANT",
+          "description": "Plant",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "MAX_ROWS",
+          "description": "Maximum number of info records",
+          "type": {
+            "kind": "integer",
+            "min": -2147483648,
+            "max": 2147483647
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ],
+      "output": {
+        "kind": "object",
+        "fields": [
+          {
+            "name": "INFORECORD_GENERAL",
+            "description": "General data",
+            "type": {
+              "kind": "array",
+              "items": {
+                "kind": "ref",
+                "name": "BAPIEINA"
+              }
+            },
+            "required": false,
+            "key": false,
+            "sensitivity": "internal"
+          },
+          {
+            "name": "INFORECORD_PURCHORG",
+            "description": "Purchasing organization data",
+            "type": {
+              "kind": "array",
+              "items": {
+                "kind": "ref",
+                "name": "BAPIEINE"
+              }
+            },
+            "required": false,
+            "key": false,
+            "sensitivity": "internal"
+          },
+          {
+            "name": "RETURN",
+            "description": "Messages",
+            "type": {
+              "kind": "array",
+              "items": {
+                "kind": "ref",
+                "name": "BAPIRET2"
+              }
+            },
+            "required": false,
+            "key": false,
+            "sensitivity": "internal"
+          }
+        ]
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "rfc",
+        "kind": "call",
+        "functionModule": "BAPI_INFORECORD_GETLIST",
+        "commit": false,
+        "commitFunction": "BAPI_TRANSACTION_COMMIT",
+        "rollbackFunction": "BAPI_TRANSACTION_ROLLBACK",
+        "params": [
+          {
+            "name": "VENDOR",
+            "direction": "importing",
+            "type": {
+              "kind": "CHAR",
+              "length": 10
+            }
+          },
+          {
+            "name": "MATERIAL",
+            "direction": "importing",
+            "type": {
+              "kind": "CHAR",
+              "length": 18
+            }
+          },
+          {
+            "name": "PURCH_ORG",
+            "direction": "importing",
+            "type": {
+              "kind": "CHAR",
+              "length": 4
+            }
+          },
+          {
+            "name": "PLANT",
+            "direction": "importing",
+            "type": {
+              "kind": "CHAR",
+              "length": 4
+            }
+          },
+          {
+            "name": "MAX_ROWS",
+            "direction": "importing",
+            "type": {
+              "kind": "INT4"
+            }
+          },
+          {
+            "name": "INFORECORD_GENERAL",
+            "direction": "tables",
+            "tableDirection": "out",
+            "type": {
+              "kind": "TABLE",
+              "row": {
+                "kind": "STRUCT",
+                "name": "BAPIEINA",
+                "fields": [
+                  {
+                    "name": "INFO_REC",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 10
+                    }
+                  },
+                  {
+                    "name": "VENDOR",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 10
+                    }
+                  },
+                  {
+                    "name": "MATERIAL",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 18
+                    }
+                  },
+                  {
+                    "name": "MAT_GRP",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 9
+                    }
+                  },
+                  {
+                    "name": "SHORT_TEXT",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 40
+                    }
+                  },
+                  {
+                    "name": "VEND_MAT",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 35
+                    }
+                  },
+                  {
+                    "name": "CREATED_AT",
+                    "type": {
+                      "kind": "DATS"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "INFORECORD_PURCHORG",
+            "direction": "tables",
+            "tableDirection": "out",
+            "type": {
+              "kind": "TABLE",
+              "row": {
+                "kind": "STRUCT",
+                "name": "BAPIEINE",
+                "fields": [
+                  {
+                    "name": "INFO_REC",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 10
+                    }
+                  },
+                  {
+                    "name": "PURCH_ORG",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 4
+                    }
+                  },
+                  {
+                    "name": "PLANT",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 4
+                    }
+                  },
+                  {
+                    "name": "PUR_GROUP",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 3
+                    }
+                  },
+                  {
+                    "name": "NET_PRICE",
+                    "type": {
+                      "kind": "CURR",
+                      "length": 11,
+                      "decimals": 2
+                    }
+                  },
+                  {
+                    "name": "CURRENCY",
+                    "type": {
+                      "kind": "CUKY",
+                      "length": 5
+                    }
+                  },
+                  {
+                    "name": "PRICE_UNIT",
+                    "type": {
+                      "kind": "DEC",
+                      "length": 5,
+                      "decimals": 0
+                    }
+                  },
+                  {
+                    "name": "ORDERPR_UN",
+                    "type": {
+                      "kind": "UNIT",
+                      "length": 3
+                    }
+                  },
+                  {
+                    "name": "PLND_DELRY",
+                    "type": {
+                      "kind": "DEC",
+                      "length": 3,
+                      "decimals": 0
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "RETURN",
+            "direction": "tables",
+            "tableDirection": "out",
+            "type": {
+              "kind": "TABLE",
+              "row": {
+                "kind": "STRUCT",
+                "name": "BAPIRET2",
+                "fields": [
+                  {
+                    "name": "TYPE",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 1
+                    }
+                  },
+                  {
+                    "name": "ID",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 20
+                    }
+                  },
+                  {
+                    "name": "NUMBER",
+                    "type": {
+                      "kind": "NUMC",
+                      "length": 3
+                    }
+                  },
+                  {
+                    "name": "MESSAGE",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 220
+                    }
+                  },
+                  {
+                    "name": "PARAMETER",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 32
+                    }
+                  },
+                  {
+                    "name": "ROW",
+                    "type": {
+                      "kind": "INT4"
+                    }
+                  },
+                  {
+                    "name": "FIELD",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 30
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "BAPI_PO_GETDETAIL1",
+      "toolName": "purchasing_get_purchase_order",
+      "title": "Read a purchase order",
+      "description": "Reads the header and items of one purchase order.",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "PURCHASEORDER",
+          "description": "Purchase order number",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ],
+      "output": {
+        "kind": "object",
+        "fields": [
+          {
+            "name": "POHEADER",
+            "description": "Header data",
+            "type": {
+              "kind": "ref",
+              "name": "BAPIMEPOHEADER"
+            },
+            "required": false,
+            "key": false,
+            "sensitivity": "internal"
+          },
+          {
+            "name": "POITEM",
+            "description": "Items",
+            "type": {
+              "kind": "array",
+              "items": {
+                "kind": "ref",
+                "name": "BAPIMEPOITEM"
+              }
+            },
+            "required": false,
+            "key": false,
+            "sensitivity": "internal"
+          },
+          {
+            "name": "RETURN",
+            "description": "Messages",
+            "type": {
+              "kind": "array",
+              "items": {
+                "kind": "ref",
+                "name": "BAPIRET2"
+              }
+            },
+            "required": false,
+            "key": false,
+            "sensitivity": "internal"
+          }
+        ]
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "rfc",
+        "kind": "call",
+        "functionModule": "BAPI_PO_GETDETAIL1",
+        "commit": false,
+        "commitFunction": "BAPI_TRANSACTION_COMMIT",
+        "rollbackFunction": "BAPI_TRANSACTION_ROLLBACK",
+        "params": [
+          {
+            "name": "PURCHASEORDER",
+            "direction": "importing",
+            "type": {
+              "kind": "CHAR",
+              "length": 10
+            }
+          },
+          {
+            "name": "POHEADER",
+            "direction": "exporting",
+            "type": {
+              "kind": "STRUCT",
+              "name": "BAPIMEPOHEADER",
+              "fields": [
+                {
+                  "name": "PO_NUMBER",
+                  "type": {
+                    "kind": "CHAR",
+                    "length": 10
+                  }
+                },
+                {
+                  "name": "COMP_CODE",
+                  "type": {
+                    "kind": "CHAR",
+                    "length": 4
+                  }
+                },
+                {
+                  "name": "DOC_TYPE",
+                  "type": {
+                    "kind": "CHAR",
+                    "length": 4
+                  }
+                },
+                {
+                  "name": "VENDOR",
+                  "type": {
+                    "kind": "CHAR",
+                    "length": 10
+                  }
+                },
+                {
+                  "name": "PURCH_ORG",
+                  "type": {
+                    "kind": "CHAR",
+                    "length": 4
+                  }
+                },
+                {
+                  "name": "PUR_GROUP",
+                  "type": {
+                    "kind": "CHAR",
+                    "length": 3
+                  }
+                },
+                {
+                  "name": "CURRENCY",
+                  "type": {
+                    "kind": "CUKY",
+                    "length": 5
+                  }
+                },
+                {
+                  "name": "DOC_DATE",
+                  "type": {
+                    "kind": "DATS"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "POITEM",
+            "direction": "tables",
+            "tableDirection": "out",
+            "type": {
+              "kind": "TABLE",
+              "row": {
+                "kind": "STRUCT",
+                "name": "BAPIMEPOITEM",
+                "fields": [
+                  {
+                    "name": "PO_ITEM",
+                    "type": {
+                      "kind": "NUMC",
+                      "length": 5
+                    }
+                  },
+                  {
+                    "name": "MATERIAL",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 18
+                    }
+                  },
+                  {
+                    "name": "PLANT",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 4
+                    }
+                  },
+                  {
+                    "name": "QUANTITY",
+                    "type": {
+                      "kind": "QUAN",
+                      "length": 13,
+                      "decimals": 3
+                    }
+                  },
+                  {
+                    "name": "PO_UNIT",
+                    "type": {
+                      "kind": "UNIT",
+                      "length": 3
+                    }
+                  },
+                  {
+                    "name": "NET_PRICE",
+                    "type": {
+                      "kind": "CURR",
+                      "length": 11,
+                      "decimals": 2
+                    }
+                  },
+                  {
+                    "name": "INFO_REC",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 10
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "RETURN",
+            "direction": "tables",
+            "tableDirection": "out",
+            "type": {
+              "kind": "TABLE",
+              "row": {
+                "kind": "STRUCT",
+                "name": "BAPIRET2",
+                "fields": [
+                  {
+                    "name": "TYPE",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 1
+                    }
+                  },
+                  {
+                    "name": "ID",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 20
+                    }
+                  },
+                  {
+                    "name": "NUMBER",
+                    "type": {
+                      "kind": "NUMC",
+                      "length": 3
+                    }
+                  },
+                  {
+                    "name": "MESSAGE",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 220
+                    }
+                  },
+                  {
+                    "name": "PARAMETER",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 32
+                    }
+                  },
+                  {
+                    "name": "ROW",
+                    "type": {
+                      "kind": "INT4"
+                    }
+                  },
+                  {
+                    "name": "FIELD",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 30
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "BAPI_PO_CREATE1",
+      "toolName": "purchasing_create_purchase_order",
+      "title": "Create a purchase order",
+      "description": "Creates a standard purchase order for one supplier. The approver sees the TESTRUN result first; the order is committed with BAPI_TRANSACTION_COMMIT only after approval. Changes data in SAP; committed only after a second person approved it.",
+      "classification": "write",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "POHEADER",
+          "description": "Header data (leave PO_NUMBER empty)",
+          "type": {
+            "kind": "ref",
+            "name": "BAPIMEPOHEADER"
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        },
+        {
+          "name": "POITEM",
+          "description": "Items",
+          "type": {
+            "kind": "array",
+            "items": {
+              "kind": "ref",
+              "name": "BAPIMEPOITEM"
+            }
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal"
+        }
+      ],
+      "output": {
+        "kind": "object",
+        "fields": [
+          {
+            "name": "EXPPURCHASEORDER",
+            "description": "Number of the new purchase order",
+            "type": {
+              "kind": "string",
+              "maxLength": 10
+            },
+            "required": false,
+            "key": false,
+            "sensitivity": "internal"
+          },
+          {
+            "name": "RETURN",
+            "description": "Messages",
+            "type": {
+              "kind": "array",
+              "items": {
+                "kind": "ref",
+                "name": "BAPIRET2"
+              }
+            },
+            "required": false,
+            "key": false,
+            "sensitivity": "internal"
+          }
+        ]
+      },
+      "supportsDryRun": true,
+      "binding": {
+        "protocol": "rfc",
+        "kind": "call",
+        "functionModule": "BAPI_PO_CREATE1",
+        "commit": true,
+        "commitFunction": "BAPI_TRANSACTION_COMMIT",
+        "rollbackFunction": "BAPI_TRANSACTION_ROLLBACK",
+        "testRun": "TESTRUN",
+        "documentNumber": "EXPPURCHASEORDER",
+        "params": [
+          {
+            "name": "POHEADER",
+            "direction": "importing",
+            "type": {
+              "kind": "STRUCT",
+              "name": "BAPIMEPOHEADER",
+              "fields": [
+                {
+                  "name": "PO_NUMBER",
+                  "type": {
+                    "kind": "CHAR",
+                    "length": 10
+                  }
+                },
+                {
+                  "name": "COMP_CODE",
+                  "type": {
+                    "kind": "CHAR",
+                    "length": 4
+                  }
+                },
+                {
+                  "name": "DOC_TYPE",
+                  "type": {
+                    "kind": "CHAR",
+                    "length": 4
+                  }
+                },
+                {
+                  "name": "VENDOR",
+                  "type": {
+                    "kind": "CHAR",
+                    "length": 10
+                  }
+                },
+                {
+                  "name": "PURCH_ORG",
+                  "type": {
+                    "kind": "CHAR",
+                    "length": 4
+                  }
+                },
+                {
+                  "name": "PUR_GROUP",
+                  "type": {
+                    "kind": "CHAR",
+                    "length": 3
+                  }
+                },
+                {
+                  "name": "CURRENCY",
+                  "type": {
+                    "kind": "CUKY",
+                    "length": 5
+                  }
+                },
+                {
+                  "name": "DOC_DATE",
+                  "type": {
+                    "kind": "DATS"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "TESTRUN",
+            "direction": "importing",
+            "type": {
+              "kind": "FLAG"
+            }
+          },
+          {
+            "name": "EXPPURCHASEORDER",
+            "direction": "exporting",
+            "type": {
+              "kind": "CHAR",
+              "length": 10
+            }
+          },
+          {
+            "name": "POITEM",
+            "direction": "tables",
+            "tableDirection": "in",
+            "type": {
+              "kind": "TABLE",
+              "row": {
+                "kind": "STRUCT",
+                "name": "BAPIMEPOITEM",
+                "fields": [
+                  {
+                    "name": "PO_ITEM",
+                    "type": {
+                      "kind": "NUMC",
+                      "length": 5
+                    }
+                  },
+                  {
+                    "name": "MATERIAL",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 18
+                    }
+                  },
+                  {
+                    "name": "PLANT",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 4
+                    }
+                  },
+                  {
+                    "name": "QUANTITY",
+                    "type": {
+                      "kind": "QUAN",
+                      "length": 13,
+                      "decimals": 3
+                    }
+                  },
+                  {
+                    "name": "PO_UNIT",
+                    "type": {
+                      "kind": "UNIT",
+                      "length": 3
+                    }
+                  },
+                  {
+                    "name": "NET_PRICE",
+                    "type": {
+                      "kind": "CURR",
+                      "length": 11,
+                      "decimals": 2
+                    }
+                  },
+                  {
+                    "name": "INFO_REC",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 10
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "name": "RETURN",
+            "direction": "tables",
+            "tableDirection": "out",
+            "type": {
+              "kind": "TABLE",
+              "row": {
+                "kind": "STRUCT",
+                "name": "BAPIRET2",
+                "fields": [
+                  {
+                    "name": "TYPE",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 1
+                    }
+                  },
+                  {
+                    "name": "ID",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 20
+                    }
+                  },
+                  {
+                    "name": "NUMBER",
+                    "type": {
+                      "kind": "NUMC",
+                      "length": 3
+                    }
+                  },
+                  {
+                    "name": "MESSAGE",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 220
+                    }
+                  },
+                  {
+                    "name": "PARAMETER",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 32
+                    }
+                  },
+                  {
+                    "name": "ROW",
+                    "type": {
+                      "kind": "INT4"
+                    }
+                  },
+                  {
+                    "name": "FIELD",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 30
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

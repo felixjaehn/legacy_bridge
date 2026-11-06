@@ -42,8 +42,12 @@ const AUDIT_PARAMS = ['necro_intent', 'necro_approval_id'] as const;
  */
 function makeTarget(op: Operation, adapter: Adapter, ctx: InvokeContext): GateTarget {
   return {
-    invoke: async (params) => {
-      const r = await adapter.invoke(op, params, ctx);
+    invoke: async (params, execution) => {
+      const r = await adapter.invoke(op, params, {
+        ...ctx,
+        ...(execution?.correlationId ? { correlationId: execution.correlationId } : {}),
+        ...(execution?.approval ? { approval: execution.approval } : {}),
+      });
       return {
         data: r.nextCursor ? { items: r.data, nextCursor: r.nextCursor } : r.data,
         ...(r.documentNumber ? { documentNumber: r.documentNumber } : {}),

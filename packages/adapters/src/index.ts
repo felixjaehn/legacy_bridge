@@ -5,6 +5,7 @@
  */
 import { CopybookFileAdapter, type CopybookAdapterConfig } from '@necro/adapter-copybook';
 import { ODataAdapter, type ODataAdapterConfig } from '@necro/adapter-odata';
+import { RfcAdapter, type RfcAdapterConfig } from '@necro/adapter-rfc';
 import { SoapAdapter, type SoapAdapterConfig } from '@necro/adapter-soap';
 import { getSecret, registerAdapter } from '@necro/runtime';
 
@@ -21,4 +22,10 @@ registerAdapter(
 registerAdapter(
   'copybook',
   (ir, cfg, baseDir) => new CopybookFileAdapter(ir, { baseDir, ...(cfg as unknown as CopybookAdapterConfig) }),
+);
+// RFC: the transport module is resolved from the generated server directory; commits need ctx.approval.
+registerAdapter(
+  'rfc',
+  (ir, cfg, baseDir) =>
+    new RfcAdapter(ir, { baseDir, secret: (name) => getSecret(name), ...(cfg as unknown as RfcAdapterConfig) }),
 );

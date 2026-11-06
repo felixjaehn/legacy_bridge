@@ -1,0 +1,18 @@
+{
+  "name": "@necro/adapter-rfc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@necro/ir": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@necro/ghost-sap": "workspace:*",
+    "@necro/runtime": "workspace:*"
+  }
+}

@@ -6,7 +6,8 @@
   "license": "Apache-2.0",
   "description": "Ghost SAP – writable local mock of a purchasing info record OData V2 service (invented data).",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./rfc": "./src/rfc.ts"
   },
   "scripts": {
     "start": "tsx src/main.ts"

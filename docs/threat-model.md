@@ -105,3 +105,18 @@ data under a field name the IR does not mark is not masked, which the Auditor ch
 | Wrong copybook, encoding or record length returns plausible but wrong data (e.g. amounts shifted by a byte) | File size must be a whole number of records, separators are checked, every packed/zoned/binary field is validated; failures name the file, record and setting | `adapter.test.ts` "detects a wrong record length, a wrong encoding and wrong separators"; `codec.test.ts` "reports damaged bytes when reading" |
 | Silent truncation or rounding of amounts (COBOL MOVE semantics) | The codec works on `bigint` and refuses overflow and extra decimals | `codec.test.ts` PBT "decode(encode(v)) == v …"; "refuses values that overflow the picture"; "refuses more decimals than the scale" |
 | Real customer or bank data in the repo (rule 9) | Invented customers only: IBAN country code `XX`, `.example` mail domains, `+99` phone numbers | `mocks/cobol-batch/test/mock.test.ts` "has invented customers including 1000 … with fake bank data only" |
+
+## RFC/BAPI adapter and Ghost SAP over RFC (`packages/adapter-rfc`, task 17)
+
+Security behaviour change: the Gatekeeper now hands the target `{ correlationId, approval }`. `approval` is set only
+for writes, and only after the approval by a different person was consumed (which appends the approval entry to the
+Book of the Dead, fail-closed). The runtime forwards it as `ctx.approval`; reads never receive one.
+
+| Threat | Control | Test |
+| --- | --- | --- |
+| `BAPI_TRANSACTION_COMMIT` runs without a second person (rule 2, `sap.md`) | Gatekeeper passes an approval only after consuming it; the adapter additionally refuses writes without `ctx.approval` or with approver = principal and sends nothing | `packages/adapter-rfc/test/adapter.test.ts` PBT "no BAPI_TRANSACTION_COMMIT without an approval by a different person, over any call sequence"; `packages/gatekeeper/test/gatekeeper.test.ts` "hands the target an approval only for approved writes, never for reads" |
+| A pending approval id on a read makes the adapter believe it was approved | Reads never get an approval in the execution context | same gatekeeper test |
+| The approver does not see what the BAPI would do | The first call runs the BAPI with `TESTRUN = 'X'` and rolls back; the messages go to the approval screen; TESTRUN is hidden from the tool schema | `packages/adapter-rfc/test/guarded.test.ts` "a purchase order waits with the TESTRUN result until a different person approves, then commits once"; `adapter.test.ts` PBT "TESTRUN never mutates Ghost SAP" |
+| A failed BAPI leaves a half-written change or is reported as success | RETURN types E/A/X stop the call, roll back, commit nothing and become a failed outcome with the message text; BAPI and commit share one session that discards uncommitted work on close | `adapter.test.ts` "RETURN type E on a write: rollback, nothing committed"; `guarded.test.ts` "records a RETURN type E after approval as a failed outcome" |
+| One approval commits twice | Approvals are single use (consumed) | `guarded.test.ts` "… commits once" (second call blocked) |
+| SAP NW RFC SDK or credentials in the repo (rules 6, 9) | Only the in-memory Ghost SAP transport is committed; a real transport is a local module, credentials come from `secret` (env or keychain) | design in `.kiro/specs/rfc-adapter/design.md`; submission guard |
