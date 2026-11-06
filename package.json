@@ -7,7 +7,7 @@
   "type": "module",
   "packageManager": "pnpm@10.33.0",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22"
   },
   "scripts": {
     "necro": "tsx packages/cli/src/bin.ts",
@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^20.19.0",
+    "@types/node": "^22.10.0",
     "eslint": "^10.14.0",
     "fast-check": "^4.10.2",
     "prettier": "^3.6.2",

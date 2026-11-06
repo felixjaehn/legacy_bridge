@@ -10,9 +10,9 @@ const root = repoRoot();
 const state = join(root, '.necro');
 for (const d of ['', 'book-of-the-dead', 'keys', 'approvals', 'mocks']) mkdirSync(join(state, d), { recursive: true });
 
-const [major, minor] = process.versions.node.split('.').map(Number);
-if (major! < 20 || (major === 20 && minor! < 19)) {
-  console.error(`Node ${process.versions.node} is too old. Install Node 20.19+ (22 recommended).`);
+const [major] = process.versions.node.split('.').map(Number);
+if (major! < 22) {
+  console.error(`Node ${process.versions.node} is too old. Install Node 22+ (see .nvmrc).`);
   process.exit(1);
 }
 

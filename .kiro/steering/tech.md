@@ -4,7 +4,7 @@ inclusion: always
 
 # Tech stack and rules
 
-- **Runtime:** Node ≥ 20.19, TypeScript strict (ESM, `NodeNext`), pnpm workspaces. Source is run directly with `tsx`;
+- **Runtime:** Node ≥ 22 (`.nvmrc`), TypeScript strict (ESM, `NodeNext`), pnpm workspaces. Source is run directly with `tsx`;
   packages export `src/index.ts` (no build step for libraries).
 - **MCP:** TypeScript SDK **v2** only: `@modelcontextprotocol/server` and `@modelcontextprotocol/client` (2.x).
   - Schemas: `import * as z from 'zod/v4'` and `z.object({...})` for `inputSchema`.
