@@ -42,3 +42,19 @@ are not recognised by the nested dry-run redaction.
 Residual risks: the mail store has no retention job yet (retention is configuration, planned with the auditor view);
 SPF/DKIM results are only as good as the receiving server that writes `Authentication-Results`; lookalike detection
 is a heuristic (edit distance ≤ 2 or the supplier name inside the domain) and shows a reason, it does not block.
+
+## Auditor view (`packages/web` `/audit`, task 12)
+
+| Threat                                                                                | Control                                                                                                                                                  | Test                                                                                      |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Someone rewrites a line of `chain.jsonl` to hide who approved                         | Every page runs `BookOfTheDead.verify()`; the light turns red, links to the first broken line and marks all later entries "unverified" (HTML, CSV, PDF)  | `packages/web/test/audit.test.ts` "tampering a line in the book file turns the light red" |
+| A corrupt line hides the rest of the log                                              | Tolerant reader shows raw text of non-JSON lines and keeps parsing the others                                                                            | same file, "a line that is no longer JSON is shown raw"                                   |
+| Approvers or requesters read or change the audit trail                                | `/audit` and `/api/audit/*` require the `auditor` role (403 otherwise); only GET routes exist; auditors are not approvers                                | same file, "is only for signed-in auditors and offers no way to change anything"          |
+| CSV injection through recorded values (e.g. `=HYPERLINK(...)` in parameters or names) | Every cell is quoted; cells starting with `=`, `+`, `-`, `@`, tab or CR get a leading `'`                                                                | same file, "CSV contains exactly the rows of the filtered cases and defuses formulas"     |
+| The source mail shown to the auditor was swapped after the approval                   | `mailSource` compares the stored mail's SHA-256 with the hash recorded in the approval evidence and says "NO - the stored mail was changed"              | `apps/price-ghost/test/audit.test.ts`                                                     |
+| Mail text or agent words are taken as instructions (rule 4)                           | Mail text only in a section labelled untrusted (`data-untrusted="source-document"`), agent words only under "Agent statements (untrusted)", HTML-escaped | `apps/price-ghost/test/audit.test.ts`, `packages/web/test/audit.test.ts`                  |
+| PII leaks into the chain through the reverse search                                   | The mail text comes from the mail store via the resolver, never from the Book of the Dead; the chain still holds no mail text                            | `apps/price-ghost/test/audit.test.ts` "Still no mail text in the chain"                   |
+
+Residual risks: the view checks the chain hashes and the anchors' hashes, but not the anchor signatures (that needs
+the public key, which the web process does not load; `necro verify` does). Mail text is personal data and is visible
+to auditors; access is limited to the `auditor` role.

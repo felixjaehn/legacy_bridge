@@ -7,12 +7,13 @@ import { SEED_USERS, UserDirectory, hashPassword, verifyPassword } from '../src/
 const file = () => join(mkdtempSync(join(tmpdir(), 'users-')), 'users.json');
 
 describe('demo users', () => {
-  it('seeds invented demo users with one requester and two approvers', () => {
+  it('seeds invented demo users: one requester, two approvers and one read-only auditor', () => {
     const f = file();
     const dir = UserDirectory.open(f);
-    expect(dir.all().map((u) => u.id)).toEqual(['alice', 'bob', 'carol']);
+    expect(dir.all().map((u) => u.id)).toEqual(['alice', 'bob', 'carol', 'erin']);
     expect(dir.get('alice')!.roles).toEqual(['requester']);
     expect(dir.get('bob')!.roles).toContain('approver');
+    expect(dir.get('erin')!.roles).toEqual(['auditor']);
     expect(JSON.parse(readFileSync(f, 'utf8'))).toEqual(SEED_USERS);
     expect(statSync(f).mode & 0o077).toBe(0);
   });

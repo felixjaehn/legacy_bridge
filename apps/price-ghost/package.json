@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Price Ghost – supplier price mail to approved SAP price condition, built on Necro-Bridge.",
+  "description": "Price Ghost \u2013 supplier price mail to approved SAP price condition, built on Necro-Bridge.",
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts"
@@ -26,6 +26,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.4.0"
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@necro/ui-kit": "workspace:*"
   }
 }

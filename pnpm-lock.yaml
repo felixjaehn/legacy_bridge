@@ -92,6 +92,9 @@ importers:
       '@modelcontextprotocol/client':
         specifier: ^2.4.0
         version: 2.4.0
+      '@necro/ui-kit':
+        specifier: workspace:*
+        version: link:../../packages/ui-kit
 
   mocks/ghost-sap:
     dependencies:

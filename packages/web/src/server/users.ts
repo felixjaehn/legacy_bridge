@@ -2,7 +2,9 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export type Role = 'requester' | 'approver';
+export type Role = 'requester' | 'approver' | 'auditor';
+
+const ROLES: readonly Role[] = ['requester', 'approver', 'auditor'];
 
 /** A local demo user. `id` is the pseudonymous principal id that also appears in the Book of the Dead. */
 export interface DemoUser {
@@ -13,11 +15,12 @@ export interface DemoUser {
   passwordHash?: string;
 }
 
-/** Invented demo users. alice requests changes through the agent; bob and carol approve. */
+/** Invented demo users. alice requests changes through the agent; bob and carol approve; erin audits (read-only). */
 export const SEED_USERS: readonly DemoUser[] = [
   { id: 'alice', displayName: 'Alice (procurement clerk, requester)', roles: ['requester'] },
   { id: 'bob', displayName: 'Bob (purchasing lead, approver)', roles: ['approver'] },
   { id: 'carol', displayName: 'Carol (controller, second approver)', roles: ['approver'] },
+  { id: 'erin', displayName: 'Erin (internal audit, read-only)', roles: ['auditor'] },
 ];
 
 const ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
@@ -41,7 +44,7 @@ function parseUsers(json: unknown, file: string): DemoUser[] {
     const r = u as Partial<DemoUser>;
     if (typeof r.id !== 'string' || !ID_RE.test(r.id))
       throw new Error(`User ${i + 1} in ${file} needs an id of lowercase letters, digits, ".", "_" or "-".`);
-    const roles = Array.isArray(r.roles) ? r.roles.filter((x): x is Role => x === 'requester' || x === 'approver') : [];
+    const roles = Array.isArray(r.roles) ? r.roles.filter((x): x is Role => ROLES.includes(x)) : [];
     return {
       id: r.id,
       displayName: typeof r.displayName === 'string' ? r.displayName : r.id,

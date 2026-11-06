@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import { BookOfTheDead } from '@necro/book-of-the-dead';
 import type { Approval } from '@necro/gatekeeper';
 import { hostProblem, type NecroEnvironment } from '@necro/runtime';
 import { Hono, type Context } from 'hono';
@@ -6,10 +7,23 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { html } from 'hono/html';
 import type { JSX } from 'hono/jsx/jsx-runtime';
 import { APP_CSS, APPROVE_JS } from './assets.ts';
+import { AuditCasePage, AuditHomePage, AuditLinePage } from './audit-pages.tsx';
+import {
+  buildCases,
+  caseSources,
+  chainStatus,
+  matches,
+  parseFilter,
+  readChain,
+  reportLines,
+  toCsv,
+  type SourceResolver,
+} from './audit.ts';
 import { decideApproval, type DecisionResult } from './decide.ts';
 import { ApprovalPage, ListPage, LoginPage, NotFoundPage } from './pages.tsx';
 import { SESSION_COOKIE, SessionStore, sameOrigin, tokensEqual, type Session } from './sessions.ts';
 import { UserDirectory, type DemoUser } from './users.ts';
+import { renderPdf } from './pdf.ts';
 import { approvalView, parseFormValue } from './view.ts';
 
 export interface ApprovalAppOptions {
@@ -20,13 +34,16 @@ export interface ApprovalAppOptions {
   /** Host names accepted in Host/Origin (DNS-rebinding protection). Default localhost, 127.0.0.1, [::1]. */
   allowedHosts?: string[];
   sessionTtlMs?: number;
+  /** Resolves the source document of an approval for the auditor view (e.g. Price Ghost's stored mail). */
+  sources?: SourceResolver;
 }
 
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; " +
   "form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
-const NEXT_RE = /^\/(approvals|approve\/[0-9a-f-]{36})$/;
+const NEXT_RE = /^\/(approvals|approve\/[0-9a-f-]{36}|audit|audit\/case\/[A-Za-z0-9._:-]{1,100}|audit\/line\/\d{1,9})$/;
+const CORRELATION_RE = /^[A-Za-z0-9._:-]{1,100}$/;
 const safeNext = (next: unknown) => (typeof next === 'string' && NEXT_RE.test(next) ? next : '/approvals');
 
 interface Signed {
@@ -44,6 +61,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   const hosts = o.allowedHosts ?? ['localhost', '127.0.0.1', '[::1]'];
   const app = new Hono();
 
+  const book = BookOfTheDead.open(o.env.paths.book, { readOnly: true });
   const page = (c: Context, el: JSX.Element, status: 200 | 400 | 403 | 404 | 409 | 500 = 200) =>
     c.html(html`<!doctype html>${el}`, status);
 
@@ -164,6 +182,227 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
       <ApprovalPage view={visible(current)} user={s.user} csrf={s.session.csrf} error={result.message} />,
       result.status,
     );
+  });
+
+  // Auditor view: read-only (GET only), users with the auditor role.
+  const auditor = (c: Context): Signed | { denied: Response | Promise<Response> } => {
+    const s = signedIn(c);
+    if (!s)
+      return {
+        denied: c.req.path.startsWith('/api/')
+          ? c.json({ error: 'Not signed in. POST /login first.' }, 401)
+          : toLogin(c),
+      };
+    if (!s.user.roles.includes('auditor')) {
+      const message = `${s.user.id} is not an auditor. Ask an administrator for the auditor role in users.json.`;
+      return {
+        denied: c.req.path.startsWith('/api/')
+          ? c.json({ error: message }, 403)
+          : page(c, <NotFoundPage user={s.user} csrf={s.session.csrf} title="Not allowed" message={message} />, 403),
+      };
+    }
+    return s;
+  };
+
+  /** Fresh snapshot of the chain on every request (the MCP server appends from another process). */
+  const snapshot = () => {
+    const lines = readChain(book);
+    const status = chainStatus(book, lines);
+    const cases = buildCases(lines, status).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    return { lines, status, cases };
+  };
+
+  const query = (c: Context) => parseFilter(c.req.query());
+
+  app.get('/audit', (c) => {
+    const s = auditor(c);
+    if ('denied' in s) return s.denied;
+    const { status, cases } = snapshot();
+    const filter = query(c);
+    const options = {
+      person: [...new Set(cases.flatMap((x) => x.people))].sort(),
+      system: [...new Set(cases.flatMap((x) => x.systems))].sort(),
+      tool: [...new Set(cases.flatMap((x) => x.tools))].sort(),
+      policy: [...new Set(cases.flatMap((x) => x.policies))].sort(),
+    };
+    return page(
+      c,
+      <AuditHomePage
+        user={s.user}
+        csrf={s.session.csrf}
+        status={status}
+        cases={cases.filter((x) => matches(x, filter))}
+        total={cases.length}
+        filter={filter}
+        options={options}
+      />,
+    );
+  });
+
+  app.get('/audit/search', (c) => {
+    const s = auditor(c);
+    if ('denied' in s) return s.denied;
+    const doc = query(c).doc;
+    const { status, cases } = snapshot();
+    const found = doc ? cases.filter((x) => x.documentNumbers.includes(doc)) : [];
+    if (found.length === 1) return c.redirect(`/audit/case/${encodeURIComponent(found[0]!.correlationId)}#source`, 303);
+    const message = !doc
+      ? 'Enter a document number.'
+      : found.length
+        ? `${found.length} cases carry document number ${doc}. Pick one below.`
+        : `No case has document number ${doc}. Check the number in the target system and try again.`;
+    return page(
+      c,
+      <AuditHomePage
+        user={s.user}
+        csrf={s.session.csrf}
+        status={status}
+        cases={found}
+        total={cases.length}
+        filter={doc ? { doc } : {}}
+        options={{ person: [], system: [], tool: [], policy: [] }}
+        message={message}
+      />,
+      found.length ? 200 : 404,
+    );
+  });
+
+  app.get('/audit/case/:id', (c) => {
+    const s = auditor(c);
+    if ('denied' in s) return s.denied;
+    const id = c.req.param('id');
+    const { status, cases } = snapshot();
+    const found = CORRELATION_RE.test(id) ? cases.find((x) => x.correlationId === id) : undefined;
+    if (!found)
+      return page(
+        c,
+        <NotFoundPage
+          user={s.user}
+          csrf={s.session.csrf}
+          title="Case not found"
+          message={`No case ${id} in the Book of the Dead.`}
+        />,
+        404,
+      );
+    return page(
+      c,
+      <AuditCasePage
+        user={s.user}
+        csrf={s.session.csrf}
+        status={status}
+        c={found}
+        sources={caseSources(found, store, o.sources)}
+      />,
+    );
+  });
+
+  app.get('/audit/line/:n', (c) => {
+    const s = auditor(c);
+    if ('denied' in s) return s.denied;
+    const n = Number(c.req.param('n'));
+    const { lines, status } = snapshot();
+    const line = Number.isInteger(n) ? lines.find((l) => l.line === n) : undefined;
+    if (!line)
+      return page(
+        c,
+        <NotFoundPage
+          user={s.user}
+          csrf={s.session.csrf}
+          title="Line not found"
+          message={`The chain file has no line ${c.req.param('n')}.`}
+        />,
+        404,
+      );
+    return page(c, <AuditLinePage user={s.user} csrf={s.session.csrf} status={status} line={line} />);
+  });
+
+  const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
+
+  app.get('/audit/export.csv', (c) => {
+    const s = auditor(c);
+    if ('denied' in s) return s.denied;
+    const filter = query(c);
+    const { cases } = snapshot();
+    return c.body(toCsv(cases.filter((x) => matches(x, filter))), 200, {
+      'content-type': 'text/csv; charset=utf-8',
+      'content-disposition': `attachment; filename="necro-audit-${stamp()}.csv"`,
+    });
+  });
+
+  app.get('/audit/export.pdf', (c) => {
+    const s = auditor(c);
+    if ('denied' in s) return s.denied;
+    const filter = query(c);
+    const { cases, status } = snapshot();
+    const lines = reportLines({
+      cases: cases.filter((x) => matches(x, filter)),
+      status,
+      filter,
+      generatedAt: new Date().toISOString(),
+    });
+    const pdf = renderPdf(lines, { title: `Necro-Bridge audit report (exported by ${s.user.id})` });
+    return c.body(new Uint8Array(pdf), 200, {
+      'content-type': 'application/pdf',
+      'content-disposition': `attachment; filename="necro-audit-${stamp()}.pdf"`,
+    });
+  });
+
+  app.get('/api/audit/chain', (c) => {
+    const s = auditor(c);
+    if ('denied' in s) return s.denied;
+    const { status } = snapshot();
+    return c.json({
+      light: status.light,
+      message: status.message,
+      brokenLine: status.brokenLine ?? null,
+      verify: status.verify,
+    });
+  });
+
+  const caseJson = (x: ReturnType<typeof snapshot>['cases'][number]) => ({
+    correlationId: x.correlationId,
+    startedAt: x.startedAt,
+    principal: x.principal,
+    people: x.people,
+    systems: x.systems,
+    tools: x.tools,
+    policies: x.policies,
+    documentNumbers: x.documentNumbers,
+    approvalIds: x.approvalIds,
+    lastResult: x.lastResult,
+    untrusted: x.untrusted,
+  });
+
+  app.get('/api/audit/cases', (c) => {
+    const s = auditor(c);
+    if ('denied' in s) return s.denied;
+    const filter = query(c);
+    return c.json({
+      cases: snapshot()
+        .cases.filter((x) => matches(x, filter))
+        .map(caseJson),
+    });
+  });
+
+  app.get('/api/audit/search', (c) => {
+    const s = auditor(c);
+    if ('denied' in s) return s.denied;
+    const doc = query(c).doc;
+    if (!doc) return c.json({ error: 'Add ?doc=<document number>.' }, 400);
+    const found = snapshot().cases.filter((x) => x.documentNumbers.includes(doc));
+    if (!found.length)
+      return c.json({ error: `No case has document number ${doc}. Check the number in the target system.` }, 404);
+    return c.json({
+      cases: found.map((x) => ({
+        ...caseJson(x),
+        entries: x.entries.map(({ line, untrusted, ...e }) => ({ ...e, line, untrusted })),
+        sources: caseSources(x, store, o.sources).map((cs) => ({
+          approvalId: cs.approval.id,
+          approvalStatus: cs.approval.status,
+          ...(cs.source ? { source: cs.source } : {}),
+        })),
+      })),
+    });
   });
 
   // JSON API (used by scripts and tests; the HTML form above works without JavaScript).

@@ -6,7 +6,7 @@ import { createMcpHandler } from '@modelcontextprotocol/server';
 import { createGhostSap } from '@necro/ghost-sap';
 import type { Identity } from '@necro/runtime';
 import { createApprovalApp } from '@necro/web';
-import { APP_DIR, createPriceGhost } from '../src/index.ts';
+import { APP_DIR, createPriceGhost, mailSource } from '../src/index.ts';
 
 export const TODAY = '2026-11-06';
 export const BASE = 'http://localhost:4747';
@@ -37,7 +37,7 @@ export function setup() {
     fetch: ((u: RequestInfo | URL, i?: RequestInit) => ghost.app.fetch(new Request(u, i))) as typeof fetch,
     today: () => TODAY,
   });
-  const web = createApprovalApp({ env: pg.env, devLogin: true });
+  const web = createApprovalApp({ env: pg.env, devLogin: true, sources: mailSource(pg.mails) });
   return { home, ghost, pg, web };
 }
 

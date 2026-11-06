@@ -1,0 +1,271 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { all, checkHtml, parseHtml, textContent } from '@necro/ui-kit';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { csvCell, renderPdf } from '../src/index.ts';
+import {
+  BASE,
+  PRICE_PARAMS,
+  decide,
+  getPage,
+  login,
+  postForm,
+  priceEvidence,
+  recordingTarget,
+  requestApproval,
+  setup,
+} from './helpers.ts';
+
+/** Three cases: A approved by bob and executed (document REC-1), B rejected by carol, C blocked (mallory). */
+async function auditSetup() {
+  const s = setup();
+  const rec = recordingTarget();
+  const a = await requestApproval(s.env, rec.target, PRICE_PARAMS, {
+    evidence: priceEvidence(),
+    intent: 'Supplier announced a new price.',
+  });
+  const b = await requestApproval(s.env, rec.target, { message: 'second change' });
+  const bob = await login(s.app, 'bob');
+  const carol = await login(s.app, 'carol');
+  expect((await postForm(s.app, bob, a, { verdict: 'approve' })).status).toBe(303);
+  expect((await postForm(s.app, carol, b, { verdict: 'reject', reason: 'duplicate' })).status).toBe(303);
+  const done = await s.env.gatekeeper.execute(
+    {
+      principal: { id: 'alice', groups: ['clerks'] },
+      system: 'echo',
+      tool: 'echo_store_message',
+      classification: 'write',
+      params: {},
+      approvalId: a,
+    },
+    rec.target,
+  );
+  if (done.status !== 'ok') throw new Error(JSON.stringify(done));
+  const blocked = await s.env.gatekeeper.execute(
+    {
+      principal: { id: 'mallory', groups: [] },
+      system: 'echo',
+      tool: 'echo_store_message',
+      classification: 'write',
+      params: { message: '=HYPERLINK("http://evil.example")' },
+    },
+    rec.target,
+  );
+  expect(blocked.status).toBe('blocked');
+  const erin = await login(s.app, 'erin');
+  return { ...s, ...rec, a, b, bob, carol, erin, caseA: done.correlationId, caseC: blocked.correlationId };
+}
+
+type Cases = { cases: Array<{ correlationId: string; people: string[]; documentNumbers: string[] }> };
+
+describe('auditor view – access (task 12)', () => {
+  it('is only for signed-in auditors and offers no way to change anything', async () => {
+    const s = await auditSetup();
+    const anon = await s.app.request(`${BASE}/audit`);
+    expect(anon.status).toBe(303);
+    expect(anon.headers.get('location')).toBe('/login?next=%2Faudit');
+    const bobView = await getPage(s.app, s.bob, '/audit');
+    expect(bobView.status).toBe(403);
+    expect(bobView.html).toContain('bob is not an auditor.');
+    expect((await s.app.request(`${BASE}/api/audit/cases`, { headers: { cookie: s.bob.cookie } })).status).toBe(403);
+    expect((await getPage(s.app, s.erin, '/audit')).status).toBe(200);
+    // Read-only: no POST routes under /audit, and auditors cannot decide approvals.
+    const post = await s.app.request(`${BASE}/audit`, {
+      method: 'POST',
+      headers: { cookie: s.erin.cookie, origin: BASE },
+    });
+    expect(post.status).toBe(404);
+    const other = await requestApproval(s.env, s.target, { message: 'x' });
+    expect((await decide(s.app, s.erin, other, { verdict: 'approve' })).status).toBe(403);
+  });
+});
+
+describe('auditor view – timeline, chain light, filters (task 12)', () => {
+  it('shows a green chain and one timeline per case: intent, approval, outcome', async () => {
+    const s = await auditSetup();
+    const home = await getPage(s.app, s.erin, '/audit');
+    expect(home.html).toContain('data-chain-light="green"');
+    expect(home.html).toContain('data-case-count="3"');
+    const page = await getPage(s.app, s.erin, `/audit/case/${s.caseA}`);
+    expect(page.status).toBe(200);
+    const kinds = all(parseHtml(page.html), (e) => e.tag === 'tr' && !!e.attrs['data-kind']).map(
+      (e) => e.attrs['data-kind'],
+    );
+    expect(kinds).toEqual(['intent', 'approval', 'outcome', 'approval', 'intent', 'approval', 'outcome']);
+    expect(page.html).toContain('data-document="REC-1"');
+    expect(page.html).toMatch(/approved by bob/);
+    // The agent's words only as labelled untrusted data.
+    expect(page.html).toContain('<h2 id="intent-heading">Agent statements (untrusted)</h2>');
+    // Without a resolver the source reference from the approval evidence is shown.
+    expect(page.html).toContain('Source mail mail-0123456789abcdef');
+  });
+
+  it('filters by person, system, tool and policy', async () => {
+    const s = await auditSetup();
+    const get = async (q: string) =>
+      (
+        (await (
+          await s.app.request(`${BASE}/api/audit/cases?${q}`, { headers: { cookie: s.erin.cookie } })
+        ).json()) as Cases
+      ).cases;
+    expect(await get('')).toHaveLength(3);
+    expect((await get('person=bob')).map((c) => c.correlationId)).toEqual([s.caseA]);
+    expect(await get('person=carol')).toHaveLength(1);
+    expect((await get('person=mallory')).map((c) => c.correlationId)).toEqual([s.caseC]);
+    expect(await get('system=echo&tool=echo_store_message')).toHaveLength(3);
+    expect(await get('system=nowhere')).toHaveLength(0);
+    // Only the executed write was allowed by clerks-write; denials name the forbidding base policies instead.
+    expect((await get('policy=clerks-write')).map((c) => c.correlationId)).toEqual([s.caseA]);
+    expect(await get('person=bob&policy=clerks-write')).toHaveLength(1);
+    const html = (await getPage(s.app, s.erin, '/audit?person=bob')).html;
+    expect(html).toContain('data-case-count="1"');
+    expect(html).toContain('<option value="bob" selected="">bob</option>');
+  });
+
+  it('reverse search: document number -> case -> source', async () => {
+    const s = await auditSetup();
+    const r = await s.app.request(`${BASE}/audit/search?doc=REC-1`, { headers: { cookie: s.erin.cookie } });
+    expect(r.status).toBe(303);
+    expect(r.headers.get('location')).toBe(`/audit/case/${s.caseA}#source`);
+    const missing = await getPage(s.app, s.erin, '/audit/search?doc=NOPE-9');
+    expect(missing.status).toBe(404);
+    expect(missing.html).toContain('No case has document number NOPE-9.');
+    const api = (await (
+      await s.app.request(`${BASE}/api/audit/search?doc=REC-1`, { headers: { cookie: s.erin.cookie } })
+    ).json()) as { cases: Array<{ correlationId: string; sources: Array<{ source: { id: string } }> }> };
+    expect(api.cases[0]!.correlationId).toBe(s.caseA);
+    expect(api.cases[0]!.sources[0]!.source.id).toBe('mail-0123456789abcdef');
+  });
+});
+
+describe('auditor view – exports (task 12)', () => {
+  it('CSV contains exactly the rows of the filtered cases and defuses formulas', async () => {
+    const s = await auditSetup();
+    const res = await s.app.request(`${BASE}/audit/export.csv?person=mallory`, { headers: { cookie: s.erin.cookie } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/csv');
+    expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="necro-audit-.*\.csv"$/);
+    const rows = (await res.text()).trimEnd().split('\r\n');
+    expect(rows[0]).toMatch(/^"seq","ts","correlationId","kind","principal"/);
+    const body = rows.slice(1);
+    expect(body.length).toBeGreaterThan(0);
+    expect(body.every((r) => r.includes(`"${s.caseC}"`))).toBe(true);
+    expect(body.join('\n')).toContain('"mallory"');
+    expect(body.join('\n')).not.toContain(s.caseA);
+
+    const allRows = (
+      await (await s.app.request(`${BASE}/audit/export.csv`, { headers: { cookie: s.erin.cookie } })).text()
+    )
+      .trimEnd()
+      .split('\r\n');
+    expect(allRows.length - 1).toBe(s.env.book.entries().length);
+    expect(csvCell('=1+1')).toBe(`"'=1+1"`);
+    expect(csvCell('say "boo"')).toBe('"say ""boo"""');
+  });
+
+  it('PDF export is a PDF 1.4 file with the cases', async () => {
+    const s = await auditSetup();
+    const res = await s.app.request(`${BASE}/audit/export.pdf?doc=REC-1`, { headers: { cookie: s.erin.cookie } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/pdf');
+    const pdf = Buffer.from(await res.arrayBuffer()).toString('latin1');
+    expect(pdf.startsWith('%PDF-1.4')).toBe(true);
+    expect(pdf.trimEnd().endsWith('%%EOF')).toBe(true);
+    expect(pdf).toContain(`Case ${s.caseA}`);
+    expect(pdf).toContain('doc REC-1');
+    expect(pdf).not.toContain(s.caseC);
+    expectValidXref(pdf);
+  });
+});
+
+/** Every xref offset must point at "<n> 0 obj" and startxref at "xref". */
+function expectValidXref(pdf: string) {
+  const start = Number(/startxref\n(\d+)\n%%EOF/.exec(pdf)![1]);
+  expect(pdf.slice(start, start + 4)).toBe('xref');
+  const [, count] = /^xref\n0 (\d+)\n/.exec(pdf.slice(start))!;
+  const entries = pdf
+    .slice(start)
+    .split('\n')
+    .slice(3, 3 + Number(count) - 1);
+  entries.forEach((e, i) => {
+    const off = Number(e.slice(0, 10));
+    expect(pdf.slice(off, off + `${i + 1} 0 obj`.length)).toBe(`${i + 1} 0 obj`);
+  });
+  for (const m of pdf.matchAll(/<< \/Length (\d+) >>\nstream\n/g)) {
+    const at = m.index + m[0].length;
+    expect(pdf.slice(at + Number(m[1]), at + Number(m[1]) + '\nendstream'.length)).toBe('\nendstream');
+  }
+}
+
+describe('PDF writer', () => {
+  it('PBT: offsets and stream lengths are correct for arbitrary text, pages and unicode', () => {
+    fc.assert(
+      fc.property(fc.array(fc.string({ unit: 'binary', maxLength: 300 }), { maxLength: 150 }), (lines) => {
+        const pdf = renderPdf(lines, { title: 'T (x) \\ y' }).toString('latin1');
+        expect(pdf.startsWith('%PDF-1.4\n')).toBe(true);
+        expectValidXref(pdf);
+      }),
+      { numRuns: 60 },
+    );
+  });
+});
+
+describe('auditor view – tampering (task 12)', () => {
+  it('tampering a line in the book file turns the light red and links to the broken entry', async () => {
+    const s = await auditSetup();
+    const file = s.env.book.file;
+    const lines = readFileSync(file, 'utf8').split('\n');
+    const target = lines.findIndex((l) => l.includes('"approver":"bob"'));
+    expect(target).toBeGreaterThan(0);
+    lines[target] = lines[target]!.replace('"approver":"bob"', '"approver":"eve"');
+    writeFileSync(file, lines.join('\n'));
+
+    const home = await getPage(s.app, s.erin, '/audit');
+    expect(home.html).toContain('data-chain-light="red"');
+    const link = all(parseHtml(home.html), (e) => e.tag === 'a' && e.attrs['data-jump'] === 'first-broken')[0]!;
+    expect(link.attrs.href).toBe(`/audit/line/${target + 1}`);
+    expect(textContent(link)).toBe(`Jump to the first broken entry (line ${target + 1})`);
+
+    const line = await getPage(s.app, s.erin, link.attrs.href!);
+    expect(line.status).toBe(200);
+    expect(line.html).toContain('data-first-broken=""');
+    expect(line.html).toContain('hash does not match entry content (modified)');
+    expect(line.html).toContain('&quot;approver&quot;:&quot;eve&quot;');
+
+    const kase = await getPage(s.app, s.erin, `/audit/case/${s.caseA}`);
+    expect(kase.html).toContain('This case contains entries at or after the first chain break.');
+    expect(kase.html).toContain('class="after-break"');
+
+    const chain = (await (
+      await s.app.request(`${BASE}/api/audit/chain`, { headers: { cookie: s.erin.cookie } })
+    ).json()) as { light: string; brokenLine: number };
+    expect(chain).toMatchObject({ light: 'red', brokenLine: target + 1 });
+  });
+
+  it('a line that is no longer JSON is shown raw and still reported', async () => {
+    const s = await auditSetup();
+    const lines = readFileSync(s.env.book.file, 'utf8').split('\n');
+    lines[2] = '{"broken": <script>';
+    writeFileSync(s.env.book.file, lines.join('\n'));
+    const home = await getPage(s.app, s.erin, '/audit');
+    expect(home.html).toContain('data-chain-light="red"');
+    const line = await getPage(s.app, s.erin, '/audit/line/3');
+    expect(line.html).toContain('{&quot;broken&quot;: &lt;script&gt;');
+    expect(line.html).toContain('This line is not valid JSON');
+  });
+});
+
+describe('auditor view – accessibility (task 12)', () => {
+  it('the static a11y checker reports zero findings on every audit screen', async () => {
+    const s = await auditSetup();
+    const pages = [
+      '/audit',
+      '/audit?person=bob&policy=clerks-write',
+      `/audit/case/${s.caseA}`,
+      `/audit/case/${s.caseC}`,
+      '/audit/line/1',
+      '/audit/search?doc=NOPE',
+    ];
+    for (const p of pages) expect(checkHtml((await getPage(s.app, s.erin, p)).html), p).toEqual([]);
+  });
+});

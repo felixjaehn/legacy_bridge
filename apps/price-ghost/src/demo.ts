@@ -10,7 +10,8 @@ import { pathToFileURL } from 'node:url';
 import { serve } from '@hono/node-server';
 import { SERVICE_PATH, createGhostSap } from '@necro/ghost-sap';
 import { NecroEnvironment, TokenRegistry, createHttpFetch, necroHome } from '@necro/runtime';
-import { createApprovalApp } from '@necro/web';
+import { createApprovalApp, type SourceResolver } from '@necro/web';
+import { mailSource } from './audit.ts';
 import { APP_SYSTEM, createPriceGhost } from './server.ts';
 
 export const MCP_AUDIENCE = `necro:${APP_SYSTEM}`;
@@ -55,8 +56,14 @@ export async function startDemo(o: DemoOptions = {}): Promise<Demo> {
   });
   const sap = await listen(ghost.app.fetch, o.ports?.sap ?? 4710);
 
+  const webPort = o.ports?.web ?? 4747;
   const webEnv = NecroEnvironment.open({ home, policies: [], approvalBaseUrl: 'http://localhost' });
-  const web = await listen(createApprovalApp({ env: webEnv, devLogin: true }).fetch, o.ports?.web ?? 4747);
+  // The approval URL needs the real port, so Price Ghost is created after the web server is listening.
+  let resolveSource: SourceResolver = () => undefined;
+  const web = await listen(
+    createApprovalApp({ env: webEnv, devLogin: true, sources: (a) => resolveSource(a) }).fetch,
+    webPort,
+  );
   const webUrl = `http://localhost:${web.port}`;
 
   const pg = createPriceGhost({
@@ -65,6 +72,7 @@ export async function startDemo(o: DemoOptions = {}): Promise<Demo> {
     approvalBaseUrl: webUrl,
     ...(o.today ? { today: () => o.today! } : {}),
   });
+  resolveSource = mailSource(pg.mails);
   const tokens = new TokenRegistry(pg.env.paths.tokens);
   const token = tokens.issue({
     audience: MCP_AUDIENCE,
@@ -94,7 +102,7 @@ export async function startDemo(o: DemoOptions = {}): Promise<Demo> {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const d = await startDemo();
   console.error(`👻 Ghost SAP        ${d.sapUrl}${SERVICE_PATH}  ·  retro UI ${d.sapUrl}/ui`);
-  console.error(`🕯  Approval screen  ${d.webUrl}/approvals  (sign in as bob or carol)`);
+  console.error(`🕯  Approval screen  ${d.webUrl}/approvals  (sign in as bob or carol; audit as erin at /audit)`);
   console.error(`💸 Price Ghost MCP  ${d.mcpUrl}  (audience ${MCP_AUDIENCE}, principal alice)`);
   console.error(`   Bearer token for alice (shown once): ${d.token}`);
   console.error(`   State in ${d.home}. Sample mails: apps/price-ghost/samples/*.eml. Stop with Ctrl+C.`);
