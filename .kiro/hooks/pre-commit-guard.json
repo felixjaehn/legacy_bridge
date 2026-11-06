@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "pre-commit-guard",
+      "description": "Before any git commit: scan for secrets, SAP originals / RFC SDK, and make sure .kiro is not gitignored. Exit 2 blocks the commit.",
+      "trigger": "PreToolUse",
+      "matcher": "[Ss]hell|[Bb]ash|[Ee]xecute|[Cc]ommand",
+      "action": {
+        "type": "command",
+        "command": "pnpm -s exec tsx scripts/hooks/kiro-hook.ts pre-commit-guard"
+      }
+    }
+  ]
+}

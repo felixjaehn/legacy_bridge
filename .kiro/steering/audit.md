@@ -1,0 +1,19 @@
+---
+inclusion: always
+---
+
+# Audit rules (Book of the Dead)
+
+- **No log entry, no action.** Every tool call goes through the Book of the Dead. If the entry cannot be written the call
+  is blocked (fail-closed). Never catch-and-ignore a Book of the Dead error.
+- **Two entries per action:** `intent` before the call (intent, policy decision) and `outcome` after it (status,
+  document number, response hash). They share a `correlationId`.
+- **Fields per entry:** timestamp (UTC, server clock), principal (pseudonym), agent (client + model), intent
+  (agent's words, truncated), tool + system + description hash, parameters (sensitive fields redacted), policy
+  decision (which Cedar policy), approval (who, when, dry-run result), result, `prevHash`, `hash`, `correlationId`.
+- **Hash chain:** SHA-256 over canonical JSON of the entry without `hash`. `necro verify` recomputes the chain and
+  reports the first broken entry. A daily Ed25519-signed anchor detects replacement of the whole file.
+- **PII** never goes into the chain. It is encrypted next to it (AES-256-GCM, one key per data subject) and only
+  referenced. GDPR erasure = destroy the key (crypto-shredding); the chain stays verifiable.
+- **Human corrections** are recorded as "agent proposed X, human set Y".
+- Retention periods are configuration, not code.

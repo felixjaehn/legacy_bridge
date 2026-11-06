@@ -1,0 +1,25 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.log
+.DS_Store
+
+# Local runtime state (Totenbuch, approvals, mock databases, keys)
+.necro/
+*.sqlite
+*.sqlite-journal
+
+# Secrets – never commit
+.env
+.env.*
+!.env.example
+
+# SAP original artefacts are downloaded locally only (licensing)
+legacy/sap-original/
+# NW RFC SDK must never be committed
+nwrfcsdk/
+
+# Private planning document (German concept, not part of the submission)
+Chalk Ghost*.pdf

@@ -1,0 +1,8 @@
+{
+  "name": "@necro/price-ghost",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Price Ghost – supplier price mail to approved SAP price condition, built on Necro-Bridge.",
+  "license": "Apache-2.0"
+}

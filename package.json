@@ -1,0 +1,41 @@
+{
+  "name": "necro-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Turn legacy interface descriptions (OData, WSDL, RFC/BAPI, COBOL copybooks) into guarded, audited MCP servers.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "necro": "tsx packages/cli/src/bin.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "guard": "tsx scripts/submission-guard.ts",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm guard",
+    "summon:setup": "tsx scripts/setup.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^20.19.0",
+    "eslint": "^10.14.0",
+    "fast-check": "^4.10.2",
+    "prettier": "^3.6.2",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.72.1",
+    "vitest": "^5.1.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "better-sqlite3",
+      "esbuild"
+    ]
+  }
+}
