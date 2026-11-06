@@ -34,3 +34,26 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm guard
+
+  # Headless Kiro CLI review by the Auditor agent. Runs only on pull requests and only when the repository has a
+  # KIRO_API_KEY secret (forks and local clones skip it). The key stays in the environment and is never printed.
+  auditor-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}
+    steps:
+      - name: Skip without credentials
+        if: env.KIRO_API_KEY == ''
+        run: echo "KIRO_API_KEY is not configured; skipping the Auditor review."
+      - uses: actions/checkout@v4
+        if: env.KIRO_API_KEY != ''
+      - name: Install Kiro CLI
+        if: env.KIRO_API_KEY != ''
+        run: curl -fsSL https://cli.kiro.dev/install | bash
+      - name: Auditor review of changed tools and policies
+        if: env.KIRO_API_KEY != ''
+        run: >-
+          kiro-cli chat --v3 --no-interactive --agent auditor --trust-tools=read_file,grep_search
+          "Review the generated/**/ir.json, necro.config.json and *.cedar files changed in this pull request for
+          security and audit gaps. Report findings only; do not edit files."

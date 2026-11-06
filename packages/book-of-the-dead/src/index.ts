@@ -1,6 +1,7 @@
 export * from './book.ts';
 export * from './anchor.ts';
 export * from './vault.ts';
+export * from './secrets.ts';
 export { canonicalJson, sha256Hex } from './canonical.ts';
 import { canonicalJson, sha256Hex } from './canonical.ts';
 

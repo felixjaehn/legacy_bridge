@@ -14,6 +14,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { canonicalJson, sha256Hex } from './canonical.ts';
+import { scrubSecrets } from './secrets.ts';
 import { signAnchor, verifyAnchor, type Anchor } from './anchor.ts';
 import type { KeyObject } from 'node:crypto';
 
@@ -124,9 +125,11 @@ export class BookOfTheDead {
     const release = this.lock();
     try {
       const head = this.readHead();
+      // Secrets this process loaded never enter the chain, whatever field they hide in (security rule 6).
+      const clean = scrubSecrets(input);
       const base: Omit<Entry, 'hash'> = {
-        ...input,
-        ...(input.intent ? { intent: input.intent.slice(0, INTENT_MAX) } : {}),
+        ...clean,
+        ...(clean.intent ? { intent: clean.intent.slice(0, INTENT_MAX) } : {}),
         seq: head.seq + 1,
         ts: new Date().toISOString(),
         prevHash: head.hash,

@@ -8,12 +8,13 @@ import {
   type InputRequiredResult,
   type ServerContext,
 } from '@modelcontextprotocol/server';
-import type { FieldSensitivity } from '@necro/book-of-the-dead';
+import { scrubSecrets, scrubText, type FieldSensitivity } from '@necro/book-of-the-dead';
 import type { GateResult, GateTarget, Principal } from '@necro/gatekeeper';
-import { effectiveClassification, toZodInput, type NecroIR, type Operation } from '@necro/ir';
+import { effectiveClassification, toZodInput, type NecroIR, type Operation, type TypeRef } from '@necro/ir';
 import * as z from 'zod/v4';
 import type { Adapter, InvokeContext } from './adapter.ts';
 import type { NecroEnvironment } from './env.ts';
+import { log } from './secrets.ts';
 import { recordFirstSuccess } from './stopwatch.ts';
 
 export interface Identity {
@@ -91,6 +92,7 @@ export function createOperationRunner(o: {
         descriptionHash: ir.system.sourceHash,
         params: call.params,
         sensitivity: sensitivityOf(call.op),
+        resultSensitivity: outputSensitivity(ir, call.op),
         ...(call.approvalId ? { approvalId: call.approvalId } : {}),
         ...(isWrite && call.requiresSecondApproval !== undefined
           ? { requiresSecondApproval: call.requiresSecondApproval }
@@ -115,11 +117,36 @@ function sensitivityOf(op: Operation): Record<string, FieldSensitivity> {
   return Object.fromEntries(op.input.map((f) => [f.name, f.sensitivity]));
 }
 
+/** Sensitivity of every field name in the operation's output type (refs and arrays followed). Strictest wins. */
+export function outputSensitivity(ir: NecroIR, op: Operation): Record<string, FieldSensitivity> {
+  const rank: FieldSensitivity[] = ['public', 'internal', 'personal', 'secret'];
+  const out: Record<string, FieldSensitivity> = {};
+  const seen = new Set<string>();
+  const walk = (t: TypeRef | undefined): void => {
+    if (!t) return;
+    if (t.kind === 'ref') {
+      if (seen.has(t.name)) return;
+      seen.add(t.name);
+      return walk(ir.types[t.name]);
+    }
+    if (t.kind === 'array') return walk(t.items);
+    if (t.kind !== 'object') return;
+    for (const f of t.fields) {
+      const prev = out[f.name];
+      if (!prev || rank.indexOf(f.sensitivity) > rank.indexOf(prev)) out[f.name] = f.sensitivity;
+      walk(f.type);
+    }
+  };
+  walk(op.output);
+  return out;
+}
+
+// Last line of defence: no tool result carries a secret this process loaded.
 const ok = (text: string, structured?: Record<string, unknown>): CallToolResult => ({
-  content: [{ type: 'text', text }],
-  ...(structured ? { structuredContent: structured } : {}),
+  content: [{ type: 'text', text: scrubText(text) }],
+  ...(structured ? { structuredContent: scrubSecrets(structured) } : {}),
 });
-const fail = (text: string): CallToolResult => ({ content: [{ type: 'text', text }], isError: true });
+const fail = (text: string): CallToolResult => ({ content: [{ type: 'text', text: scrubText(text) }], isError: true });
 
 /** MCP client name/version (recorded as the agent) and whether it supports URL elicitation. */
 export function clientOf(server: McpServer, ctx: ServerContext): { info: string; supportsUrlElicitation: boolean } {
@@ -255,6 +282,7 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
                   'Do not retry with different wording; ask a human to review the policy or the approval.',
               );
             case 'error':
+              log(`necro: ${op.toolName} failed (audit ${result.correlationId}): ${result.message}`);
               return fail(`${result.message}\n[audit ${result.correlationId}]`);
           }
         },

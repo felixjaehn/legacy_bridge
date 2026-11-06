@@ -255,7 +255,8 @@ describe('approval screen – executed value equals approved value (Req 4, PBT)'
   const value = fc.oneof(fc.string({ maxLength: 20 }), fc.integer(), fc.boolean());
 
   it('for arbitrary proposals and corrections the adapter receives exactly approvedParams', async () => {
-    const { env, app } = setup();
+    // 40 runs x 2 calls on one tool would hit the per-principal rate limit; it is tested in the runtime.
+    const { env, app } = setup({}, { rateLimit: false });
     const bob = await login(app, 'bob');
     await fc.assert(
       fc.asyncProperty(

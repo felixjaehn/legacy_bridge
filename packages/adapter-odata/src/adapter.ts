@@ -14,6 +14,8 @@ export interface ODataAdapterConfig {
   passwordEnv?: string;
   /** Extra static headers (no secrets!). */
   headers?: Record<string, string>;
+  /** Reads a secret by env var name. The runtime injects `getSecret` (env or keychain, scrubbed from all output). */
+  secret?: (name: string) => string;
   /** Injected fetch for tests / in-process mocks. */
   fetch?: typeof fetch;
   timeoutMs?: number;
@@ -26,6 +28,13 @@ interface InvokeResult {
 }
 
 const PAGING_PARAMS = new Set(['cursor', 'pageSize']);
+
+/** Fallback when no runtime injects `secret`: environment variables only. */
+function envSecret(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`Environment variable ${name} is not set. Export it for the MCP server and try again.`);
+  return v;
+}
 
 function fieldType(op: Operation, ir: NecroIR, name: string): TypeRef | undefined {
   const f = op.input.find((x) => x.name === name);
@@ -135,15 +144,12 @@ export class ODataAdapter {
 
   private headers(extra: Record<string, string> = {}): Record<string, string> {
     const h: Record<string, string> = { accept: 'application/json', ...(this.cfg.headers ?? {}), ...extra };
-    if (this.cfg.apiKeyEnv) {
-      const key = process.env[this.cfg.apiKeyEnv];
-      if (!key) throw new Error(`Environment variable ${this.cfg.apiKeyEnv} (API key) is not set.`);
-      h.APIKey = key;
-    }
+    const secret = this.cfg.secret ?? envSecret;
+    if (this.cfg.apiKeyEnv) h.APIKey = secret(this.cfg.apiKeyEnv);
     if (this.cfg.userEnv && this.cfg.passwordEnv) {
-      const u = process.env[this.cfg.userEnv];
-      const p = process.env[this.cfg.passwordEnv];
-      if (!u || !p) throw new Error(`Environment variables ${this.cfg.userEnv}/${this.cfg.passwordEnv} are not set.`);
+      // Our own technical user per target system; the agent's token is never forwarded (security rule 3).
+      const u = secret(this.cfg.userEnv);
+      const p = secret(this.cfg.passwordEnv);
       h.authorization = `Basic ${Buffer.from(`${u}:${p}`).toString('base64')}`;
     }
     return h;

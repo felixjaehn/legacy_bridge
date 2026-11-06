@@ -10,3 +10,5 @@
 - [x] 5. `TokenRegistry`, HTTP fetch handler with host/origin/audience checks
   - _Requirements: 4.1–4.3_
 - [x] 6. `necro haunt` (stdio + `--http`), `necro token issue`
+- [x] 7. Result masking (`readSensitive`), rate limiter, `getSecret` + secret scrubbing, threat tests + PBT
+  - _Requirements: 5.1–5.4_

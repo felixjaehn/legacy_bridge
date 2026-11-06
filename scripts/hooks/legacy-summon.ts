@@ -63,3 +63,30 @@ export function legacySummonSteps(file: string, kiro: string | undefined, system
   );
   return steps;
 }
+
+/** Files the Auditor reviews: generated IR and Cedar policies. */
+export const AUDIT_RE = /(^|\/)generated\/[^/]+\/ir\.json$|\.cedar$/;
+
+/** One optional, read-only Auditor run; skipped with a message without Kiro CLI. */
+export function auditorReviewStep(file: string, kiro: string | undefined): HookStep {
+  if (!kiro)
+    return {
+      label: 'Auditor',
+      cmd: '',
+      args: [],
+      skip: 'Kiro CLI not found: skipping the Auditor review. Run it later with `kiro-cli chat --agent auditor`.',
+    };
+  return {
+    label: 'Auditor',
+    cmd: kiro,
+    args: [
+      'chat',
+      '--agent',
+      'auditor',
+      '--no-interactive',
+      '--trust-tools=fs_read',
+      `Review ${file} for security and audit gaps against .kiro/steering/security.md and audit.md. Report only; do not edit files.`,
+    ],
+    optional: true,
+  };
+}

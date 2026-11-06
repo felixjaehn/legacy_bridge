@@ -4,6 +4,10 @@
  * A new legacy system type = a package with describe/invoke/dryRun + one line here.
  */
 import { ODataAdapter, type ODataAdapterConfig } from '@necro/adapter-odata';
-import { registerAdapter } from '@necro/runtime';
+import { getSecret, registerAdapter } from '@necro/runtime';
 
-registerAdapter('odata', (ir, cfg) => new ODataAdapter(ir, cfg as unknown as ODataAdapterConfig));
+// Credentials come from env or keychain through getSecret, so their values are scrubbed from every output.
+registerAdapter(
+  'odata',
+  (ir, cfg) => new ODataAdapter(ir, { secret: (name) => getSecret(name), ...(cfg as unknown as ODataAdapterConfig) }),
+);

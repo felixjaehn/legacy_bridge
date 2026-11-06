@@ -3,7 +3,15 @@ import { randomBytes } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { createRequestStateCodec, type RequestStateCodec } from '@modelcontextprotocol/server';
 import { BookOfTheDead } from '@necro/book-of-the-dead';
-import { ApprovalStore, Gatekeeper, KillSwitch, PolicyEngine } from '@necro/gatekeeper';
+import {
+  ApprovalStore,
+  DEFAULT_RATE_LIMIT,
+  Gatekeeper,
+  KillSwitch,
+  PolicyEngine,
+  RateLimiter,
+  type RateLimitOptions,
+} from '@necro/gatekeeper';
 
 /** Local state root (`NECRO_HOME`, default `./.necro`). Never committed. */
 export function necroHome(): string {
@@ -38,6 +46,8 @@ export interface EnvironmentOptions {
   /** Base URL of the approval UI, e.g. http://localhost:4747 */
   approvalBaseUrl: string;
   approvalTtlMs?: number;
+  /** Per principal and tool (default 60 burst, 120 per minute). `false` only for load tests. */
+  rateLimit?: RateLimitOptions | false;
 }
 
 /** Everything a Necro server needs at runtime, wired against one state directory. */
@@ -66,6 +76,7 @@ export class NecroEnvironment {
       approvals,
       killSwitch,
       approvalUrl: (id) => `${base}/approve/${id}`,
+      ...(o.rateLimit === false ? {} : { rateLimiter: new RateLimiter(o.rateLimit ?? DEFAULT_RATE_LIMIT) }),
     });
     const stateCodec = createRequestStateCodec<{ approvalId: string }>({
       key: loadOrCreateSecret(paths.requestStateKey),

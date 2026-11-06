@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "auditor-review",
+      "description": "When a generated ir.json or a Cedar policy changes, ask the Auditor agent (headless Kiro CLI, skipped if not installed) to report security and audit gaps. Never blocks.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)generated/[^/]+/ir\\.json$|\\.cedar$",
+      "action": {
+        "type": "command",
+        "command": "pnpm -s exec tsx scripts/hooks/kiro-hook.ts auditor-review"
+      }
+    }
+  ]
+}

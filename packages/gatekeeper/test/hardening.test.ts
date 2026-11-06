@@ -1,0 +1,149 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { BookOfTheDead } from '@necro/book-of-the-dead';
+import fc from 'fast-check';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  ApprovalStore,
+  Gatekeeper,
+  KillSwitch,
+  PolicyEngine,
+  RateLimiter,
+  maskResult,
+  type GateCall,
+} from '../src/index.ts';
+
+const POLICIES = `
+@id("crm-read") permit (principal in Group::"crm-agents", action == Action::"read", resource in System::"crm");
+@id("crm-write") permit (principal in Group::"crm-agents", action == Action::"write", resource in System::"crm");
+`;
+
+function setup(o: { policies?: string; limiter?: RateLimiter } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'harden-'));
+  const book = BookOfTheDead.open(join(dir, 'book'));
+  const approvals = new ApprovalStore(join(dir, 'approvals'), book);
+  const gate = new Gatekeeper({
+    engine: PolicyEngine.load({ appPolicies: [o.policies ?? POLICIES] }),
+    book,
+    approvals,
+    killSwitch: new KillSwitch(join(dir, 'kill.json')),
+    approvalUrl: (id) => `http://localhost/approve/${id}`,
+    ...(o.limiter ? { rateLimiter: o.limiter } : {}),
+  });
+  return { book, approvals, gate };
+}
+
+const alice = { id: 'alice', groups: ['crm-agents'] };
+const call = (over: Partial<GateCall> = {}): GateCall => ({
+  principal: alice,
+  system: 'crm',
+  tool: 'crm_list_customers',
+  classification: 'read',
+  params: {},
+  ...over,
+});
+const target = () => ({
+  invoke: vi.fn(async () => ({ data: [{ name: 'Invented', iban: 'XX00', city: 'Gloomhaven' }] })),
+});
+
+describe('threat: too broad rights', () => {
+  it('a permit for one system and action grants nothing else (no other system, no write, no readSensitive)', () => {
+    const engine = PolicyEngine.load({ appPolicies: [POLICIES] });
+    const ctx = PolicyEngine.emptyContext();
+    const ask = (action: 'read' | 'critical' | 'readSensitive', system: string) =>
+      engine.decide({ principal: alice, action, system, tool: 't', context: ctx }).effect;
+    expect(ask('read', 'crm')).toBe('allow');
+    expect(ask('read', 'inforecord')).toBe('deny');
+    expect(ask('critical', 'crm')).toBe('deny');
+    expect(ask('readSensitive', 'crm')).toBe('deny');
+    expect(
+      engine.decide({ principal: { id: 'eve', groups: [] }, action: 'read', system: 'crm', tool: 't', context: ctx })
+        .effect,
+    ).toBe('deny');
+  });
+
+  it('a readSensitive policy validates against the Cedar schema', () => {
+    const pii = `@id("crm-pii") permit (principal in Group::"crm-pii", action == Action::"readSensitive", resource in System::"crm");`;
+    expect(PolicyEngine.load({ appPolicies: [POLICIES, pii] }).validationErrors()).toEqual([]);
+  });
+});
+
+describe('result masking', () => {
+  it('masks personal/secret keys at any depth and keeps the rest', () => {
+    const r = maskResult(
+      { items: [{ name: 'A', nested: { iban: 'X' }, city: 'C' }], name: '' },
+      { name: 'personal', iban: 'secret' },
+    );
+    expect(r.data).toEqual({
+      items: [{ name: '[masked: personal]', nested: { iban: '[masked: secret]' }, city: 'C' }],
+      name: '',
+    });
+    expect(r.fields).toEqual(['iban', 'name']);
+  });
+
+  it('the Gatekeeper returns masked data and records which fields it masked', async () => {
+    const { gate, book } = setup();
+    const r = await gate.execute(
+      call({ resultSensitivity: { name: 'personal', iban: 'secret', city: 'internal' } }),
+      target(),
+    );
+    expect(r).toMatchObject({
+      status: 'ok',
+      data: [{ name: '[masked: personal]', iban: '[masked: secret]', city: 'Gloomhaven' }],
+    });
+    expect(book.entries().at(-1)!.data).toEqual({ maskedFields: ['iban', 'name'] });
+  });
+});
+
+describe('rate limit (token bucket per principal and tool)', () => {
+  it('PBT: never allows more than burst + refilled calls in any window', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 10 }),
+        fc.integer({ min: 1, max: 120 }),
+        fc.array(fc.integer({ min: 0, max: 5000 }), { minLength: 1, maxLength: 80 }),
+        (burst, perMinute, gaps) => {
+          let t = 0;
+          const limiter = new RateLimiter({ burst, perMinute, now: () => t });
+          let allowed = 0;
+          for (const g of gaps) {
+            t += g;
+            if (limiter.take('alice', 'crm/t').ok) allowed++;
+          }
+          expect(allowed).toBeLessThanOrEqual(burst + Math.floor((t * perMinute) / 60_000));
+        },
+      ),
+    );
+  });
+
+  it('buckets are separate per principal and per tool, and refill over time', () => {
+    let t = 0;
+    const l = new RateLimiter({ burst: 1, perMinute: 60, now: () => t });
+    expect(l.take('alice', 'a').ok).toBe(true);
+    const denied = l.take('alice', 'a');
+    expect(denied).toMatchObject({ ok: false, retryAfterSeconds: 1 });
+    expect(l.take('bob', 'a').ok).toBe(true);
+    expect(l.take('alice', 'b').ok).toBe(true);
+    t += 1000;
+    expect(l.take('alice', 'a').ok).toBe(true);
+  });
+
+  it('a rate-limited write is audited, blocked and opens no approval request', async () => {
+    const t = 0;
+    const { gate, book, approvals } = setup({ limiter: new RateLimiter({ burst: 1, perMinute: 1, now: () => t }) });
+    const write = call({ tool: 'crm_store_note', classification: 'write', params: { note: 'x' } });
+    expect((await gate.execute(write, target())).status).toBe('pending');
+    const r = await gate.execute(write, target());
+    expect(r).toMatchObject({ status: 'blocked', policies: ['rate-limit'] });
+    expect(approvals.list()).toHaveLength(1);
+    expect(book.entries().at(-2)).toMatchObject({
+      kind: 'intent',
+      decision: { effect: 'deny', policies: ['rate-limit'] },
+    });
+  });
+
+  it('refuses a nonsense configuration with a plain-English error', () => {
+    expect(() => new RateLimiter({ burst: 0, perMinute: 10 })).toThrow(/burst >= 1/);
+  });
+});

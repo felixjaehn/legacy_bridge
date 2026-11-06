@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import {
   canonicalJson,
   redact,
+  scrubSecrets,
+  scrubText,
   sha256Hex,
   type BookOfTheDead,
   type Decision,
@@ -9,6 +11,8 @@ import {
 } from '@necro/book-of-the-dead';
 import type { Approval, ApprovalStore } from './approvals.ts';
 import type { KillSwitch } from './kill-switch.ts';
+import { isSensitive, maskResult } from './mask.ts';
+import type { RateLimiter } from './rate-limit.ts';
 import { PolicyEngine, type Action, type GateContext, type Principal } from './policy.ts';
 
 export interface GateCall {
@@ -22,6 +26,8 @@ export interface GateCall {
   descriptionHash?: string;
   params: Record<string, unknown>;
   sensitivity?: Record<string, FieldSensitivity>;
+  /** Sensitivity of result fields (from the IR output type). personal/secret are masked unless Cedar permits readSensitive. */
+  resultSensitivity?: Record<string, FieldSensitivity>;
   approvalId?: string;
   requiresSecondApproval?: boolean;
   correlationId?: string;
@@ -53,6 +59,8 @@ export interface GatekeeperOptions {
   approvals: ApprovalStore;
   killSwitch: KillSwitch;
   approvalUrl: (approvalId: string) => string;
+  /** Per principal and tool. Rate-limited calls are recorded and blocked. */
+  rateLimiter?: RateLimiter;
 }
 
 /** The single path from an MCP tool call to a legacy system. */
@@ -103,6 +111,10 @@ export class Gatekeeper {
       decision = { effect: 'deny', policies: ['kill-switch'], reason: 'tool is exorcised (kill switch)' };
     }
     if (approvalProblem) decision = { effect: 'deny', policies: decision.policies, reason: approvalProblem };
+    // Every attempt costs a token, also denied ones (no brute forcing of approvals or policies).
+    const limit = this.o.rateLimiter?.take(call.principal.id, `${call.system}/${call.tool}`);
+    const limited = limit && !limit.ok ? limit.message : undefined;
+    if (limited) decision = { effect: 'deny', policies: ['rate-limit'], reason: limited };
 
     const effectiveParams = approval?.approvedParams ?? call.params;
     const common = {
@@ -146,7 +158,22 @@ export class Gatekeeper {
         }
       }
       try {
-        const res = await target.invoke(effectiveParams);
+        const raw = await target.invoke(effectiveParams);
+        // Secrets this process loaded never leave it, not even when a legacy system echoes them.
+        const res = scrubSecrets(raw);
+        const resultSensitivity = call.resultSensitivity ?? {};
+        const sensitiveFields = Object.keys(resultSensitivity).filter((k) => isSensitive(resultSensitivity[k]));
+        let data = res.data;
+        let masking: Record<string, unknown> | undefined;
+        if (sensitiveFields.length) {
+          const unmask = this.o.engine.decide({ ...request, action: 'readSensitive' });
+          if (unmask.effect === 'allow') masking = { unmaskedBy: unmask.policies };
+          else {
+            const m = maskResult(data, resultSensitivity);
+            data = m.data;
+            if (m.fields.length) masking = { maskedFields: m.fields };
+          }
+        }
         this.o.book.append({
           ...common,
           kind: 'outcome',
@@ -155,22 +182,23 @@ export class Gatekeeper {
             ...(res.documentNumber ? { documentNumber: res.documentNumber } : {}),
             responseHash: sha256Hex(canonicalJson(res.data ?? null)),
           },
+          ...(masking ? { data: masking } : {}),
         });
         return {
           status: 'ok',
           correlationId,
-          data: res.data,
+          data,
           ...(res.documentNumber ? { documentNumber: res.documentNumber } : {}),
           ...(approval ? { approvalId: approval.id } : {}),
         };
       } catch (e) {
-        const message = (e as Error).message ?? String(e);
+        const message = scrubText((e as Error).message ?? String(e));
         return this.safeOutcome(common, { status: 'error', message }, { status: 'error', correlationId, message });
       }
     }
 
     // Denied. If an approval by someone else would make it pass, open (or report) an approval request.
-    if (isWrite && !approvalProblem) {
+    if (isWrite && !approvalProblem && !limited) {
       const existingPending = call.approvalId ? this.o.approvals.get(call.approvalId) : undefined;
       if (existingPending?.status === 'pending' && !this.checkBinding(existingPending, call)) {
         return this.pendingResult(existingPending, 'Still waiting for approval.', common);
@@ -179,9 +207,9 @@ export class Gatekeeper {
         let dryRun: unknown;
         if (target.dryRun) {
           try {
-            dryRun = await target.dryRun(call.params);
+            dryRun = scrubSecrets(await target.dryRun(call.params));
           } catch (e) {
-            dryRun = { error: (e as Error).message };
+            dryRun = { error: scrubText((e as Error).message) };
           }
         }
         let created: Approval;

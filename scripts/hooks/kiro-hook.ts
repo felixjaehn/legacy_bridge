@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describeFile } from '../../packages/generator/src/index.ts';
 import { repoRoot, runGuard } from '../guard-lib.ts';
-import { LEGACY_RE, kiroCli, legacySummonSteps } from './legacy-summon.ts';
+import { AUDIT_RE, LEGACY_RE, auditorReviewStep, kiroCli, legacySummonSteps } from './legacy-summon.ts';
 
 type HookPayload = Record<string, unknown>;
 
@@ -78,6 +78,18 @@ switch (name) {
       const code = run(s.cmd, s.args);
       if (code !== 0 && !s.optional) process.exit(code);
       if (code !== 0) console.error(`${s.label} failed (exit ${code}); continuing without it.`);
+    }
+    process.exit(0);
+    break;
+  }
+  case 'auditor-review': {
+    const file = findString(payload, /path|file/i);
+    if (!file || !AUDIT_RE.test(file)) process.exit(0);
+    const s = auditorReviewStep(file, kiroCli());
+    if (s.skip) console.error(s.skip);
+    else {
+      const code = run(s.cmd, s.args);
+      if (code !== 0) console.error(`Auditor review failed (exit ${code}); the change is not blocked.`);
     }
     process.exit(0);
     break;

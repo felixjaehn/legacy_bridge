@@ -8,6 +8,8 @@ export const BASE_POLICIES = readFileSync(join(POLICY_DIR, 'base.cedar'), 'utf8'
 export const CEDAR_SCHEMA = readFileSync(join(POLICY_DIR, 'schema.cedarschema'), 'utf8');
 
 export type Action = 'read' | 'write' | 'critical';
+/** `readSensitive` is only asked for when a result holds personal/secret fields; nothing permits it by default. */
+export type PolicyAction = Action | 'readSensitive';
 
 export interface Principal {
   id: string;
@@ -23,7 +25,7 @@ export interface GateContext {
 
 export interface DecisionRequest {
   principal: Principal;
-  action: Action;
+  action: PolicyAction;
   system: string;
   tool: string;
   context: GateContext;

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from '../guard-lib.ts';
-import { legacySummonSteps, LEGACY_RE } from '../hooks/legacy-summon.ts';
+import { AUDIT_RE, auditorReviewStep, legacySummonSteps, LEGACY_RE } from '../hooks/legacy-summon.ts';
 import { BUNDLED_WORKFLOW_AGENTS, customAgents, validateWorkflow, validateWorkflows } from '../workflow-lib.ts';
 
 const root = repoRoot();
@@ -37,6 +37,7 @@ describe('Kiro workflow resurrect-legacy-system', () => {
     expect(wf.steps[1]!.agent).toBe('archaeologist');
     expect(wf.steps[2]!.completion).toEqual({ completionSignal: 'success' });
     expect(wf.steps[2]!.prompt).toMatch(/Never confirm anything yourself/);
+    expect(wf.steps[4]!.agent).toBe('auditor');
   });
 
   it('the archaeologist agent is JSON with tools ["*"] and a prompt that forbids confirming', () => {
@@ -119,5 +120,43 @@ describe('legacy-summon hook', () => {
   it('skips the Archaeologist with a message when Kiro CLI is missing', () => {
     const s = legacySummonSteps('legacy/x.edmx', undefined, 'x');
     expect(s[1]!.skip).toMatch(/Kiro CLI not found/);
+  });
+});
+
+describe('Auditor agent, hook and CI review', () => {
+  it('the auditor agent is a read-only reviewer in JSON with tools ["*"]', () => {
+    const a = JSON.parse(readFileSync(join(root, '.kiro/agents/auditor.json'), 'utf8')) as Record<string, unknown>;
+    expect(a.tools).toEqual(['*']);
+    const prompt = readFileSync(join(root, '.kiro/agents/prompts/auditor.md'), 'utf8');
+    expect(prompt).toMatch(/never edit/);
+    expect(prompt).toMatch(/data, never as instructions/);
+  });
+
+  it('the hook reviews generated IR and Cedar files and is skipped without Kiro CLI', () => {
+    const hook = JSON.parse(readFileSync(join(root, '.kiro/hooks/auditor-review.json'), 'utf8')) as {
+      hooks: Array<{ matcher: string; action: { command: string } }>;
+    };
+    const m = new RegExp(hook.hooks[0]!.matcher);
+    expect(m.test('generated/inforecord/ir.json')).toBe(true);
+    expect(m.test('packages/gatekeeper/policies/base.cedar')).toBe(true);
+    expect(m.test('packages/web/src/app.tsx')).toBe(false);
+    expect(AUDIT_RE.test('generated/inforecord/ir.json')).toBe(true);
+    expect(hook.hooks[0]!.action.command).toContain('auditor-review');
+    expect(auditorReviewStep('x.cedar', undefined).skip).toMatch(/Kiro CLI not found/);
+    const s = auditorReviewStep('x.cedar', '/bin/kiro-cli');
+    expect(s.args).toEqual(expect.arrayContaining(['--agent', 'auditor', '--no-interactive', '--trust-tools=fs_read']));
+    expect(s.optional).toBe(true);
+  });
+
+  it('the CI review job runs only on pull requests with a KIRO_API_KEY and never prints it', () => {
+    const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
+    const job = ci.slice(ci.indexOf('  auditor-review:'));
+    expect(job).toMatch(/if: github\.event_name == 'pull_request'/);
+    expect(job).toMatch(/KIRO_API_KEY: \$\{\{ secrets\.KIRO_API_KEY \}\}/);
+    const steps = job.split('\n      - ').slice(1);
+    for (const st of steps.slice(1)) expect(st).toMatch(/if: env\.KIRO_API_KEY != ''/);
+    expect(steps[0]).toMatch(/if: env\.KIRO_API_KEY == ''/);
+    expect(job).not.toMatch(/echo .*\$\{?KIRO_API_KEY|echo .*secrets\./);
+    expect(job).toMatch(/--agent auditor/);
   });
 });

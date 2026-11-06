@@ -23,7 +23,8 @@ type GateContext = {
   writesKilled: Bool,
 };
 
-action read, write, critical appliesTo {
+// readSensitive: may this principal see personal/secret result fields unmasked? Default deny.
+action read, write, critical, readSensitive appliesTo {
   principal: [User],
   resource: [Tool],
   context: GateContext,

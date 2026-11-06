@@ -38,3 +38,14 @@ built in and cannot be switched off.
 2. ON HTTP THE runtime SHALL require a bearer token issued by `necro token issue` for this server's audience and
    SHALL reject tokens for other audiences (no token passthrough).
 3. ON HTTP THE runtime SHALL validate Host and Origin headers against localhost unless configured otherwise.
+
+## Requirement 5 – Hardening (task 14)
+
+1. WHEN a result contains fields marked `personal` or `secret` in the IR output type THE Gatekeeper SHALL mask them
+   unless a Cedar policy permits `readSensitive` for the principal and system, and SHALL record `maskedFields` or
+   `unmaskedBy` in the outcome entry.
+2. THE runtime SHALL cap list results at `maxResults` (default 200) and say so in the tool result.
+3. WHEN a principal exceeds the token bucket for a tool THE Gatekeeper SHALL record the attempt, block it with a
+   plain-English message that says how long to wait, and SHALL NOT open an approval request.
+4. THE runtime SHALL read secrets only through `getSecret(name)` (environment, then macOS keychain) and SHALL
+   remove every loaded secret from Book of the Dead entries, tool results, dry runs, errors and stderr logs.
