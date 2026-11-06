@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@necro/adapter-odata": "workspace:*",
+    "@necro/adapter-soap": "workspace:*",
     "@necro/ir": "workspace:*",
     "zod": "^4.6.7"
   },

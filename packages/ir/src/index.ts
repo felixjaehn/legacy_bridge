@@ -112,6 +112,18 @@ export function effectiveClassification(
   return op.classificationSource === 'unknown' ? 'critical' : op.classification;
 }
 
+const PERSONAL =
+  /(iban|bank|account.?holder|email|e.?mail|phone|mobile|fax|tax.?(id|number)|vat|birth|salary|wage|passport|social.?security|ssn|personal|private)/i;
+const SECRET = /(password|passwd|secret|pin\b|token|credential)/i;
+
+/** Name/label heuristic shared by all parsers: personal or secret data must be marked so the Gatekeeper masks it. */
+export function guessSensitivity(name: string, label?: string): Sensitivity {
+  const s = `${name} ${label ?? ''}`;
+  if (SECRET.test(s)) return 'secret';
+  if (PERSONAL.test(s)) return 'personal';
+  return 'internal';
+}
+
 export function sha256(data: string | Uint8Array): string {
   return createHash('sha256').update(data).digest('hex');
 }

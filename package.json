@@ -29,6 +29,7 @@
     "@necro/adapters": "workspace:*",
     "@necro/book-of-the-dead": "workspace:*",
     "@necro/ghost-sap": "workspace:*",
+    "@necro/haunted-post": "workspace:*",
     "@necro/ir": "workspace:*",
     "@necro/runtime": "workspace:*",
     "@types/node": "^22.10.0",

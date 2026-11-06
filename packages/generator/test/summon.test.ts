@@ -105,3 +105,32 @@ describe('necro summon', () => {
     expect(Date.parse(String(ev[0]!.data!.droppedAt))).toBeLessThanOrEqual(Date.parse(String(ev[0]!.data!.summonedAt)));
   });
 });
+
+describe('necro summon – WSDL (wsdl-adapter Req 4)', () => {
+  it('detects a .wsdl file, writes a soap IR and loadable starter policies', () => {
+    const root = mkdtempSync(join(tmpdir(), 'summon-wsdl-'));
+    const file = join(root, 'haunted-post.wsdl');
+    cpSync(join(here, '../../../legacy/haunted-post.wsdl'), file);
+    const book = BookOfTheDead.open(join(root, '.necro', 'book-of-the-dead'));
+    const r = summon(file, {
+      cwd: root,
+      outDir: join(root, 'generated'),
+      systemId: 'haunted-post',
+      book,
+      mock: '@necro/haunted-post',
+    });
+    expect(r.format).toBe('soap');
+    expect(r.dir).toBe(join(root, 'generated', 'haunted-post'));
+    expect(r.ir.system.kind).toBe('soap');
+    expect(r.ir.operations.map((o) => o.toolName)).toEqual([
+      'haunted_post_track_shipment',
+      'haunted_post_list_shipments_by_customer',
+      'haunted_post_request_redelivery',
+    ]);
+    const cedar = readFileSync(join(r.dir, 'policies/haunted-post.cedar'), 'utf8');
+    expect(() => PolicyEngine.load({ appPolicies: [cedar] })).not.toThrow();
+    expect(JSON.parse(readFileSync(join(r.dir, 'necro.config.json'), 'utf8'))).toMatchObject({
+      contract: { mock: '@necro/haunted-post' },
+    });
+  });
+});

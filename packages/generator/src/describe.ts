@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, extname, relative } from 'node:path';
 import { parseODataMetadata } from '@necro/adapter-odata';
+import { parseWsdl } from '@necro/adapter-soap';
 import type { NecroIR } from '@necro/ir';
 
 export type Format = 'odata' | 'soap' | 'rfc' | 'copybook';
@@ -17,6 +18,14 @@ const parsers = new Map<Format, Parser>([
     'odata',
     (text, file, o) =>
       parseODataMetadata(text, {
+        ...(o.systemId ? { systemId: o.systemId } : {}),
+        sourceFile: relative(o.cwd ?? process.cwd(), file),
+      }),
+  ],
+  [
+    'soap',
+    (text, file, o) =>
+      parseWsdl(text, {
         ...(o.systemId ? { systemId: o.systemId } : {}),
         sourceFile: relative(o.cwd ?? process.cwd(), file),
       }),

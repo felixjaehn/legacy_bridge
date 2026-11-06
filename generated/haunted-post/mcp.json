@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "necro-haunted-post": {
+      "command": "npx",
+      "args": ["tsx", "packages/cli/src/bin.ts", "haunt", "generated/haunted-post"],
+      "env": {
+        "NECRO_PRINCIPAL": "alice",
+        "NECRO_GROUPS": "haunted-post-writers",
+        "NECRO_APPROVAL_URL": "http://localhost:4747"
+      },
+      "disabled": false
+    }
+  }
+}

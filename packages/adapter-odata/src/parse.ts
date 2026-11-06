@@ -4,12 +4,12 @@
  */
 import { XMLParser } from 'fast-xml-parser';
 import {
+  guessSensitivity,
   NecroIRSchema,
   sha256,
   type Field,
   type NecroIR,
   type Operation,
-  type Sensitivity,
   type TypeRef,
 } from '@necro/ir';
 
@@ -79,16 +79,8 @@ export function deriveSystemId(serviceName: string): string {
   return (/^[a-z]/.test(id) ? id : `s_${id}`).slice(0, 40);
 }
 
-const PERSONAL =
-  /(iban|bank|account.?holder|email|e.?mail|phone|mobile|fax|tax.?(id|number)|vat|birth|salary|wage|passport|social.?security|ssn|personal|private)/i;
-const SECRET = /(password|passwd|secret|pin\b|token|credential)/i;
-
-export function guessSensitivity(name: string, label?: string): Sensitivity {
-  const s = `${name} ${label ?? ''}`;
-  if (SECRET.test(s)) return 'secret';
-  if (PERSONAL.test(s)) return 'personal';
-  return 'internal';
-}
+// The heuristic is shared by every adapter, so it lives in @necro/ir; re-exported for existing imports.
+export { guessSensitivity };
 
 interface Ctx {
   version: '2' | '4';

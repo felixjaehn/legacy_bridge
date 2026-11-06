@@ -83,3 +83,14 @@ each have their own buckets). Secret scrubbing only knows values loaded through 
 characters long; derived forms (for example the Base64 of a Basic-auth header) are not registered, so adapters must
 not log request headers. Masking works on field names from the IR output type; a legacy system that returns personal
 data under a field name the IR does not mark is not masked, which the Auditor checklist covers.
+
+## SOAP adapter and Haunted Post (`packages/adapter-soap`, task 15)
+
+| Threat | Control | Test |
+| --- | --- | --- |
+| SOAP fault texts carry instructions for the agent (rule 4) | Fault text is untrusted data: shortened to one line of at most 300 characters, only an identifier-shaped detail code is quoted, and the action hint comes from our code | `packages/adapter-soap/test/envelope.test.ts` "shortens fault texts (they are untrusted data) and never drops the action hint" |
+| The agent's token reaches the carrier (rule 3) | The adapter only gets `{ principal }`; basic auth uses its own technical user from `adapter.userEnv` / `adapter.passwordEnv` via the injected `getSecret` (values scrubbed everywhere) | `packages/adapter-soap/test/adapter.test.ts` "sends its own technical user (never the agent token) and explains rejected credentials" |
+| Recipient names and addresses leak to the agent or the chain (rule 5) | `xs:appinfo/necro:sensitivity` and the shared heuristic mark them `personal` in the IR; the Gatekeeper masks them unless Cedar permits `readSensitive` | `packages/adapter-soap/test/guarded.test.ts` "masks personal fields (recipient, address) in results and audits the read" |
+| A redelivery request is sent without a second person (rule 2) | `RequestRedelivery` is classified `write` (verb), so it waits for an approval by a different person; unknown verbs are `critical` (rule 10) | same file, "a redelivery waits for a second person, then carries the confirmation number into the outcome"; `parse.test.ts` "unknown verbs stay critical" |
+| XML injection through input values (`</tns:note><tns:trackingNumber>…`) | The codec escapes `& < > " '` and CR, refuses control characters and unknown fields, and checks enumerations/patterns before sending | `packages/adapter-soap/test/codec.test.ts` PBT "decodes exactly what it encoded, for every kind and XML special characters"; "checks enumerations and patterns before anything is sent" |
+| Prototype pollution through crafted element names | The parser refuses `__proto__`, `constructor` and `prototype` as element names | `parse.test.ts` "explains unsupported input: forbidden element name" |

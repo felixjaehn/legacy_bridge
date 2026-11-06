@@ -20,6 +20,9 @@ importers:
       '@necro/ghost-sap':
         specifier: workspace:*
         version: link:mocks/ghost-sap
+      '@necro/haunted-post':
+        specifier: workspace:*
+        version: link:mocks/haunted-post
       '@necro/ir':
         specifier: workspace:*
         version: link:packages/ir
@@ -115,6 +118,22 @@ importers:
         specifier: ^7.6.13
         version: 7.6.13
 
+  mocks/haunted-post:
+    dependencies:
+      '@hono/node-server':
+        specifier: ^2.1.6
+        version: 2.1.6(hono@4.13.16)
+      fast-xml-parser:
+        specifier: ^5.12.0
+        version: 5.12.0
+      hono:
+        specifier: ^4.13.16
+        version: 4.13.16
+    devDependencies:
+      '@necro/adapter-soap':
+        specifier: workspace:*
+        version: link:../../packages/adapter-soap
+
   packages/adapter-odata:
     dependencies:
       '@necro/ir':
@@ -128,11 +147,30 @@ importers:
         specifier: workspace:*
         version: link:../../mocks/ghost-sap
 
+  packages/adapter-soap:
+    dependencies:
+      '@necro/ir':
+        specifier: workspace:*
+        version: link:../ir
+      fast-xml-parser:
+        specifier: ^5.12.0
+        version: 5.12.0
+    devDependencies:
+      '@necro/haunted-post':
+        specifier: workspace:*
+        version: link:../../mocks/haunted-post
+      '@necro/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+
   packages/adapters:
     dependencies:
       '@necro/adapter-odata':
         specifier: workspace:*
         version: link:../adapter-odata
+      '@necro/adapter-soap':
+        specifier: workspace:*
+        version: link:../adapter-soap
       '@necro/runtime':
         specifier: workspace:*
         version: link:../runtime
@@ -183,6 +221,9 @@ importers:
       '@necro/adapter-odata':
         specifier: workspace:*
         version: link:../adapter-odata
+      '@necro/adapter-soap':
+        specifier: workspace:*
+        version: link:../adapter-soap
       '@necro/ir':
         specifier: workspace:*
         version: link:../ir
