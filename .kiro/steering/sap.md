@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ["packages/adapter-*/**", "mocks/ghost-sap/**", "apps/price-ghost/**", "legacy/**"]
+fileMatchPattern: ['packages/adapter-*/**', 'mocks/ghost-sap/**', 'apps/price-ghost/**', 'legacy/**']
 ---
 
 # SAP-specific rules
@@ -8,7 +8,7 @@ fileMatchPattern: ["packages/adapter-*/**", "mocks/ghost-sap/**", "apps/price-gh
 - **Commit only after approval.** `BAPI_TRANSACTION_COMMIT` (RFC) or an OData write is only sent when the approval
   entry exists in the Book of the Dead. Call the dry-run / `TESTRUN` variant first and show its result to the approver.
 - **Price conditions:** the validity end of an existing price condition cannot be changed via the
-  `API_INFORECORD_PROCESS_SRV` API. Necro-Bridge creates a *new validity* instead of overwriting – price history
+  `API_INFORECORD_PROCESS_SRV` API. Necro-Bridge creates a _new validity_ instead of overwriting – price history
   stays intact.
 - **CSRF:** OData writes fetch `x-csrf-token` with `GET` + `x-csrf-token: fetch` first, then send it with the write.
 - **Sandbox limits:** the public SAP sandbox is read-only and services move. Keep service paths in configuration and

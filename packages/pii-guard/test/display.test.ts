@@ -73,6 +73,9 @@ describe('maskForDisplay (approval screen)', () => {
       fc.property(values, labels, (value, label) => {
         const text = String(value);
         fc.pre(text.length > 6);
+        // A value of only mask characters and whitespace is indistinguishable from its own mask; the
+        // whitespace-only case is pinned by the explicit test below.
+        fc.pre(/[^\s*]/.test(text));
         const masked = maskForDisplay(value, label);
         expect(masked).not.toContain(text);
         // A whitespace-only value has nothing left to compare once whitespace is stripped (every string contains '').

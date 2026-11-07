@@ -40,7 +40,8 @@ and the project's own Book of the Dead. Nothing is deployed; a hosted offering i
 
 ## Testing instructions
 
-Detailed judge instructions follow once the demo apps are complete (see [KIRO_LOG.md](KIRO_LOG.md)).
+Detailed judge instructions follow once the demo apps are complete (see [KIRO_LOG.md](KIRO_LOG.md)). What works end to
+end today, with the exact commands that were run, is in [docs/mvp-status.md](docs/mvp-status.md).
 
 ## Repository layout
 

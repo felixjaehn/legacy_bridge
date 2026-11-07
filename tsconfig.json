@@ -18,6 +18,15 @@
     "verbatimModuleSyntax": true,
     "jsx": "react-jsx"
   },
-  "include": ["packages/*/src/**/*", "packages/*/test/**/*", "mocks/*/src/**/*", "mocks/*/test/**/*", "apps/*/src/**/*", "apps/*/test/**/*", "scripts/**/*", "generated/**/*.ts"],
+  "include": [
+    "packages/*/src/**/*",
+    "packages/*/test/**/*",
+    "mocks/*/src/**/*",
+    "mocks/*/test/**/*",
+    "apps/*/src/**/*",
+    "apps/*/test/**/*",
+    "scripts/**/*",
+    "generated/**/*.ts"
+  ],
   "exclude": ["**/node_modules", "**/dist"]
 }

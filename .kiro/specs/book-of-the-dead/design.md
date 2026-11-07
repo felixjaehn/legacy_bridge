@@ -2,13 +2,13 @@
 
 ## Files (under the state directory, default `.necro/`)
 
-| File | Content |
-|---|---|
-| `book-of-the-dead/chain.jsonl` | one canonical-JSON entry per line, append-only |
-| `book-of-the-dead/anchors.jsonl` | signed daily anchors `{date, seq, hash, keyId, signature}` |
-| `book-of-the-dead/vault/<subject>.jsonl` | AES-256-GCM encrypted PII records |
-| `keys/vault/<subject>.key` | 32-byte data key per subject (deleted on erasure) |
-| `keys/anchor.ed25519.pem` | anchor signing key (local mode; KMS in production) |
+| File                                     | Content                                                    |
+| ---------------------------------------- | ---------------------------------------------------------- |
+| `book-of-the-dead/chain.jsonl`           | one canonical-JSON entry per line, append-only             |
+| `book-of-the-dead/anchors.jsonl`         | signed daily anchors `{date, seq, hash, keyId, signature}` |
+| `book-of-the-dead/vault/<subject>.jsonl` | AES-256-GCM encrypted PII records                          |
+| `keys/vault/<subject>.key`               | 32-byte data key per subject (deleted on erasure)          |
+| `keys/anchor.ed25519.pem`                | anchor signing key (local mode; KMS in production)         |
 
 ## Entry
 

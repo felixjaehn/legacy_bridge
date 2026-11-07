@@ -28,7 +28,7 @@ kill switch → decide() → append intent (throws ⇒ stop)
   deny                           → append outcome blocked
 ```
 
-*Requestable* = the same request would be allowed with a hypothetical approval by another person (and second
+_Requestable_ = the same request would be allowed with a hypothetical approval by another person (and second
 approver if required). This keeps the logic in Cedar instead of duplicating it in code.
 
 ## Testing

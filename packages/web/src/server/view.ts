@@ -246,7 +246,10 @@ export function approvalView(
     Object.fromEntries(Object.entries(values).map(([k, v]) => [k, shownValue(k, v)]));
   const params = shown(a.params);
   const approvedParams = shown(current);
-  const evidence = m.text(redactKeepingPlaceholders(a.evidence ?? {}, a.sensitivity, fingerprint) ?? {}) as Record<string, unknown>;
+  const evidence = m.text(redactKeepingPlaceholders(a.evidence ?? {}, a.sensitivity, fingerprint) ?? {}) as Record<
+    string,
+    unknown
+  >;
   const summary = changeSummary({ evidence });
   const quotes = Array.isArray(evidence.quotes) ? evidence.quotes.filter(isQuote) : [];
   const parameters: ParameterRow[] = Object.keys(a.params).map((name) => {
@@ -293,7 +296,9 @@ export function approvalView(
         ...(approvedMasked ? { approvedMasked } : {}),
       };
     }),
-    ...(a.dryRun !== undefined ? { dryRun: m.text(redactKeepingPlaceholders(a.dryRun, a.sensitivity, fingerprint)) } : {}),
+    ...(a.dryRun !== undefined
+      ? { dryRun: m.text(redactKeepingPlaceholders(a.dryRun, a.sensitivity, fingerprint)) }
+      : {}),
     checks: Array.isArray(evidence.checks) ? evidence.checks : [],
     evidence,
     ...(a.intent ? { agentStatement: { label: AGENT_STATEMENT_LABEL, text: m.text(a.intent) } } : {}),

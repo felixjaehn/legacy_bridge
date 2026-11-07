@@ -95,7 +95,8 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   const csrfOk = (c: Context, s: { session: { csrf: string } }, token: unknown) =>
     sameOrigin(c.req.raw) && tokensEqual(typeof token === 'string' ? token : undefined, s.session.csrf);
 
-  const visible = (a: Approval) => approvalView(a, store.isExpired(a), approvalLookup(o.env.piiGuard, a), o.env.piiGuard.fingerprint);
+  const visible = (a: Approval) =>
+    approvalView(a, store.isExpired(a), approvalLookup(o.env.piiGuard, a), o.env.piiGuard.fingerprint);
   const revealDeps = {
     book: o.env.book,
     engine: o.env.engine,

@@ -9,7 +9,7 @@ test-results/
 # Agent planning state (not part of the submission)
 .agents/
 
-# Local runtime state (Totenbuch, approvals, mock databases, keys)
+# Local runtime state (Book of the Dead, approvals, mock databases, keys)
 .necro/
 *.sqlite
 *.sqlite-journal

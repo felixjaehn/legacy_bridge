@@ -16,12 +16,12 @@ agent ──tool call──▶ runtime ──Gatekeeper──▶ SoapAdapter.inv
 
 ## Components (`packages/adapter-soap/src/`)
 
-| File          | Purpose                                                                                                     |
-| ------------- | ----------------------------------------------------------------------------------------------------------- |
-| `parse.ts`    | WSDL 1.1 + XSD → IR. Namespace-aware normalisation of the fast-xml-parser tree, XSD type mapping, verbs     |
-| `codec.ts`    | Pure IR-typed value ↔ XML codec (`encodeFields`, `decodeFields`, `decodeValue`, `escapeXml`, `xmlParser`)   |
-| `envelope.ts` | SOAP 1.1 envelope build/parse, `faultMessage`, `SoapFaultError`                                             |
-| `adapter.ts`  | `SoapAdapter` (describe/invoke/dryRun), endpoint override, basic auth through the injected `secret`         |
+| File          | Purpose                                                                                                   |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `parse.ts`    | WSDL 1.1 + XSD → IR. Namespace-aware normalisation of the fast-xml-parser tree, XSD type mapping, verbs   |
+| `codec.ts`    | Pure IR-typed value ↔ XML codec (`encodeFields`, `decodeFields`, `decodeValue`, `escapeXml`, `xmlParser`) |
+| `envelope.ts` | SOAP 1.1 envelope build/parse, `faultMessage`, `SoapFaultError`                                           |
+| `adapter.ts`  | `SoapAdapter` (describe/invoke/dryRun), endpoint override, basic auth through the injected `secret`       |
 
 Registered in `packages/adapters` (`registerAdapter('soap', …)`) and in the generator parser table
 (`packages/generator/src/describe.ts`).
