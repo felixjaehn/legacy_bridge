@@ -2,6 +2,15 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 
 export const SESSION_COOKIE = 'bridge_approval_session';
 
+/**
+ * Session cookie name for the server behind `url`. Browsers scope cookies by host, not by port, so every port gets
+ * its own name: the console and an app's approval screen on localhost do not sign each other out.
+ */
+export function sessionCookieName(url: string): string {
+  const port = new URL(url).port;
+  return port ? `${SESSION_COOKIE}_${port}` : SESSION_COOKIE;
+}
+
 export interface Session {
   userId: string;
   /** Per-session CSRF token, embedded in forms and required on every state-changing request. */

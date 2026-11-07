@@ -121,14 +121,20 @@ export function clientConfig(id: string, url: string): string {
   );
 }
 
-function ProjectNav(props: { id: string; current: 'overview' | 'flow' | 'data-map' | 'host' | 'audit' }) {
-  const items: Array<[typeof props.current, string, string]> = [
+/** Project navigation. The audit page is for auditors, so others do not get a link they cannot follow. */
+function ProjectNav(props: {
+  id: string;
+  current: 'overview' | 'flow' | 'data-map' | 'host' | 'audit';
+  user: DemoUser;
+}) {
+  const all: Array<[typeof props.current, string, string]> = [
     ['overview', `/projects/${props.id}`, 'Overview'],
     ['flow', `/projects/${props.id}/flow`, 'Build flow'],
     ['data-map', `/projects/${props.id}/data-map`, 'Data map'],
     ['host', `/projects/${props.id}/host`, 'Host'],
     ['audit', `/projects/${props.id}/audit`, 'Audit'],
   ];
+  const items = all.filter(([k]) => k !== 'audit' || props.user.roles.includes('auditor'));
   return (
     <nav aria-label="Project">
       <a href="/projects">All projects</a>
@@ -366,7 +372,7 @@ export function ProjectPage(props: {
   const canConfirm = isApprover(props.user);
   return (
     <Layout title={`Project · ${project.name}`} user={props.user} csrf={props.csrf} brand={BRAND}>
-      <ProjectNav id={project.id} current="overview" />
+      <ProjectNav id={project.id} current="overview" user={props.user} />
       <h1>{project.name}</h1>
       <Message error={props.error} notice={props.notice} />
       <StopwatchView sw={props.sw} startHint="start the endpoint on the Host page and make the first call." />
@@ -413,7 +419,7 @@ const permitList = (ps: Array<{ policy: string; principal: string }>) =>
 export function DataMapPage(props: { user: DemoUser; csrf: string; project: ProjectRecord; map: DataMap }) {
   return (
     <Layout title={`Data map · ${props.project.name}`} user={props.user} csrf={props.csrf} brand={BRAND}>
-      <ProjectNav id={props.project.id} current="data-map" />
+      <ProjectNav id={props.project.id} current="data-map" user={props.user} />
       <h1>Data map: {props.project.name}</h1>
       <p>
         Record of processing: which tool reads or writes which data categories, which fields are sensitive or still
@@ -469,7 +475,7 @@ export function HostPage(props: {
   const canOperate = isApprover(props.user);
   return (
     <Layout title={`Host · ${project.name}`} user={props.user} csrf={props.csrf} brand={BRAND}>
-      <ProjectNav id={id} current="host" />
+      <ProjectNav id={id} current="host" user={props.user} />
       <h1>Hosted MCP endpoint: {project.name}</h1>
       <Message error={props.error} notice={props.notice} />
       <StopwatchView sw={props.sw} startHint="start the endpoint below and make the first call." />
@@ -608,7 +614,7 @@ export function ProjectAuditPage(props: {
 }) {
   return (
     <Layout title={`Audit · ${props.project.name}`} user={props.user} csrf={props.csrf} brand={BRAND}>
-      <ProjectNav id={props.project.id} current="audit" />
+      <ProjectNav id={props.project.id} current="audit" user={props.user} />
       <h1>Audit log: {props.project.name}</h1>
       <p>This project's own chain. Read-only.</p>
       <ChainBanner status={props.status} jump={false} />
@@ -701,7 +707,7 @@ export function FlowPage(props: { user: DemoUser; csrf: string; flow: FlowState;
       brand={BRAND}
       scripts={['/assets/flow.js']}
     >
-      <ProjectNav id={id} current="flow" />
+      <ProjectNav id={id} current="flow" user={props.user} />
       <h1>Build flow: {f.project.name}</h1>
       <p>
         How Legacy Bridge turned <code>{f.description.file}</code> into a guarded, audited MCP endpoint, from the upload

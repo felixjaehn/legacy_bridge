@@ -130,6 +130,11 @@ describe('auditor view – timeline, chain light, filters (task 12)', () => {
     const missing = await getPage(s.app, s.erin, '/audit/search?doc=NOPE-9');
     expect(missing.status).toBe(404);
     expect(missing.html).toContain('No case has document number NOPE-9.');
+    // Submitting the empty search form is a question, not a missing page (found by the click-through).
+    const empty = await getPage(s.app, s.erin, '/audit/search?doc=');
+    expect(empty.status).toBe(200);
+    expect(empty.html).toContain('Enter a document number.');
+    expect((await getPage(s.app, s.erin, '/audit/search')).status).toBe(200);
     const api = (await (
       await s.app.request(`${BASE}/api/audit/search?doc=REC-1`, { headers: { cookie: s.erin.cookie } })
     ).json()) as { cases: Array<{ correlationId: string; sources: Array<{ source: { id: string } }> }> };

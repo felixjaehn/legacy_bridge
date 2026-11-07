@@ -23,7 +23,7 @@ import {
 } from './audit.ts';
 import { correctionsFromForm, decideApproval, type DecisionResult } from './decide.ts';
 import { ApprovalPage, ListPage, LoginPage, NotFoundPage } from './pages.tsx';
-import { SESSION_COOKIE, SessionStore, sameOrigin, tokensEqual, type Session } from './sessions.ts';
+import { SessionStore, sessionCookieName, sameOrigin, tokensEqual, type Session } from './sessions.ts';
 import { UserDirectory, type DemoUser } from './users.ts';
 import { renderPdf } from './pdf.ts';
 import { approvalLookup, closedReason, mayReveal, protectCorrections, revealValue } from './sensitive.ts';
@@ -85,7 +85,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   const page = (c: Context, el: JSX.Element, status: PageStatus = 200) => c.html(html`<!doctype html>${el}`, status);
 
   const signedIn = (c: Context): Signed | undefined => {
-    const token = getCookie(c, SESSION_COOKIE);
+    const token = getCookie(c, sessionCookieName(c.req.url));
     const session = sessions.get(token);
     const user = session ? users.get(session.userId) : undefined;
     return token && session && user ? { token, session, user } : undefined;
@@ -163,7 +163,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
     const r = users.login(id, password, devLogin);
     if (!r.ok) return page(c, <LoginPage users={users.all()} devLogin={devLogin} next={next} error={r.message} />, 403);
     const { token } = sessions.create(r.user.id);
-    setCookie(c, SESSION_COOKIE, token, {
+    setCookie(c, sessionCookieName(c.req.url), token, {
       httpOnly: true,
       sameSite: 'Strict',
       path: '/',
@@ -177,7 +177,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
     const form = await c.req.parseBody();
     if (s && !csrfOk(c, s, form.csrf)) return c.text('Sign-out refused: reload the page and try again.', 403);
     sessions.destroy(s?.token);
-    deleteCookie(c, SESSION_COOKIE, { path: '/' });
+    deleteCookie(c, sessionCookieName(c.req.url), { path: '/' });
     return c.redirect('/login', 303);
   });
 
@@ -330,7 +330,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
         options={{ person: [], system: [], tool: [], policy: [] }}
         message={message}
       />,
-      found.length ? 200 : 404,
+      found.length || !doc ? 200 : 404,
     );
   });
 
