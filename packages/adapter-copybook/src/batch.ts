@@ -1,0 +1,143 @@
+/**
+ * Batch-input write path: change records described by a second copybook are validated and appended to a
+ * fixed-length batch-input file; a batch job applies them to the master file later. Pure helpers plus the atomic
+ * append. The adapter (adapter.ts) refuses to append without a consumed approval.
+ */
+import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { CodecError, type Encoding } from './charset.ts';
+import { decodeRecord, encodeRecord } from './codec.ts';
+import type { BatchInputBinding } from './parse.ts';
+
+/** Most problems listed in one message. */
+const MAX_PROBLEMS = 10;
+
+/** Codec messages quote the offending value; the batch path names the field only (values may be personal). */
+const withoutValues = (m: string) => m.replace(/"[^"]*"/g, 'the value').replace(/: -?\d[\d.]* /g, ': the value ');
+
+/** Values at a dot path (arrays transparent). */
+function valuesAt(v: unknown, path: string[]): unknown[] {
+  if (Array.isArray(v)) return v.flatMap((x) => valuesAt(x, path));
+  if (!path.length) return [v];
+  if (!v || typeof v !== 'object') return [];
+  return valuesAt((v as Record<string, unknown>)[path[0]!], path.slice(1));
+}
+
+export interface PreparedBatch {
+  /** Encoded records, one per input record, stamp fields blank. */
+  encoded: Uint8Array[];
+  /** The records as the batch job will read them (decoded back from the bytes). */
+  preview: Array<Record<string, unknown>>;
+  problems: string[];
+}
+
+/**
+ * Checks and encodes change records without writing: count, unknown and stamp fields, lengths and PIC ranges (codec),
+ * 88-level condition values and that each record names an existing master key. Problems name record and field only.
+ */
+export function prepareBatch(
+  b: BatchInputBinding,
+  input: Record<string, unknown>,
+  enc: Encoding,
+  masterKeys: ReadonlySet<string>,
+): PreparedBatch {
+  const records = input.records;
+  if (!Array.isArray(records) || records.length === 0)
+    return { encoded: [], preview: [], problems: [`Pass 1 to ${b.maxRecords} ${b.record} records in "records".`] };
+  if (records.length > b.maxRecords)
+    return {
+      encoded: [],
+      preview: [],
+      problems: [`${records.length} records given, but one call takes at most ${b.maxRecords}. Split the change.`],
+    };
+  const problems: string[] = [];
+  const encoded: Uint8Array[] = [];
+  const preview: Array<Record<string, unknown>> = [];
+  const stamped = Object.values(b.stamp).filter(Boolean) as string[];
+  records.forEach((r, i) => {
+    const n = `Record ${i + 1}`;
+    if (!r || typeof r !== 'object' || Array.isArray(r)) {
+      problems.push(`${n} is not an object with the fields of ${b.record}.`);
+      return;
+    }
+    const rec = r as Record<string, unknown>;
+    for (const f of stamped)
+      if (rec[f] !== undefined && rec[f] !== '')
+        problems.push(`${n}: ${f} is filled by the adapter at execution. Leave it out.`);
+    for (const [path, allowed] of Object.entries(b.allowedValues))
+      for (const v of valuesAt(rec, path.split('.')))
+        if (v !== undefined && v !== null && v !== '' && !allowed.includes(String(v)))
+          problems.push(`${n}: ${path} must be one of ${allowed.map((a) => `"${a}"`).join(', ')}.`);
+    const key = String(rec[b.referenceField] ?? '').trim();
+    if (!key) problems.push(`${n}: ${b.referenceField} is missing. Name the master record the change is for.`);
+    else if (!masterKeys.has(key))
+      problems.push(`${n}: no master record has this ${b.referenceField}. Read the master record first.`);
+    try {
+      const bytes = encodeRecord(b.layout, rec, enc);
+      encoded.push(bytes);
+      preview.push(decodeRecord(b.layout, bytes, enc));
+    } catch (e) {
+      if (!(e instanceof CodecError)) throw e;
+      problems.push(`${n}: ${withoutValues(e.message)}`);
+    }
+  });
+  return { encoded, preview, problems };
+}
+
+/** Plain-English error for problems found while preparing a batch. */
+export function batchProblemMessage(b: BatchInputBinding, problems: string[]): string {
+  const shown = problems.slice(0, MAX_PROBLEMS);
+  const more = problems.length > shown.length ? ` (and ${problems.length - shown.length} more)` : '';
+  return `The ${b.record} records were not appended: ${shown.join(' ')}${more} Fix the records and request the change again.`;
+}
+
+/** Writes the stamp fields (approval id, correlation id) into an encoded record. */
+export function stampRecord(
+  b: BatchInputBinding,
+  bytes: Uint8Array,
+  enc: Encoding,
+  values: { approvalId?: string; correlationId?: string },
+): Uint8Array {
+  const out = new Uint8Array(bytes);
+  for (const [k, field] of Object.entries(b.stamp) as Array<[keyof typeof values, string | undefined]>) {
+    const item = field ? b.layout.children?.find((c) => c.field === field) : undefined;
+    if (!item) continue;
+    // A stamp longer than its field is cut to the field: the full id stays in the Book of the Dead.
+    const v = (values[k] ?? '').slice(0, item.size);
+    out.set(encodeRecord(b.layout, { [field!]: v }, enc).subarray(item.offset, item.offset + item.size), item.offset);
+  }
+  return out;
+}
+
+/** Number of whole records in a batch-input file; throws if the file is damaged. */
+export function countRecords(data: Uint8Array, recordLength: number, file: string): number {
+  if (data.length % recordLength !== 0)
+    throw new Error(
+      `The batch-input file ${basename(file)} has ${data.length} bytes, which is not a whole number of ${recordLength}-byte records. It may be damaged; ask the batch operator to check it before appending.`,
+    );
+  return data.length / recordLength;
+}
+
+/**
+ * Appends records atomically: the existing bytes plus the new records go to a temp file next to the target, which is
+ * flushed (fsync) and renamed over it. A crash leaves the old file or the new one, never half a record.
+ */
+export function appendAtomically(
+  file: string,
+  records: Uint8Array[],
+  recordLength: number,
+): { first: number; last: number } {
+  const existing = existsSync(file) ? readFileSync(file) : new Uint8Array();
+  const before = countRecords(existing, recordLength, file);
+  const tmp = join(dirname(file), `.${basename(file)}.${process.pid}.${Date.now()}.tmp`);
+  const fd = openSync(tmp, 'wx', 0o600);
+  try {
+    writeSync(fd, existing);
+    for (const r of records) writeSync(fd, r);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(tmp, file);
+  return { first: before + 1, last: before + records.length };
+}

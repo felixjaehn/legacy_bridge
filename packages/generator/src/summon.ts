@@ -175,9 +175,22 @@ export function renderDerived(dir: string, ir: NecroIR): void {
 /** Turns a legacy description into a generated MCP server folder. */
 export function summon(file: string, o: SummonOptions = {}): SummonResult {
   const cwd = o.cwd ?? process.cwd();
-  const described = describeFile(file, { cwd, ...(o.systemId ? { systemId: o.systemId } : {}) });
+  const first = describeFile(file, { cwd, ...(o.systemId ? { systemId: o.systemId } : {}) });
+  const dir = join(o.outDir ?? join(cwd, 'generated'), first.ir.system.id);
+  // Adapter settings can extend the description (e.g. a copybook's batchInput): the human-owned config wins.
+  const cfgFile = join(dir, 'necro.config.json');
+  const adapterConfig = existsSync(cfgFile)
+    ? ((JSON.parse(readFileSync(cfgFile, 'utf8')) as { adapter?: Record<string, unknown> }).adapter ?? {})
+    : (o.adapter ?? {});
+  const described = Object.keys(adapterConfig).length
+    ? describeFile(file, {
+        cwd,
+        ...(o.systemId ? { systemId: o.systemId } : {}),
+        adapterConfig,
+        configDir: dir,
+      })
+    : first;
   const { format } = described;
-  const dir = join(o.outDir ?? join(cwd, 'generated'), described.ir.system.id);
   // Human confirmations (enrichment.confirmed.json) survive every regeneration; stale ones are ignored.
   const ir = applyConfirmations(described.ir, readConfirmations(dir));
   mkdirSync(join(dir, 'policies'), { recursive: true });

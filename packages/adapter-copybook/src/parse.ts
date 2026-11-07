@@ -29,6 +29,42 @@ export interface CopybookParseOptions {
   keyField?: string;
   /** Name for the record if the copybook has no 01 level, default "RECORD". */
   recordName?: string;
+  /** Optional batch-input mode: change records a batch job applies to the file later (one write per layout). */
+  batchInput?: BatchInputDescription;
+}
+
+/**
+ * A second copybook with the change records of a batch-input file. Each 01-level record becomes one write operation
+ * that appends 1..maxRecords records in one call (one change, one approval); a batch job applies them later.
+ */
+export interface BatchInputDescription {
+  /** Text of the change-record copybook. */
+  text: string;
+  sourceFile?: string;
+  /** COBOL name of the change field that references the master key; default: the master key's COBOL name. */
+  keyField?: string;
+  /** COBOL names of top-level fields the adapter fills at execution (not part of the tool input). */
+  stamp?: { approvalId?: string; correlationId?: string };
+  /** Most records per call, default 100. */
+  maxRecords?: number;
+}
+
+/** Binding of a batch-input write operation (protocol copybook, kind append). */
+export interface BatchInputBinding {
+  protocol: 'copybook';
+  kind: 'append';
+  record: string;
+  recordLength: number;
+  layout: RecordLayout;
+  /** JSON field of the master key in the master record. */
+  masterKey: string;
+  /** JSON field of the change record that must name an existing master record. */
+  referenceField: string;
+  /** JSON fields filled by the adapter at execution. */
+  stamp: { approvalId?: string; correlationId?: string };
+  /** Allowed values of fields with 88-level conditions, by dot path (arrays transparent). */
+  allowedValues: Record<string, string[]>;
+  maxRecords: number;
 }
 
 /** Thrown for copybooks the parser cannot read; the message names the line. */
@@ -565,17 +601,168 @@ export function parseCopybook(text: string, o: CopybookParseOptions = {}): Necro
       binding: { ...binding, kind: 'get' },
     },
   ];
+  const types: Record<string, TypeRef> = { [typeName]: { kind: 'object', fields } };
+  if (o.batchInput) {
+    const batch = batchInputOperations(o.batchInput, {
+      prefix,
+      systemName: o.systemName ?? title(systemId),
+      master: layout,
+      masterKey: key,
+      taken: new Set(Object.keys(types)),
+    });
+    Object.assign(types, batch.types);
+    operations.push(...batch.operations);
+  }
   return NecroIRSchema.parse({
     irVersion: '1',
     system: {
       id: systemId,
       kind: 'copybook',
       name: o.systemName ?? title(systemId),
-      description: `Fixed-length ${layout.name} records described by the COBOL copybook ${basename(o.sourceFile ?? 'copybook')}.`,
-      sourceHash: sha256(text),
+      description: `Fixed-length ${layout.name} records described by the COBOL copybook ${basename(o.sourceFile ?? 'copybook')}${
+        o.batchInput
+          ? `, with change records for a batch-input file described by ${basename(o.batchInput.sourceFile ?? 'a second copybook')}`
+          : ''
+      }.`,
+      // The description is both copybooks when a batch-input layout belongs to it.
+      sourceHash: sha256(o.batchInput ? `${text}\n${o.batchInput.text}` : text),
       ...(o.sourceFile ? { sourceFile: o.sourceFile } : {}),
     },
-    types: { [typeName]: { kind: 'object', fields } },
+    types,
     operations,
   });
+}
+
+/** Paths of fields with 88-level conditions → allowed values (ranges are not enforced). */
+function conditionValues(items: LayoutItem[], entries: Entry[], path: string, out: Record<string, string[]>): void {
+  items.forEach((it, idx) => {
+    const e = entries[idx]!;
+    if (!it.field) return;
+    const p = path ? `${path}.${it.field}` : it.field;
+    if (it.children) conditionValues(it.children, e.children, p, out);
+    else if (e.conditions.length && it.kind === 'alphanumeric') {
+      const values = e.conditions.flatMap((c) => c.values);
+      if (!values.some((v) => / to /.test(v))) out[p] = values;
+    }
+  });
+}
+
+function batchInputOperations(
+  b: BatchInputDescription,
+  ctx: { prefix: string; systemName: string; master: RecordLayout; masterKey: LayoutItem; taken: Set<string> },
+): { types: Record<string, TypeRef>; operations: Operation[] } {
+  let records;
+  try {
+    records = parseRecords(b.text, {});
+  } catch (e) {
+    if (e instanceof CodecError) throw new CopybookError(e.message, { cause: e });
+    throw e;
+  }
+  const max = b.maxRecords ?? 100;
+  if (!(Number.isInteger(max) && max > 0 && max <= 10_000))
+    throw new CopybookError(`batchInput.maxRecords must be a whole number from 1 to 10000, got ${String(max)}.`);
+  const source = basename(b.sourceFile ?? 'the batch-input copybook');
+  const types: Record<string, TypeRef> = {};
+  const operations: Operation[] = [];
+  for (const { entry, layout } of records) {
+    const top = layout.children ?? [];
+    const find = (cobol: string, what: string): LayoutItem => {
+      const it = top.find((c) => c.name === cobol.toUpperCase() && c.field && !c.children && !c.occurs);
+      if (!it)
+        throw new CopybookError(
+          `${what} ${cobol} is not a top-level elementary item of ${layout.name} in ${source}. Choose one of: ${top
+            .filter((c) => c.field && !c.children && !c.occurs)
+            .map((c) => c.name)
+            .join(', ')}.`,
+        );
+      return it;
+    };
+    const reference = find(b.keyField ?? ctx.masterKey.name, 'The key field');
+    const stamp = {
+      ...(b.stamp?.approvalId ? { approvalId: find(b.stamp.approvalId, 'The approval stamp field').field! } : {}),
+      ...(b.stamp?.correlationId
+        ? { correlationId: find(b.stamp.correlationId, 'The correlation stamp field').field! }
+        : {}),
+    };
+    const stamped = new Set(Object.values(stamp));
+    const allFields = layout.children ? toFields(layout.children, entry.children, 'internal') : [];
+    const fields = allFields.filter((f) => !stamped.has(f.name));
+    const obj = objectName(layout.name);
+    const typeName = pascal(obj);
+    if (ctx.taken.has(typeName) || types[typeName])
+      throw new CopybookError(
+        `The change record ${layout.name} has the same name as the master record. Rename the 01 level in ${source}.`,
+      );
+    types[typeName] = { kind: 'object', fields };
+    const strictest = fields.reduce<Sensitivity>((s, f) => stricter(s, f.sensitivity), 'internal');
+    const allowedValues: Record<string, string[]> = {};
+    conditionValues(top, entry.children, '', allowedValues);
+    const binding: BatchInputBinding = {
+      protocol: 'copybook',
+      kind: 'append',
+      record: layout.name,
+      recordLength: layout.size,
+      layout,
+      masterKey: ctx.masterKey.field!,
+      referenceField: reference.field!,
+      stamp,
+      allowedValues,
+      maxRecords: max,
+    };
+    operations.push({
+      id: `Append${pascal(plural(obj))}`,
+      toolName: `${ctx.prefix}_append_${plural(obj)}`,
+      title: `Append ${title(plural(obj))}`,
+      description: `Appends ${layout.name} records (${layout.size} bytes each) to the batch-input file of ${ctx.systemName}; a batch job applies them to the ${ctx.master.name} file later. All records of one call are one change with one approval. The dry run checks every record (lengths, PIC ranges, condition values, ${reference.name} exists in the ${ctx.master.name} file) without writing.`,
+      // Nobody confirmed what this write does yet: unknown means critical until a person confirms it.
+      classification: 'write',
+      classificationSource: 'unknown',
+      input: [
+        {
+          name: 'records',
+          title: layout.name,
+          description: `1 to ${max} ${layout.name} records${stamped.size ? `; ${[...stamped].join(' and ')} are filled at execution` : ''}`,
+          type: { kind: 'array', items: { kind: 'ref', name: typeName }, maxItems: max },
+          required: true,
+          key: false,
+          // As strict as its strictest field: the records travel as one parameter.
+          sensitivity: strictest,
+          category: 'other',
+          sensitivitySource: 'declared',
+          confidence: 1,
+        },
+      ],
+      output: {
+        kind: 'object',
+        fields: [
+          { name: 'batchId', type: { kind: 'string' }, required: true, key: false, sensitivity: 'internal' },
+          { name: 'file', type: { kind: 'string' }, required: true, key: false, sensitivity: 'internal' },
+          {
+            name: 'firstSequence',
+            type: { kind: 'integer', min: 1 },
+            required: true,
+            key: false,
+            sensitivity: 'internal',
+          },
+          {
+            name: 'lastSequence',
+            type: { kind: 'integer', min: 1 },
+            required: true,
+            key: false,
+            sensitivity: 'internal',
+          },
+          {
+            name: 'recordCount',
+            type: { kind: 'integer', min: 1 },
+            required: true,
+            key: false,
+            sensitivity: 'internal',
+          },
+        ],
+      },
+      supportsDryRun: true,
+      binding: binding as unknown as Record<string, unknown>,
+    });
+  }
+  return { types, operations };
 }
