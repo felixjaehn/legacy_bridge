@@ -3,9 +3,9 @@
   "system": {
     "id": "purchasing",
     "kind": "rfc",
-    "name": "Ghost SAP Purchasing (RFC)",
-    "description": "Self-authored, SE37-like signatures of purchasing BAPIs served by the Ghost SAP RFC mock. Invented data, not affiliated with SAP SE.",
-    "sourceHash": "6998715df90d7ae70d42f55a8c14487d1a41e45b20600e1545df8cdce64cd669",
+    "name": "Purchasing (RFC, SAP mock)",
+    "description": "Self-authored, SE37-like signatures of purchasing BAPIs served by the RFC part of the SAP mock. Invented data, not affiliated with SAP SE.",
+    "sourceHash": "72cfb2a59eae001cf9eb2e7772e67a1e0ffb7e60028ecf84536b52fb7cfa99bc",
     "sourceFile": "legacy/purchasing.rfc.json"
   },
   "types": {

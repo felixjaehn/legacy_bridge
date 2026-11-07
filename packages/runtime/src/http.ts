@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createMcpHandler, type McpServer } from '@modelcontextprotocol/server';
-import { sha256Hex } from '@necro/book-of-the-dead';
+import { sha256Hex } from '@legacy-bridge/audit-log';
 import type { Identity } from './server.ts';
 
 export interface TokenRecord {
@@ -24,7 +24,7 @@ export class TokenRegistry {
   constructor(readonly file: string) {}
 
   issue(r: { audience: string; principal: string; groups: string[]; label: string; issuedBy?: string }): string {
-    const token = `necro_${randomBytes(24).toString('base64url')}`;
+    const token = `bridge_${randomBytes(24).toString('base64url')}`;
     const all = this.all();
     all.push({ ...r, hash: sha256Hex(token), createdAt: new Date().toISOString() });
     mkdirSync(dirname(this.file), { recursive: true });

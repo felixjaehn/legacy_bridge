@@ -5,7 +5,7 @@
 ```
 chain.jsonl ──readChain (tolerant)──▶ lines ──buildCases──▶ cases (by correlationId)
      │                                   │                    │ filter (person/system/tool/policy/doc)
-     └──BookOfTheDead.verify()──▶ ChainStatus (green/amber/red, brokenLine)
+     └──AuditLog.verify()──▶ ChainStatus (green/amber/red, brokenLine)
                                                               ▼
             /audit · /audit/case/:id · /audit/line/:n · /audit/search · export.csv · export.pdf · /api/audit/*
                                                               │ approval ids in the case
@@ -25,12 +25,12 @@ chain.jsonl ──readChain (tolerant)──▶ lines ──buildCases──▶ 
 
 - **Fresh snapshot per request.** The MCP server appends from another process; the view reads the file each time
   and opens the book read-only. Chains in demos are small; paging can come later.
-- **Tolerant reader.** `BookOfTheDead.entries()` throws on a broken line, which would blind the auditor exactly when
+- **Tolerant reader.** `AuditLog.entries()` throws on a broken line, which would blind the auditor exactly when
   it matters. `readChain` keeps raw text and parsed entries side by side; `verify()` stays the only judge.
 - **Untrusted after the break.** Entries at or after the first broken line are shown but marked "unverified"
   (`after-break`), in HTML, CSV (`untrusted` column) and PDF.
 - **Sources through a resolver.** The web package knows nothing about mails. `createApprovalApp({ sources })` takes a
-  `SourceResolver(approval)`; the mail-based Price Ghost passed `mailSource(mails)`, which returned the stored mail, its
+  `SourceResolver(approval)`; the mail-based Procurement app passed `mailSource(mails)`, which returned the stored mail, its
   checks and whether its SHA-256 still matched the hash in the approval evidence (removed with the direct-MCP rework). Without a resolver the reference in
   `evidence.mail` is shown without text.
 - **No PDF library offline.** `renderPdf` writes objects (catalog, pages, font, info, page + content per page),

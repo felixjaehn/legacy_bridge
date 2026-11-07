@@ -1,28 +1,28 @@
 {
-  "name": "@necro/cli",
+  "name": "@legacy-bridge/cli",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
   "bin": {
-    "necro": "./src/bin.ts"
+    "bridge": "./src/bin.ts"
   },
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@necro/ir": "workspace:*",
-    "@necro/book-of-the-dead": "workspace:*",
-    "@necro/gatekeeper": "workspace:*",
-    "@necro/runtime": "workspace:*",
-    "@necro/generator": "workspace:*",
+    "@legacy-bridge/ir": "workspace:*",
+    "@legacy-bridge/audit-log": "workspace:*",
+    "@legacy-bridge/gatekeeper": "workspace:*",
+    "@legacy-bridge/runtime": "workspace:*",
+    "@legacy-bridge/generator": "workspace:*",
     "@hono/node-server": "^2.1.6",
     "@modelcontextprotocol/server": "^2.4.0",
-    "@necro/adapters": "workspace:*",
-    "@necro/web": "workspace:*"
+    "@legacy-bridge/adapters": "workspace:*",
+    "@legacy-bridge/web": "workspace:*"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.4.0",
-    "@necro/ghost-sap": "workspace:*"
+    "@legacy-bridge/sap-mock": "workspace:*"
   }
 }

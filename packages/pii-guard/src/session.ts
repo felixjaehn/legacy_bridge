@@ -1,5 +1,5 @@
-import { canonicalJson, type FieldSensitivity } from '@necro/book-of-the-dead';
-import type { DataCategory } from '@necro/ir';
+import { canonicalJson, type FieldSensitivity } from '@legacy-bridge/audit-log';
+import type { DataCategory } from '@legacy-bridge/ir';
 import { detect, isDate, wholeValueLabel, type DetectorOptions } from './detectors.ts';
 import {
   MAX_HEX,
@@ -93,7 +93,7 @@ export interface SessionContext {
   knownExact(v: string | number): KnownEntry | undefined;
   /** Known string values long enough for substring search, longest first. */
   knownSubstrings(): readonly KnownEntry[];
-  /** Tells the guard which clear value it just pseudonymised (for the Book of the Dead filter). */
+  /** Tells the guard which clear value it just pseudonymised (for the audit log filter). */
   noteClear(value: unknown, label: string, subject: string): void;
   sessionKey(sessionId: string): Uint8Array;
 }

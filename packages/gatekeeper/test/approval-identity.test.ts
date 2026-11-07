@@ -8,8 +8,8 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BookOfTheDead, PiiVault } from '@necro/book-of-the-dead';
-import { PiiGuard, VaultMappingStore } from '@necro/pii-guard';
+import { AuditLog, PiiVault } from '@legacy-bridge/audit-log';
+import { PiiGuard, VaultMappingStore } from '@legacy-bridge/pii-guard';
 import { describe, expect, it, vi } from 'vitest';
 import { ApprovalStore, Gatekeeper, KillSwitch, PolicyEngine, type GateCall, type GateTarget } from '../src/index.ts';
 
@@ -22,7 +22,7 @@ const OTHER_IBAN = 'NL91ABNA0417164300';
 
 /** One "process": a Gatekeeper over a state directory. Opening it twice on the same dir simulates a restart. */
 function open(dir: string, key: Uint8Array) {
-  const book = BookOfTheDead.open(join(dir, 'book'));
+  const book = AuditLog.open(join(dir, 'book'));
   const piiGuard = new PiiGuard({
     store: new VaultMappingStore(join(dir, 'pii'), new PiiVault(join(dir, 'pii'))),
     key,
@@ -148,23 +148,23 @@ describe('a rejection reason reaches the agent and the chain only pseudonymised'
     expect(book.verify().ok).toBe(true);
   });
 
-  it('the book filter also scrubs clear values in a decision reason', () => {
+  it('the audit log filter also scrubs clear values in a decision reason', () => {
     const { book, piiGuard } = setup();
-    piiGuard.registerKnownValues('employee-7', [{ value: 'Mortimer Grave', category: 'person-name' }]);
+    piiGuard.registerKnownValues('employee-7', [{ value: 'John Miller', category: 'person-name' }]);
     book.append({
       kind: 'intent',
       correlationId: 'c-1',
       principal: 'alice',
       tool: 'x',
       system: 'hr',
-      decision: { effect: 'deny', policies: [], reason: 'refused for Mortimer Grave' },
+      decision: { effect: 'deny', policies: [], reason: 'refused for John Miller' },
     });
-    expect(readFileSync(book.file, 'utf8')).not.toContain('Mortimer');
+    expect(readFileSync(book.file, 'utf8')).not.toContain('Miller');
   });
 
   it('fail-closed: a reason that cannot be pseudonymised is neither stored nor recorded', () => {
     const dir = mkdtempSync(join(tmpdir(), 'gate-reason-'));
-    const book = BookOfTheDead.open(join(dir, 'book'));
+    const book = AuditLog.open(join(dir, 'book'));
     const approvals = new ApprovalStore(join(dir, 'approvals'), book, undefined, {
       pseudonymiseText: () => {
         throw new Error('vault unavailable');
@@ -189,9 +189,9 @@ describe('a rejection reason reaches the agent and the chain only pseudonymised'
 
   it('pseudonymises the reason with the hook before it is stored and recorded', () => {
     const dir = mkdtempSync(join(tmpdir(), 'gate-reason-'));
-    const book = BookOfTheDead.open(join(dir, 'book'));
+    const book = AuditLog.open(join(dir, 'book'));
     const approvals = new ApprovalStore(join(dir, 'approvals'), book, undefined, {
-      pseudonymiseText: (_a, text) => text.replace('Mortimer Grave', '[[PII_0a0a]]'),
+      pseudonymiseText: (_a, text) => text.replace('John Miller', '[[PII_0a0a]]'),
     });
     const a = approvals.create({
       correlationId: 'c-3',
@@ -202,9 +202,9 @@ describe('a rejection reason reaches the agent and the chain only pseudonymised'
       sensitivity: {},
       requiresSecondApproval: false,
     });
-    const r = approvals.decide(a.id, { approver: 'bob', verdict: 'reject', reason: 'Mortimer Grave left' });
+    const r = approvals.decide(a.id, { approver: 'bob', verdict: 'reject', reason: 'John Miller left' });
     expect(r.reason).toBe('[[PII_0a0a]] left');
-    expect(readFileSync(book.file, 'utf8')).not.toContain('Mortimer');
+    expect(readFileSync(book.file, 'utf8')).not.toContain('Miller');
   });
 });
 

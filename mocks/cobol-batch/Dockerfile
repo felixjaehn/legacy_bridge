@@ -1,6 +1,6 @@
 # Builds the CUSTMAST batch with GnuCOBOL and writes CUSTMAST.DAT into /out.
-#   docker build -t necro-cobol-batch mocks/cobol-batch
-#   docker run --rm -v "$PWD/mocks/cobol-batch/.out:/out" necro-cobol-batch
+#   docker build -t bridge-cobol-batch mocks/cobol-batch
+#   docker run --rm -v "$PWD/mocks/cobol-batch/.out:/out" bridge-cobol-batch
 FROM debian:bookworm-slim
 
 RUN apt-get update \

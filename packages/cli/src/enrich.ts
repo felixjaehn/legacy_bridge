@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { BookOfTheDead } from '@necro/book-of-the-dead';
+import { AuditLog } from '@legacy-bridge/audit-log';
 import {
   confirmField,
   confirmOperation,
@@ -9,17 +9,17 @@ import {
   readProposal,
   renderDerived,
   reviewRows,
-} from '@necro/generator';
+} from '@legacy-bridge/generator';
 import {
   CLASSIFICATIONS,
   DATA_CATEGORIES,
-  NecroIRSchema,
+  BridgeIRSchema,
   SENSITIVITIES,
   type Classification,
   type DataCategory,
   type Sensitivity,
-} from '@necro/ir';
-import { statePaths } from '@necro/runtime';
+} from '@legacy-bridge/ir';
+import { statePaths } from '@legacy-bridge/runtime';
 import { register } from './registry.ts';
 
 function flags(args: string[], name: string): string[] {
@@ -30,17 +30,17 @@ const VALUE_FLAGS = ['--by', '--op', '--path', '--category', '--sensitivity'];
 const positional = (args: string[]) =>
   args.find((a, i) => !a.startsWith('--') && !VALUE_FLAGS.includes(args[i - 1] ?? ''));
 
-register('enrich show', "Compare the Archaeologist's proposals with the IR (nothing is changed)", (args, io) => {
+register('enrich show', "Compare the Interface Analyst's proposals with the IR (nothing is changed)", (args, io) => {
   const dirArg = positional(args);
   if (!dirArg) {
-    io.err('Usage: necro enrich show generated/<system>');
+    io.err('Usage: bridge enrich show generated/<system>');
     return 2;
   }
   const dir = resolve(dirArg);
-  const ir = NecroIRSchema.parse(JSON.parse(readFileSync(join(dir, 'ir.json'), 'utf8')));
+  const ir = BridgeIRSchema.parse(JSON.parse(readFileSync(join(dir, 'ir.json'), 'utf8')));
   const proposal = readProposal(dir);
   const { rows, stale, unknownIds } = reviewRows(ir, proposal, readConfirmations(dir));
-  if (!proposal) io.out('No enrichment.proposed.json yet. Ask the archaeologist agent to write one.');
+  if (!proposal) io.out('No enrichment.proposed.json yet. Ask the interface-analyst agent to write one.');
   if (stale) io.out('⚠ The proposal was made for an older description (sourceHash differs). Ask for a new one.');
   for (const id of unknownIds) io.out(`⚠ The proposal names an operation that does not exist: ${id}`);
   for (const r of rows) {
@@ -64,10 +64,10 @@ register('enrich show', "Compare the Archaeologist's proposals with the IR (noth
       : '';
     io.out(`  ${f.operation.id} ${f.path}: ${now}${suggestion}`);
   }
-  io.out('\nConfirm as a human: necro enrich apply <dir> --by <you> --op <id>[=read|write|critical] [--naming]');
+  io.out('\nConfirm as a human: bridge enrich apply <dir> --by <you> --op <id>[=read|write|critical] [--naming]');
   if (fields.length)
     io.out(
-      '                    necro enrich field <dir> --by <you> --op <id> --path <path> [--category <c>] [--sensitivity <s>]',
+      '                    bridge enrich field <dir> --by <you> --op <id> --path <path> [--category <c>] [--sensitivity <s>]',
     );
   return 0;
 });
@@ -84,7 +84,7 @@ register(
     const sensitivity = flags(args, '--sensitivity')[0];
     if (!dirArg || !by || !id || !path) {
       io.err(
-        'Usage: necro enrich field generated/<system> --by <person> --op <id> --path output.<field> [--category <c>] [--sensitivity <s>]',
+        'Usage: bridge enrich field generated/<system> --by <person> --op <id> --path output.<field> [--category <c>] [--sensitivity <s>]',
       );
       io.err("Without --category/--sensitivity the agent's proposal for that field is accepted (never a weaker one).");
       return 2;
@@ -108,7 +108,7 @@ register(
           ...(sensitivity ? { sensitivity: sensitivity as Sensitivity } : {}),
           confirmedBy: by,
         },
-        { book: BookOfTheDead.open(statePaths().book), render: (ir) => renderDerived(dir, ir) },
+        { book: AuditLog.open(statePaths().book), render: (ir) => renderDerived(dir, ir) },
       );
       io.out(`✔ ${id} ${path}: ${r.message}`);
       return 0;
@@ -128,13 +128,13 @@ register(
     const ops = flags(args, '--op');
     if (!dirArg || !by || !ops.length) {
       io.err(
-        'Usage: necro enrich apply generated/<system> --by <person> --op <id>[=read|write|critical] [--op ...] [--naming]',
+        'Usage: bridge enrich apply generated/<system> --by <person> --op <id>[=read|write|critical] [--op ...] [--naming]',
       );
       io.err('Each operation is confirmed explicitly; there is no "confirm all".');
       return 2;
     }
     const dir = resolve(dirArg);
-    const book = BookOfTheDead.open(statePaths().book);
+    const book = AuditLog.open(statePaths().book);
     let failed = 0;
     for (const spec of ops) {
       const eq = spec.lastIndexOf('=');

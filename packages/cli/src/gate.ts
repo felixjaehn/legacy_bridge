@@ -1,33 +1,33 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BookOfTheDead } from '@necro/book-of-the-dead';
-import { ApprovalStore, Gatekeeper, KillSwitch, PolicyEngine } from '@necro/gatekeeper';
+import { AuditLog } from '@legacy-bridge/audit-log';
+import { ApprovalStore, Gatekeeper, KillSwitch, PolicyEngine } from '@legacy-bridge/gatekeeper';
 import { register, type Io } from './registry.ts';
 import { paths } from './state.ts';
 
-register('exorcise', 'Block a tool immediately (kill switch). --writes blocks all writes', (args, io) => {
+register('block', 'Block a tool immediately (kill switch). --writes blocks all writes', (args, io) => {
   const ks = new KillSwitch(paths.killSwitch());
   if (args[0] === '--writes') {
     ks.setWritesKilled(true);
-    io.out('🔒 all write tools are blocked. Reads keep working. Undo with `necro release --writes`.');
+    io.out('🔒 all write tools are blocked. Reads keep working. Undo with `bridge release --writes`.');
     return 0;
   }
   if (!args[0]) {
-    io.err('Usage: necro exorcise <tool> | necro exorcise --writes');
+    io.err('Usage: bridge block <tool> | bridge block --writes');
     return 2;
   }
-  ks.exorcise(args[0]);
-  io.out(`🔒 ${args[0]} is exorcised – every call is refused from now on. Undo with \`necro release ${args[0]}\`.`);
+  ks.block(args[0]);
+  io.out(`🔒 ${args[0]} is blocked – every call is refused from now on. Undo with \`bridge release ${args[0]}\`.`);
   return 0;
 });
 
-register('release', 'Lift a kill switch set by `necro exorcise`', (args, io) => {
+register('release', 'Lift a kill switch set by `bridge block`', (args, io) => {
   const ks = new KillSwitch(paths.killSwitch());
   if (args[0] === '--writes') ks.setWritesKilled(false);
   else if (args[0]) ks.release(args[0]);
   else {
-    io.err('Usage: necro release <tool> | necro release --writes');
+    io.err('Usage: bridge release <tool> | bridge release --writes');
     return 2;
   }
   io.out(`🔓 released ${args[0]}`);
@@ -43,8 +43,8 @@ permit (principal in Group::"procurement", action == Action::"write", resource i
 
 /** Scripted walk-through of the Gatekeeper in a throw-away state directory. */
 export async function simulate(io: Io): Promise<number> {
-  const dir = mkdtempSync(join(tmpdir(), 'necro-gate-'));
-  const book = BookOfTheDead.open(join(dir, 'book'));
+  const dir = mkdtempSync(join(tmpdir(), 'bridge-gate-'));
+  const book = AuditLog.open(join(dir, 'audit-log'));
   const approvals = new ApprovalStore(join(dir, 'approvals'), book);
   const gate = new Gatekeeper({
     engine: PolicyEngine.load({ appPolicies: [DEMO_POLICIES] }),
@@ -94,7 +94,7 @@ export async function simulate(io: Io): Promise<number> {
   );
   io.out(`7. replay same approval  → ${r5.status}${r5.status === 'blocked' ? ` (${r5.reason})` : ''}`);
   const v = book.verify();
-  io.out(`\nBook of the Dead: ${v.count} entries, chain ${v.ok ? 'intact ✔' : 'BROKEN ✖'}  (${book.file})`);
+  io.out(`\nAudit log: ${v.count} entries, chain ${v.ok ? 'intact ✔' : 'BROKEN ✖'}  (${book.file})`);
   return 0;
 }
 

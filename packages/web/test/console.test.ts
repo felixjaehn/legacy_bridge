@@ -1,19 +1,19 @@
 /**
  * Console (/projects) end to end: upload legacy/inforecord.edmx, review and confirm, start the hosted endpoint,
- * issue a token, call a read tool with the MCP SDK v2 client over HTTP against the in-process Ghost SAP mock, and
- * check the project's Book of the Dead. Plus upload validation, tokens, roles, CSRF/origin and accessibility.
+ * issue a token, call a read tool with the MCP SDK v2 client over HTTP against the in-process SAP mock, and
+ * check the project's audit log. Plus upload validation, tokens, roles, CSRF/origin and accessibility.
  */
 import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import '@necro/adapters';
-import { BookOfTheDead } from '@necro/book-of-the-dead';
-import { createGhostSap } from '@necro/ghost-sap';
-import type { NecroIR } from '@necro/ir';
-import { HostRegistry } from '@necro/runtime';
-import { checkHtml } from '@necro/ui-kit';
+import '@legacy-bridge/adapters';
+import { AuditLog } from '@legacy-bridge/audit-log';
+import { createSapMock } from '@legacy-bridge/sap-mock';
+import type { BridgeIR } from '@legacy-bridge/ir';
+import { HostRegistry } from '@legacy-bridge/runtime';
+import { checkHtml } from '@legacy-bridge/ui-kit';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BASE, getPage, login, setup, type App } from './helpers.ts';
 
@@ -23,7 +23,7 @@ const SERVICE_PATH = '/sap/opu/odata/sap/API_INFORECORD_PROCESS_SRV';
 const LIST_TOOL = 'inforecord_list_pur_info_recd_prcg_cndn_validity';
 const CREATE_TOOL = 'inforecord_create_pur_info_recd_prcg_cndn_validity';
 const PLACEHOLDER = /\[\[[A-Z]+_[0-9a-f]{4,8}\]\]/;
-/** Ghost SAP seeds every price condition with this creator (a user id, i.e. personal data). */
+/** SAP mock seeds every price condition with this creator (a user id, i.e. personal data). */
 const SEED_USER = 'SEED';
 
 const closers: Array<() => Promise<void>> = [];
@@ -35,7 +35,7 @@ type Who = { cookie: string; csrf: string };
 
 function consoleApp(o: { maxUploadBytes?: number } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'console-'));
-  const ghost = createGhostSap({ dbFile: ':memory:' });
+  const sapMock = createSapMock({ dbFile: ':memory:' });
   const hosts = new HostRegistry();
   closers.push(() => hosts.closeAll());
   const s = setup({
@@ -44,11 +44,11 @@ function consoleApp(o: { maxUploadBytes?: number } = {}) {
       hosts,
       ...o,
       adapterOverrides: () => ({
-        fetch: (u: RequestInfo | URL, i?: RequestInit) => ghost.app.fetch(new Request(u, i)),
+        fetch: (u: RequestInfo | URL, i?: RequestInit) => sapMock.app.fetch(new Request(u, i)),
       }),
     },
   });
-  return { ...s, root, ghost, hosts };
+  return { ...s, root, sapMock, hosts };
 }
 
 async function upload(
@@ -80,10 +80,10 @@ function post(app: App, who: Who, path: string, fields: Record<string, string | 
 }
 
 const projectBook = (root: string, id = 'inforecord') =>
-  BookOfTheDead.open(join(root, 'projects', id, 'home', 'book-of-the-dead'), { readOnly: true });
+  AuditLog.open(join(root, 'projects', id, 'home', 'audit-log'), { readOnly: true });
 
 const readIr = (root: string, id = 'inforecord') =>
-  JSON.parse(readFileSync(join(root, 'projects', id, 'generated', id, 'ir.json'), 'utf8')) as NecroIR;
+  JSON.parse(readFileSync(join(root, 'projects', id, 'generated', id, 'ir.json'), 'utf8')) as BridgeIR;
 
 /** Tokens are personal: the console issues them for the signed-in person only. */
 async function issueToken(app: App, who: Who, groups: string[]) {
@@ -91,7 +91,7 @@ async function issueToken(app: App, who: Who, groups: string[]) {
   const html = await res.text();
   expect(res.status, html).toBe(200);
   const token =
-    /id="issued-token"[^>]*value="(necro_[A-Za-z0-9_-]+)"|value="(necro_[A-Za-z0-9_-]+)"[^>]*id="issued-token"/.exec(
+    /id="issued-token"[^>]*value="(bridge_[A-Za-z0-9_-]+)"|value="(bridge_[A-Za-z0-9_-]+)"[^>]*id="issued-token"/.exec(
       html,
     );
   expect(token, 'token shown once on the page').not.toBeNull();
@@ -179,15 +179,15 @@ describe('console: upload validation at the trust boundary', () => {
   });
 });
 
-describe('console: summon, review and confirm', () => {
-  it('summons the upload into its own project, records the upload and shows the review', async () => {
+describe('console: generate, review and confirm', () => {
+  it('generates the upload into its own project, records the upload and shows the review', async () => {
     const { app, root, home } = consoleApp();
     const bob = await login(app, 'bob');
     const res = await upload(app, bob, 'inforecord.edmx', INFORECORD);
     expect(res.status).toBe(303);
     expect(existsSync(join(root, 'projects', 'inforecord', 'legacy', 'inforecord.edmx'))).toBe(true);
     const cfg = JSON.parse(
-      readFileSync(join(root, 'projects', 'inforecord', 'generated', 'inforecord', 'necro.config.json'), 'utf8'),
+      readFileSync(join(root, 'projects', 'inforecord', 'generated', 'inforecord', 'bridge.config.json'), 'utf8'),
     );
     expect(cfg.adapter).toEqual({ baseUrl: 'http://localhost:4710', servicePath: SERVICE_PATH });
     const ir = readIr(root);
@@ -196,12 +196,12 @@ describe('console: summon, review and confirm', () => {
     const events = projectBook(root)
       .entries()
       .map((e) => e.data?.type);
-    expect(events.slice(0, 2)).toEqual(['description-uploaded', 'summon']);
+    expect(events.slice(0, 2)).toEqual(['description-uploaded', 'generate']);
     const uploaded = projectBook(root).entries()[0]!;
     expect(uploaded.principal).toBe('bob');
     expect(uploaded.data?.sha256).toMatch(/^[0-9a-f]{64}$/);
     // Project state never lands in the console's own state directory.
-    expect(BookOfTheDead.open(join(home, 'book-of-the-dead'), { readOnly: true }).entries()).toHaveLength(0);
+    expect(AuditLog.open(join(home, 'audit-log'), { readOnly: true }).entries()).toHaveLength(0);
 
     const { status, html } = await getPage(app, bob, '/projects/inforecord');
     expect(status).toBe(200);
@@ -278,7 +278,7 @@ describe('console: hosted MCP endpoint', () => {
     expect((await client.listTools()).tools.map((t) => t.name)).toContain(LIST_TOOL);
     const r = await client.callTool({
       name: LIST_TOOL,
-      arguments: { pageSize: 5, necro_intent: 'Check current price conditions.' },
+      arguments: { pageSize: 5, bridge_intent: 'Check current price conditions.' },
     });
     expect(r.isError ?? false, text(r)).toBe(false);
     const body = text(r);
@@ -301,12 +301,12 @@ describe('console: hosted MCP endpoint', () => {
     expect(readFileSync(book.file, 'utf8')).not.toContain(`"${SEED_USER}"`);
     expect(readFileSync(book.file, 'utf8')).not.toContain(token);
     // Nothing of the project's calls goes to the console's own book.
-    expect(BookOfTheDead.open(join(home, 'book-of-the-dead'), { readOnly: true }).entries()).toHaveLength(0);
+    expect(AuditLog.open(join(home, 'audit-log'), { readOnly: true }).entries()).toHaveLength(0);
 
     const host = await getPage(app, bob, '/projects/inforecord/host');
     expect(host.html).toContain('time-to-MCP');
     expect(host.html).toContain(`${BASE}/mcp/inforecord`);
-    expect(host.html).toContain('NECRO_TOKEN_INFORECORD');
+    expect(host.html).toContain('BRIDGE_TOKEN_INFORECORD');
     expect(host.html).not.toContain(token);
   });
 
@@ -323,9 +323,9 @@ describe('console: hosted MCP endpoint', () => {
         },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
       });
-    const wrong = await call('necro_not-a-real-token');
+    const wrong = await call('bridge_not-a-real-token');
     expect(wrong.status).toBe(401);
-    expect(await wrong.text()).toContain('A bearer token for audience necro:project:inforecord is required.');
+    expect(await wrong.text()).toContain('A bearer token for audience bridge:project:inforecord is required.');
     const evil = await app.request(`${BASE}/mcp/inforecord`, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, origin: 'http://evil.example' },
@@ -341,7 +341,7 @@ describe('console: hosted MCP endpoint', () => {
   });
 
   it('holds a write for a different person on the project approval page, then commits it once', async () => {
-    const { app, bob, ghost, root } = await hostedProject();
+    const { app, bob, sapMock, root } = await hostedProject();
     const alice = await login(app, 'alice');
     const token = await issueToken(app, alice, ['inforecord-writers']);
     const client = await mcp(app, token);
@@ -357,14 +357,14 @@ describe('console: hosted MCP endpoint', () => {
       ConditionRateValueUnit: 'EUR',
       ConditionQuantity: '100',
       ConditionQuantityUnit: 'PC',
-      necro_intent: 'Supplier price update.',
+      bridge_intent: 'Supplier price update.',
     };
-    const before = ghost.db.countValidities();
+    const before = sapMock.db.countValidities();
     const pending = text(await client.callTool({ name: CREATE_TOOL, arguments: args }));
     const link = /\/projects\/inforecord\/approve\/([0-9a-f-]{36})/.exec(pending);
     expect(link, pending).not.toBeNull();
     const aid = link![1]!;
-    expect(ghost.db.countValidities()).toBe(before);
+    expect(sapMock.db.countValidities()).toBe(before);
 
     // alice cannot approve her own request, and the token she issued for herself changes nothing about that.
     expect((await post(app, alice, `/projects/inforecord/approve/${aid}`, { verdict: 'approve' })).status).toBe(403);
@@ -375,12 +375,12 @@ describe('console: hosted MCP endpoint', () => {
     const decided = await post(app, bob, `/projects/inforecord/approve/${aid}`, { verdict: 'approve' });
     expect(decided.status).toBe(303);
 
-    const done = await client.callTool({ name: CREATE_TOOL, arguments: { ...args, necro_approval_id: aid } });
+    const done = await client.callTool({ name: CREATE_TOOL, arguments: { ...args, bridge_approval_id: aid } });
     expect(done.isError ?? false, text(done)).toBe(false);
-    expect(ghost.db.countValidities()).toBe(before + 1);
-    const replay = await client.callTool({ name: CREATE_TOOL, arguments: { ...args, necro_approval_id: aid } });
+    expect(sapMock.db.countValidities()).toBe(before + 1);
+    const replay = await client.callTool({ name: CREATE_TOOL, arguments: { ...args, bridge_approval_id: aid } });
     expect(replay.isError, text(replay)).toBe(true);
-    expect(ghost.db.countValidities()).toBe(before + 1);
+    expect(sapMock.db.countValidities()).toBe(before + 1);
     const writes = projectBook(root)
       .entries()
       .filter((e) => e.tool === CREATE_TOOL);

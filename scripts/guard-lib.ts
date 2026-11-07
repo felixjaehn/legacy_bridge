@@ -12,7 +12,7 @@ export interface GuardResult {
   checked: string[];
 }
 
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage', '.necro', 'playwright-report', 'test-results']);
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage', '.bridge', 'playwright-report', 'test-results']);
 const TEXT_EXT =
   /\.(ts|tsx|js|mjs|cjs|json|md|ya?ml|txt|cedar|edmx|xml|wsdl|xsd|cpy|cbl|cob|env|pem|key|html|css|sh|toml|ini|eml)$/i;
 
@@ -126,7 +126,7 @@ export function runGuard(root: string): GuardResult {
       if (statSync(full).size > 2_000_000) continue;
       const lines = readFileSync(full, 'utf8').split(/\r?\n/);
       lines.forEach((line, i) => {
-        if (line.includes('necro-guard-ignore')) return;
+        if (line.includes('bridge-guard-ignore')) return;
         for (const [label, re] of SECRET_PATTERNS) {
           if (re.test(line)) failures.push(`Possible secret (${label}) in ${f}:${i + 1}.`);
         }

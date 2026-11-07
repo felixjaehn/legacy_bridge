@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ASCII_FILE, buildCustomerMaster, CUSTOMERS, EBCDIC_FILE } from '@necro/cobol-batch';
+import { ASCII_FILE, buildCustomerMaster, CUSTOMERS, EBCDIC_FILE } from '@legacy-bridge/cobol-batch';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CopybookFileAdapter, encodeText, parseCopybook, type CopybookAdapterConfig } from '../src/index.ts';
@@ -36,7 +36,7 @@ describe('fixed-length file adapter – committed customer master (Req 3)', () =
     const r = await committed('ebcdic').invoke(get, { customerId: 1000 }, ctx);
     expect(r.data).toMatchObject({
       customerId: 1000,
-      customerName: 'Ravenmoor Lantern Works Ltd',
+      customerName: 'Riverside Lamp Works Ltd',
       openBalance: '1312.50',
     });
     expect((await committed('ascii').invoke(get, { customerId: '1002' }, ctx)).data).toMatchObject({
@@ -72,7 +72,7 @@ describe('fixed-length file adapter – committed customer master (Req 3)', () =
 
 describe('fixed-length file adapter – configuration mistakes fail loudly in plain English', () => {
   it('names the missing setting or file', async () => {
-    await expect(adapter({}).invoke(list, {}, ctx)).rejects.toThrow(/Set adapter.dataFile in necro.config.json/);
+    await expect(adapter({}).invoke(list, {}, ctx)).rejects.toThrow(/Set adapter.dataFile in bridge.config.json/);
     await expect(adapter({ baseDir: root, dataFile: 'nope/CUSTMAST.DAT' }).invoke(list, {}, ctx)).rejects.toThrow(
       /Could not read the Customer Master data file nope\/CUSTMAST.DAT .* Run the batch job or fix adapter.dataFile/,
     );
@@ -102,6 +102,6 @@ describe('fixed-length file adapter – configuration mistakes fail loudly in pl
       { customerId: 1004 },
       ctx,
     );
-    expect(r.data).toMatchObject({ customerName: 'Banshee Acoustics Ltd', customerStatus: 'X' });
+    expect(r.data).toMatchObject({ customerName: 'Bright Acoustics Ltd', customerStatus: 'X' });
   });
 });

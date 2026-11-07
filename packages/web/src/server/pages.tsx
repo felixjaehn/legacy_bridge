@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Badge, Button, Field, Table, TrafficLight } from '@necro/ui-kit';
+import { Badge, Button, Field, Table, TrafficLight } from '@legacy-bridge/ui-kit';
 import type { Child } from 'hono/jsx';
 import type { DemoUser } from './users.ts';
 import type { MaskedValue } from './sensitive.ts';
@@ -110,13 +110,13 @@ export function Layout(props: {
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{props.title} · Necro-Bridge</title>
+        <title>{props.title} · Legacy Bridge</title>
         <link rel="stylesheet" href="/assets/app.css" />
         <script src="/assets/approve.js" defer></script>
       </head>
       <body>
         <header class="site">
-          <span class="brand">{props.brand ?? 'Necro-Bridge · Approvals'}</span>
+          <span class="brand">{props.brand ?? 'Legacy Bridge · Approvals'}</span>
           {props.user ? (
             <nav aria-label="Main">
               {roles.includes('approver') || roles.includes('requester') ? <a href="/approvals">Approvals</a> : ''}
@@ -136,7 +136,7 @@ export function Layout(props: {
         </header>
         <main>{props.children}</main>
         <footer class="site">
-          Every decision is recorded in the Book of the Dead. Local demo with invented data. Works with SAP systems; not
+          Every decision is recorded in the audit log. Local demo with invented data. Works with SAP systems; not
           affiliated with SAP SE.
         </footer>
       </body>
@@ -472,7 +472,7 @@ export function ApprovalPage(props: {
         <p class="notice" id="sensitive-note">
           Sensitive values are masked.{' '}
           {canReveal
-            ? 'Reveal shows one value to you only. Every reveal is recorded in the Book of the Dead with your name; the value itself is not recorded.'
+            ? 'Reveal shows one value to you only. Every reveal is recorded in the audit log with your name; the value itself is not recorded.'
             : 'You are not permitted to reveal them (Cedar action revealSensitive). Decide on the masked values or ask an administrator.'}
         </p>
       ) : (
@@ -584,8 +584,8 @@ export function ApprovalPage(props: {
         </Table>
         {editable && !s && v.parameters.some((p) => p.sensitive) ? (
           <p class="meta">
-            A new value for a sensitive parameter is stored as a placeholder; the Book of the Dead records "agent
-            proposed [[…]], human set [[…]]" without clear values.
+            A new value for a sensitive parameter is stored as a placeholder; the audit log records "agent proposed
+            [[…]], human set [[…]]" without clear values.
           </p>
         ) : (
           ''

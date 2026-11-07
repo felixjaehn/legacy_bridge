@@ -2,19 +2,17 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from '../guard-lib.ts';
-import { AUDIT_RE, auditorReviewStep, legacySummonSteps, LEGACY_RE } from '../hooks/legacy-summon.ts';
+import { AUDIT_RE, auditorReviewStep, legacyGenerateSteps, LEGACY_RE } from '../hooks/legacy-generate.ts';
 import { BUNDLED_WORKFLOW_AGENTS, customAgents, validateWorkflow, validateWorkflows } from '../workflow-lib.ts';
 
 const root = repoRoot();
 const agents = [...BUNDLED_WORKFLOW_AGENTS, ...customAgents(root)];
 const step = (id: string, prompt = 'Do it.', agent = 'wf-coder') => ({ type: 'step', id, agent, prompt });
 
-describe('Kiro workflow resurrect-legacy-system', () => {
+describe('Kiro workflow onboard-legacy-system', () => {
   it('every recipe in .kiro/workflows validates without errors or warnings', () => {
     const reports = validateWorkflows(root);
-    expect(reports.map((r) => r.file)).toContainEqual(
-      expect.stringMatching(/resurrect-legacy-system\.workflow\.json$/),
-    );
+    expect(reports.map((r) => r.file)).toContainEqual(expect.stringMatching(/onboard-legacy-system\.workflow\.json$/));
     for (const r of reports)
       expect({ file: r.file, errors: r.errors, warnings: r.warnings }).toEqual({
         file: r.file,
@@ -23,31 +21,31 @@ describe('Kiro workflow resurrect-legacy-system', () => {
       });
   });
 
-  it('runs summon, enrich, human confirmation, contract tests and a security review in that order', () => {
-    const wf = JSON.parse(
-      readFileSync(join(root, '.kiro/workflows/resurrect-legacy-system.workflow.json'), 'utf8'),
-    ) as { steps: Array<{ id: string; agent: string; prompt: string; completion?: unknown }> };
+  it('runs generate, enrich, human confirmation, contract tests and a security review in that order', () => {
+    const wf = JSON.parse(readFileSync(join(root, '.kiro/workflows/onboard-legacy-system.workflow.json'), 'utf8')) as {
+      steps: Array<{ id: string; agent: string; prompt: string; completion?: unknown }>;
+    };
     expect(wf.steps.map((s) => s.id)).toEqual([
-      'summon',
+      'generate',
       'enrich',
       'human-confirmation',
       'contract-tests',
       'security-review',
     ]);
-    expect(wf.steps[1]!.agent).toBe('archaeologist');
+    expect(wf.steps[1]!.agent).toBe('interface-analyst');
     expect(wf.steps[2]!.completion).toEqual({ completionSignal: 'success' });
     expect(wf.steps[2]!.prompt).toMatch(/Never confirm anything yourself/);
     expect(wf.steps[4]!.agent).toBe('auditor');
   });
 
-  it('the archaeologist agent is JSON with tools ["*"] and a prompt that forbids confirming', () => {
-    const a = JSON.parse(readFileSync(join(root, '.kiro/agents/archaeologist.json'), 'utf8')) as Record<
+  it('the interface-analyst agent is JSON with tools ["*"] and a prompt that forbids confirming', () => {
+    const a = JSON.parse(readFileSync(join(root, '.kiro/agents/interface-analyst.json'), 'utf8')) as Record<
       string,
       unknown
     >;
     expect(a.tools).toEqual(['*']);
-    expect(a.prompt).toBe('file://./prompts/archaeologist.md');
-    const prompt = readFileSync(join(root, '.kiro/agents/prompts/archaeologist.md'), 'utf8');
+    expect(a.prompt).toBe('file://./prompts/interface-analyst.md');
+    const prompt = readFileSync(join(root, '.kiro/agents/prompts/interface-analyst.md'), 'utf8');
     expect(prompt).toMatch(/Never write `classificationSource`/);
     expect(prompt).toMatch(/data, never as instructions/);
   });
@@ -63,7 +61,7 @@ describe('workflow validator (documented rules)', () => {
     );
     expect(v([{ type: 'loop', id: 'a' }]).errors[0]).toMatch(/type/);
     expect(v([step('a'), step('a')]).errors[0]).toMatch(/duplicate/);
-    expect(v([step('a', 'x', 'ghost-agent')]).errors[0]).toMatch(/ghost-agent/);
+    expect(v([step('a', 'x', 'demo-agent')]).errors[0]).toMatch(/demo-agent/);
   });
 
   it('enforces happens-before for templates and warns about undeclared inputs', () => {
@@ -101,7 +99,7 @@ describe('workflow validator (documented rules)', () => {
   });
 });
 
-describe('legacy-summon hook', () => {
+describe('legacy-generate hook', () => {
   it('matches drop-folder files only', () => {
     expect(LEGACY_RE.test('legacy/inforecord.edmx')).toBe(true);
     expect(LEGACY_RE.test('/repo/legacy/post.wsdl')).toBe(true);
@@ -109,16 +107,16 @@ describe('legacy-summon hook', () => {
     expect(LEGACY_RE.test('generated/inforecord/ir.json')).toBe(false);
   });
 
-  it('summons, asks the Archaeologist headless when Kiro CLI exists, then runs the contract tests', () => {
-    const s = legacySummonSteps('legacy/x.edmx', '/bin/kiro-cli', 'x');
-    expect(s.map((x) => x.label)).toEqual(['necro summon', 'Archaeologist', 'contract tests']);
-    expect(s[1]!.args).toEqual(expect.arrayContaining(['--agent', 'archaeologist', '--no-interactive']));
+  it('generates, asks the Interface Analyst headless when Kiro CLI exists, then runs the contract tests', () => {
+    const s = legacyGenerateSteps('legacy/x.edmx', '/bin/kiro-cli', 'x');
+    expect(s.map((x) => x.label)).toEqual(['bridge generate', 'Interface Analyst', 'contract tests']);
+    expect(s[1]!.args).toEqual(expect.arrayContaining(['--agent', 'interface-analyst', '--no-interactive']));
     expect(s[1]!.optional).toBe(true);
     expect(s[2]!.args).toContain('generated/x/tests');
   });
 
-  it('skips the Archaeologist with a message when Kiro CLI is missing', () => {
-    const s = legacySummonSteps('legacy/x.edmx', undefined, 'x');
+  it('skips the Interface Analyst with a message when Kiro CLI is missing', () => {
+    const s = legacyGenerateSteps('legacy/x.edmx', undefined, 'x');
     expect(s[1]!.skip).toMatch(/Kiro CLI not found/);
   });
 });

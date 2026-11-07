@@ -4,7 +4,7 @@
 
 ```ts
 interface Adapter {
-  describe(): NecroIR | Promise<NecroIR>;
+  describe(): BridgeIR | Promise<BridgeIR>;
   invoke(op: Operation, input: Record<string, unknown>, ctx: InvokeContext): Promise<InvokeResult>;
   dryRun?(op: Operation, input: Record<string, unknown>, ctx: InvokeContext): Promise<unknown>;
 }
@@ -13,7 +13,7 @@ InvokeResult = { data: unknown; documentNumber?: string; nextCursor?: string }
 
 ## Server factory
 
-`createNecroServerFactory(opts)` returns `(identity) => McpServer`. It is used by `serveStdio` (identity from env)
+`createBridgeServerFactory(opts)` returns `(identity) => McpServer`. It is used by `serveStdio` (identity from env)
 and by `createMcpHandler` (identity from the verified bearer token in `authInfo.extra`).
 
 `makeTarget(op, adapter)` is the **only** place that references `adapter.invoke` / `adapter.dryRun`; it returns a
@@ -25,10 +25,10 @@ and by `createMcpHandler` (identity from the verified bearer token in `authInfo.
 call (write) ─▶ Gatekeeper.execute ─▶ pending
    ├─ client supports elicitation.url ─▶ inputRequired({approval: elicitUrl(url)}, requestState = mint({approvalId}))
    │      retry ─▶ requestState.approvalId ─▶ Gatekeeper.execute(approvalId) ─▶ ok | pending | blocked
-   └─ otherwise ─▶ text "ask a second person to open <url>, then call again with necro_approval_id"
+   └─ otherwise ─▶ text "ask a second person to open <url>, then call again with bridge_approval_id"
 ```
 
-`requestState` uses the SDK's HMAC codec with a 32-byte key in `.necro/keys/request-state.key` (shared by all
+`requestState` uses the SDK's HMAC codec with a 32-byte key in `.bridge/keys/request-state.key` (shared by all
 instances of one installation).
 
 ## HTTP

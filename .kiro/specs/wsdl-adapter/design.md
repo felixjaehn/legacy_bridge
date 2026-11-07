@@ -3,12 +3,12 @@
 ## Overview
 
 ```
-legacy/haunted-post.wsdl ──parseWsdl()──▶ Necro-IR (kind "soap", binding: soapAction, endpoint, elements, constraints)
+legacy/parcel-tracking.wsdl ──parseWsdl()──▶ Bridge IR (kind "soap", binding: soapAction, endpoint, elements, constraints)
                                               │
 agent ──tool call──▶ runtime ──Gatekeeper──▶ SoapAdapter.invoke()
                                               │ checkConstraints → buildEnvelope (codec) → fetch POST text/xml
                                               ▼
-                                   Haunted Post mock / real SOAP 1.1 service
+                                   Parcel Tracking mock / real SOAP 1.1 service
                                               │ parseEnvelope → fault? → SoapFaultError (plain English)
                                               ▼
                                    decodeValue(op.output) → data (+ documentNumber for writes)
@@ -47,11 +47,11 @@ Registered in `packages/adapters` (`registerAdapter('soap', …)`) and in the ge
 - **Dry run.** SOAP has no standard check mode; `dryRun` validates and builds the envelope locally. Operations keep
   `supportsDryRun: false` so the approval screen does not claim a target-side check.
 - **Contract samples.** Generated contract tests now also run `contract.samples` (tool → input) from
-  `necro.config.json` against the mock; that file is human-owned, so samples survive re-summon.
+  `bridge.config.json` against the mock; that file is human-owned, so samples survive regenerate.
 
-## Haunted Post mock (`mocks/haunted-post`)
+## Parcel Tracking mock (`mocks/parcel-tracking`)
 
 Hono app, in-memory data (`src/data.ts`, invented carrier, customers 1000–1002). Serves the WSDL from `legacy/`,
 dispatches on the body element, checks `SOAPAction` and `Content-Type`, optional basic auth
-(`HAUNTED_POST_USER` / `HAUNTED_POST_PASSWORD`). `HP0000000666` answers with a `Server` fault. It has its own XML
-handling so contract tests are not circular. Port 4720 (`pnpm --filter @necro/haunted-post start`).
+(`PARCEL_TRACKING_USER` / `PARCEL_TRACKING_PASSWORD`). `PT0000000666` answers with a `Server` fault. It has its own XML
+handling so contract tests are not circular. Port 4720 (`pnpm --filter @legacy-bridge/parcel-tracking start`).

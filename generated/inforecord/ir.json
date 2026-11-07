@@ -5,7 +5,7 @@
     "kind": "odata",
     "name": "API_INFORECORD_PROCESS_SRV",
     "description": "OData V2 service API_INFORECORD_PROCESS_SRV",
-    "sourceHash": "3b1dd7f9803d57d0f009c8721ab320cad7d4a953679193d13136023013f01eb1",
+    "sourceHash": "b9248b76812c6b19c508c2049f520fa6022cae966928339a08be66796ff6c27f",
     "sourceFile": "legacy/inforecord.edmx"
   },
   "types": {

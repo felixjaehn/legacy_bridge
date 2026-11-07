@@ -36,23 +36,23 @@ POST /api/approvals/:id/decision    { verdict, corrections, reason } + x-csrf-to
 
 ## Audit
 
-Decisions go through `ApprovalStore.decide`, which appends the approval entry to the Book of the Dead before saving
+Decisions go through `ApprovalStore.decide`, which appends the approval entry to the audit log before saving
 (fail-closed; a failed append becomes HTTP 500 "Decision not recorded"). The store now redacts sensitive values in
 corrections and dry-run results before they enter the chain and writes the readable message
 `approved by bob; Price: agent proposed 13.1, human set 13.05`.
 
 ## Execution
 
-The runtime retries with `necro_approval_id`; `Gatekeeper.execute` uses `approval.approvedParams` (never the retry's
+The runtime retries with `bridge_approval_id`; `Gatekeeper.execute` uses `approval.approvedParams` (never the retry's
 params) and consumes the approval once. The web PBT drives arbitrary proposals and corrections through the JSON API
 and asserts that the recording target received exactly `approvedParams`.
 
 ## Task 11: full screen and design system
 
-- `@necro/ui-kit` holds the tokens (`TOKENS.audit`, `TOKENS.spooky`) exported both as TypeScript and as CSS custom
+- `@legacy-bridge/ui-kit` holds the tokens (`TOKENS.audit`, `TOKENS.dark`) exported both as TypeScript and as CSS custom
   properties (`tokensCss()`), the base stylesheet `UI_CSS` and hono/jsx components. The approval screen and the
   auditor view use audit mode (`<html data-mode="audit">`).
-- The business view is a convention, not Price Ghost code in the web package: an app may put
+- The business view is a convention, not Procurement app code in the web package: an app may put
   `evidence.summary = {position[], oldValue, newValue{field,label,unit}, deviation{currentPerUnit,threshold,perUnitField},
 validFrom{field}}` into the approval. `approvalView` turns it into `SummaryView` using the _approved_ values, so a
   correction is visible at once. `decideApproval` uses the same `deviationOf` to refuse a single-approver correction

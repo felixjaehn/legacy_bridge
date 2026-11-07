@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Reads a COBOL copybook that describes a fixed-length record and produces Necro-IR with read-only tools over a
+Reads a COBOL copybook that describes a fixed-length record and produces Bridge IR with read-only tools over a
 fixed-length data file (for example the nightly export of a mainframe or GnuCOBOL batch). The record codec handles
 EBCDIC (code page 037) and ASCII, zoned decimals, COMP-3 and COMP. The Cobol Batch mock (`mocks/cobol-batch`) is the
 self-authored test system: a GnuCOBOL program plus a committed customer master file with invented customers.
@@ -23,7 +23,7 @@ self-authored test system: a GnuCOBOL program plus a committed customer master f
 4. THE adapter SHALL offer exactly two operations, both `read`: `<system>_list_<objects>` (file order, offset paging)
    and `<system>_get_<object>` by a key field (first top-level item named `*-ID`, `-NO`, `-NUMBER`, `-KEY`, `-CODE`,
    else the first top-level item).
-5. THE adapter SHALL mark fields `personal`/`secret` with the shared heuristic (`guessSensitivity` in `@necro/ir`);
+5. THE adapter SHALL mark fields `personal`/`secret` with the shared heuristic (`guessSensitivity` in `@legacy-bridge/ir`);
    items inside a sensitive group (for example `BANK-DETAILS`) SHALL inherit the group's sensitivity.
 6. IF the copybook uses OCCURS DEPENDING ON, COMP-1/COMP-2, COMP-5, SIGN SEPARATE, RENAMES, PIC P, more than one 01
    record, a REDEFINES that is larger than its target or that names no earlier sibling, or an entry without period
@@ -54,16 +54,16 @@ self-authored test system: a GnuCOBOL program plus a committed customer master f
 3. `list` SHALL return records in file order with an opaque `nextCursor`; walking all pages SHALL return the same
    records as one large page for every page size.
 4. `get` SHALL return the first record whose key matches (number or string) and explain an unknown key.
-5. THE adapter SHALL have no write path; the Gatekeeper masks sensitive fields and the Book of the Dead records every
+5. THE adapter SHALL have no write path; the Gatekeeper masks sensitive fields and the audit log records every
    call like for every other adapter.
 
-## Requirement 4 – Cobol Batch mock and summon
+## Requirement 4 – Cobol Batch mock and generate
 
 1. `mocks/cobol-batch` SHALL contain the GnuCOBOL program `CUSTMAST.cbl`, its copybook `CUSTOMER.cpy` (identical to
    `legacy/customer.cpy`), a Dockerfile and a regenerate script that compares the GnuCOBOL output with the committed
    file.
 2. THE committed files `data/CUSTMAST.DAT` (ASCII) and `data/CUSTMAST.EBCDIC.DAT` (cp037) SHALL be produced by the
    TypeScript codec from invented customers including customer `1000`, and a test SHALL fail when they drift.
-3. `necro summon legacy/customer.cpy --system customer-master --mock @necro/cobol-batch` SHALL write
+3. `bridge generate legacy/customer.cpy --system customer-master --mock @legacy-bridge/cobol-batch` SHALL write
    `generated/customer-master`, whose contract tests list, read back by key, page and call the samples against the
    in-memory mock.

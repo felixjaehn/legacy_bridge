@@ -4,7 +4,7 @@
   - _Requirements: 2.1–2.4, 4.1–4.2, 5.2_
 - [x] 2. `packages/pii-guard`: detectors, placeholders, `PseudonymSession`, `PiiGuard`, `MemoryMappingStore`, `VaultMappingStore`, `fingerprintPii`; workspace links and lockfile importer
   - _Requirements: 1, 2, 3, 4, 6_
-- [x] 3. Book of the Dead `addFilter` (before hashing, fail-closed) and the guard's `bookFilter`
+- [x] 3. Audit log `addFilter` (before hashing, fail-closed) and the guard's `bookFilter`
   - _Requirements: 7.1_
 - [x] 4. Gatekeeper: resolve after consume and before dry run, pseudonymised results/dry runs/errors, `readSensitive` = clear values, outcome `pseudonymised` / `unmaskedBy`, approval `piiSession`; `mask.ts` removed
   - _Requirements: 1.1–1.3, 5.1–5.3, 7.2, 8.1–8.2, 9.1_
@@ -19,7 +19,7 @@
   - _Requirements: 10.1, 15.1_
 - [x] 10. Cedar `revealSensitive` in the base schema (default deny), `PolicyAction`, probe; hardening test (default deny, not implied by `readSensitive`, kill switch)
   - _Requirements: 13.1–13.2_
-- [x] 11. Web: `sensitive.ts` (Masker, refs, `revealValue`, `protectCorrections`), masked `approvalView`, reveal endpoints (form + JSON, CSRF/origin), reveal buttons and script, reveal rate limit, auditor reveal table, `necro web --policies`
+- [x] 11. Web: `sensitive.ts` (Masker, refs, `revealValue`, `protectCorrections`), masked `approvalView`, reveal endpoints (form + JSON, CSRF/origin), reveal buttons and script, reveal rate limit, auditor reveal table, `bridge web --policies`
   - _Requirements: 10, 11, 12, 13.3, 14, 15_
 - [x] 12. Web tests (`packages/web/test/reveal.test.ts`): masked HTML/API, denied 403 + event, permitted value + event without value, form reveal + a11y, CSRF/origin/session, failing book 503, foreign reference, rate limit, kill switch, shredded 410, placeholder correction executed with the human's value, auditor view; Playwright spec updated (cannot run offline)
   - _Requirements: 10–15_

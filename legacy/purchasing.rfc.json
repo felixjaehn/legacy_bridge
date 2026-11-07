@@ -1,8 +1,8 @@
 {
   "system": {
     "id": "purchasing",
-    "name": "Ghost SAP Purchasing (RFC)",
-    "description": "Self-authored, SE37-like signatures of purchasing BAPIs served by the Ghost SAP RFC mock. Invented data, not affiliated with SAP SE."
+    "name": "Purchasing (RFC, SAP mock)",
+    "description": "Self-authored, SE37-like signatures of purchasing BAPIs served by the RFC part of the SAP mock. Invented data, not affiliated with SAP SE."
   },
   "commitFunction": "BAPI_TRANSACTION_COMMIT",
   "rollbackFunction": "BAPI_TRANSACTION_ROLLBACK",

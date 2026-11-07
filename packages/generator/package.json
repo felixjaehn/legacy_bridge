@@ -1,5 +1,5 @@
 {
-  "name": "@necro/generator",
+  "name": "@legacy-bridge/generator",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,15 +8,15 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@necro/adapter-copybook": "workspace:*",
-    "@necro/adapter-odata": "workspace:*",
-    "@necro/adapter-rfc": "workspace:*",
-    "@necro/adapter-soap": "workspace:*",
-    "@necro/ir": "workspace:*",
+    "@legacy-bridge/adapter-copybook": "workspace:*",
+    "@legacy-bridge/adapter-odata": "workspace:*",
+    "@legacy-bridge/adapter-rfc": "workspace:*",
+    "@legacy-bridge/adapter-soap": "workspace:*",
+    "@legacy-bridge/ir": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@necro/book-of-the-dead": "workspace:*",
-    "@necro/gatekeeper": "workspace:*"
+    "@legacy-bridge/audit-log": "workspace:*",
+    "@legacy-bridge/gatekeeper": "workspace:*"
   }
 }

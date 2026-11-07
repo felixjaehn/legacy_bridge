@@ -5,10 +5,10 @@
 - `policies/base.cedar` + `policies/schema.cedarschema` – shipped with the package, always loaded.
 - `PolicyEngine` – loads base + app policies, keys each policy by its `@id`, validates against the schema,
   `decide(request) → Decision`. Any Cedar error ⇒ deny.
-- `ApprovalStore` – one JSON file per approval in `.necro/approvals/` (shared by MCP server and approval UI).
+- `ApprovalStore` – one JSON file per approval in `.bridge/approvals/` (shared by MCP server and approval UI).
   `create`, `get`, `list`, `decide(id, approver, verdict)`, `consume(id)`. Every state change is first written to the
-  Book of the Dead.
-- `KillSwitch` – `.necro/kill-switch.json` `{ writesKilled: boolean, tools: string[] }`, read on every call.
+  Audit log.
+- `KillSwitch` – `.bridge/kill-switch.json` `{ writesKilled: boolean, tools: string[] }`, read on every call.
 - `Gatekeeper.execute(call, adapter)` – the only path to `adapter.invoke`.
 
 ## Cedar context

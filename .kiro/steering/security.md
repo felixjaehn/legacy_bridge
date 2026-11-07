@@ -14,10 +14,10 @@ inclusion: always
 5. **Mask sensitive fields** (bank details, personal data) unless a policy explicitly allows them. Enforce result
    caps and rate limits per query.
 6. **Secrets** come from environment variables or the OS keychain. Never in the repo, never in logs, never in the
-   Book of the Dead. `.env` files are gitignored; only `.env.example` is committed.
+   Audit log. `.env` files are gitignored; only `.env.example` is committed.
 7. **Tool hints are not enforcement.** `readOnlyHint` / `destructiveHint` are UI hints. Enforcement happens in the
    Gatekeeper only.
-8. **Kill switch.** `necro exorcise <tool>` blocks a tool immediately; a global switch blocks all writes while reads
+8. **Kill switch.** `bridge block <tool>` blocks a tool immediately; a global switch blocks all writes while reads
    keep working.
 9. **Test data only.** No real customer, supplier, price or mail data. No employer code, data or systems.
 10. **Unknown means critical.** Operations whose classification nobody confirmed are treated as `critical`.

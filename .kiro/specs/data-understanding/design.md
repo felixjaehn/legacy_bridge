@@ -43,7 +43,7 @@ proposedCategory?, proposedSensitivity?, confirmedBy, confirmedAt }`. `applyConf
 confirmations first, then field confirmations whose `fieldFingerprint` (SHA-256 of name + type) still matches.
 An `output.*` path resolves through `ir.types`, so a confirmation of a shared type applies to every operation using it.
 
-CLI: `necro enrich field generated/<system> --by <person> --op <id> --path output.Iban [--category bank-account]
+CLI: `bridge enrich field generated/<system> --by <person> --op <id> --path output.Iban [--category bank-account]
 [--sensitivity personal]`. Without `--category`/`--sensitivity` the agent's proposal is accepted, unless it lowers
 the sensitivity (then refused).
 

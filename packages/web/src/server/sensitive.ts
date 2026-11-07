@@ -1,4 +1,4 @@
-import { canonicalJson, type BookOfTheDead, type FieldSensitivity } from '@necro/book-of-the-dead';
+import { canonicalJson, type AuditLog, type FieldSensitivity } from '@legacy-bridge/audit-log';
 import {
   PolicyEngine,
   type Approval,
@@ -6,7 +6,7 @@ import {
   type Decision,
   type KillSwitch,
   type RateLimiter,
-} from '@necro/gatekeeper';
+} from '@legacy-bridge/gatekeeper';
 import {
   findPlaceholders,
   labelFor,
@@ -15,13 +15,13 @@ import {
   wholeValueLabel,
   type MappingLookup,
   type PiiGuard,
-} from '@necro/pii-guard';
+} from '@legacy-bridge/pii-guard';
 import type { DemoUser } from './users.ts';
 
 /**
  * Sensitive values on the approval screen: masked display of placeholders (resolved server-side through the PII
  * guard), the audited reveal of one value behind the Cedar action `revealSensitive`, and corrections of sensitive
- * fields that are stored as placeholders, so neither the approval file nor the Book of the Dead holds clear values.
+ * fields that are stored as placeholders, so neither the approval file nor the audit log holds clear values.
  */
 
 export const isSensitiveLevel = (s: FieldSensitivity | undefined) => s === 'personal' || s === 'secret';
@@ -153,7 +153,7 @@ export function approvalRefs(a: Approval): Map<string, RefInfo> {
 // Reveal
 
 export interface RevealDeps {
-  book: BookOfTheDead;
+  book: AuditLog;
   engine: PolicyEngine;
   piiGuard: Pick<PiiGuard, 'lookup' | 'fingerprint'>;
   killSwitch: Pick<KillSwitch, 'state'>;
@@ -196,7 +196,7 @@ const asText = (v: unknown) => (typeof v === 'string' ? v : canonicalJson(v ?? n
 
 /**
  * Reveals one sensitive value of an approval to a signed-in person. Cedar (`revealSensitive`, default deny) decides;
- * every attempt that names a well-formed reference is recorded in the Book of the Dead (who, when, which approval
+ * every attempt that names a well-formed reference is recorded in the audit log (who, when, which approval
  * and field, category, placeholder or fingerprint, policy), never the value. No entry, no reveal (fail-closed).
  */
 export function revealValue(deps: RevealDeps, user: DemoUser, a: Approval, ref: unknown): RevealResult {
@@ -239,7 +239,7 @@ export function revealValue(deps: RevealDeps, user: DemoUser, a: Approval, ref: 
       return {
         ok: false,
         status: 503,
-        message: `Not revealed. The refused attempt could not be recorded in the Book of the Dead (${(e as Error).message}). Try again later.`,
+        message: `Not revealed. The refused attempt could not be recorded in the audit log (${(e as Error).message}). Try again later.`,
       };
     }
     return { ok: false, status, message: `Not revealed: ${reason}` };
@@ -290,7 +290,7 @@ export function revealValue(deps: RevealDeps, user: DemoUser, a: Approval, ref: 
     return {
       ok: false,
       status: 503,
-      message: `Not revealed: the reveal could not be recorded in the Book of the Dead (${(e as Error).message}). No entry, no reveal. Try again later.`,
+      message: `Not revealed: the reveal could not be recorded in the audit log (${(e as Error).message}). No entry, no reveal. Try again later.`,
     };
   }
   return {
@@ -299,7 +299,7 @@ export function revealValue(deps: RevealDeps, user: DemoUser, a: Approval, ref: 
     label,
     field,
     value: asText(value),
-    notice: `Revealed ${label} at ${field}. This reveal is recorded in the Book of the Dead with your name; the value itself is not recorded.`,
+    notice: `Revealed ${label} at ${field}. This reveal is recorded in the audit log with your name; the value itself is not recorded.`,
   };
 }
 

@@ -1,5 +1,5 @@
 {
-  "name": "@necro/gatekeeper",
+  "name": "@legacy-bridge/gatekeeper",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@cedar-policy/cedar-wasm": "4.14.0",
-    "@necro/book-of-the-dead": "workspace:*",
-    "@necro/pii-guard": "workspace:*"
+    "@legacy-bridge/audit-log": "workspace:*",
+    "@legacy-bridge/pii-guard": "workspace:*"
   }
 }

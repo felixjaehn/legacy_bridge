@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { serve } from '@hono/node-server';
-import { HostRegistry, NecroEnvironment } from '@necro/runtime';
-import '@necro/adapters';
-import { createApprovalApp } from '@necro/web';
-import { approvalBaseUrl } from './haunt.ts';
+import { HostRegistry, BridgeEnvironment } from '@legacy-bridge/runtime';
+import '@legacy-bridge/adapters';
+import { createApprovalApp } from '@legacy-bridge/web';
+import { approvalBaseUrl } from './serve.ts';
 import { register, type Io } from './registry.ts';
 
-/** `--port` wins, then the port of NECRO_APPROVAL_URL, then 4747. */
+/** `--port` wins, then the port of BRIDGE_APPROVAL_URL, then 4747. */
 export function webPort(args: string[], baseUrl: string): number {
   const i = args.indexOf('--port');
   const raw = i >= 0 ? args[i + 1] : new URL(baseUrl).port || '4747';
@@ -30,11 +30,11 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
       throw new Error(`Cannot read the policy file ${f}. Check the path after --policies.`);
     }
   });
-  const env = NecroEnvironment.open({ policies, approvalBaseUrl: base });
+  const env = BridgeEnvironment.open({ policies, approvalBaseUrl: base });
   const ci = args.indexOf('--console');
   const consoleRoot = ci >= 0 ? args[ci + 1] : undefined;
   if (ci >= 0 && (!consoleRoot || consoleRoot.startsWith('--')))
-    throw new Error('Name the console folder after --console, e.g. --console .necro/console.');
+    throw new Error('Name the console folder after --console, e.g. --console .bridge/console.');
   const hosts = new HostRegistry();
   const app = createApprovalApp({
     env,
@@ -49,7 +49,7 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
     server.once('error', fail);
   });
   const port = (server.address() as AddressInfo).port;
-  io.err(`🕯 approval screen at http://localhost:${port}/approvals (state ${env.paths.home})`);
+  io.err(`approval screen at http://localhost:${port}/approvals (state ${env.paths.home})`);
   io.err(`  generator assistant at http://localhost:${port}/assistant (drop folder ${process.cwd()}/legacy)`);
   if (consoleRoot)
     io.err(

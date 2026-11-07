@@ -4,20 +4,20 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { NecroIRSchema } from '@necro/ir';
+import { BridgeIRSchema } from '@legacy-bridge/ir';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   EchoAdapter,
-  NecroEnvironment,
+  BridgeEnvironment,
   TokenRegistry,
   createHttpFetch,
-  createNecroServerFactory,
+  createBridgeServerFactory,
   createOperationRunner,
   type Identity,
 } from '../src/index.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const ir = NecroIRSchema.parse(JSON.parse(readFileSync(join(here, '../../ir/examples/echo.ir.json'), 'utf8')));
+const ir = BridgeIRSchema.parse(JSON.parse(readFileSync(join(here, '../../ir/examples/echo.ir.json'), 'utf8')));
 const POLICIES = `
 @id("clerks-read") permit (principal in Group::"clerks", action == Action::"read", resource in System::"echo");
 @id("clerks-write") permit (principal in Group::"clerks", action == Action::"write", resource in System::"echo");
@@ -31,9 +31,9 @@ afterEach(async () => {
 
 function setup() {
   const home = mkdtempSync(join(tmpdir(), 'runtime-'));
-  const env = NecroEnvironment.open({ home, policies: [POLICIES], approvalBaseUrl: 'http://localhost:4747' });
+  const env = BridgeEnvironment.open({ home, policies: [POLICIES], approvalBaseUrl: 'http://localhost:4747' });
   const adapter = new EchoAdapter(ir);
-  const factory = createNecroServerFactory({ ir, adapter, env });
+  const factory = createBridgeServerFactory({ ir, adapter, env });
   return { home, env, adapter, factory };
 }
 
@@ -78,13 +78,13 @@ describe('runtime – tools from IR (Req 1)', () => {
     const client = await connect(inProcess(factory));
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
-    expect(names).toEqual(['echo_read_message', 'echo_store_message', 'necro_approval_status', 'necro_whoami']);
+    expect(names).toEqual(['bridge_approval_status', 'bridge_whoami', 'echo_read_message', 'echo_store_message']);
     const read = tools.find((t) => t.name === 'echo_read_message')!;
     const write = tools.find((t) => t.name === 'echo_store_message')!;
     expect(read.annotations).toMatchObject({ readOnlyHint: true });
     expect(write.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
-    expect(Object.keys((read.inputSchema as { properties: object }).properties)).toEqual(['message', 'necro_intent']);
-    expect(Object.keys((write.inputSchema as { properties: object }).properties)).toContain('necro_approval_id');
+    expect(Object.keys((read.inputSchema as { properties: object }).properties)).toEqual(['message', 'bridge_intent']);
+    expect(Object.keys((write.inputSchema as { properties: object }).properties)).toContain('bridge_approval_id');
   });
 });
 
@@ -94,7 +94,7 @@ describe('runtime – Gatekeeper wiring (Req 2)', () => {
     const client = await connect(inProcess(factory));
     const r = await client.callTool({
       name: 'echo_read_message',
-      arguments: { message: 'boo', necro_intent: 'say hi' },
+      arguments: { message: 'boo', bridge_intent: 'say hi' },
     });
     expect(r.isError).toBeFalsy();
     expect(text(r)).toContain('boo');
@@ -131,7 +131,7 @@ describe('runtime – approval flow (Req 3)', () => {
     env.approvals.decide(id, { approver: 'bob', verdict: 'approve' });
     const r2 = await client.callTool({
       name: 'echo_store_message',
-      arguments: { message: 'ignored', necro_approval_id: id },
+      arguments: { message: 'ignored', bridge_approval_id: id },
     });
     expect(r2.isError).toBeFalsy();
     expect(text(r2)).toMatch(/ECHO-1/);
@@ -166,10 +166,10 @@ describe('runtime – approval flow (Req 3)', () => {
     const client = await connect(inProcess(factory));
     const r1 = await client.callTool({ name: 'echo_store_message', arguments: { message: 'p' } });
     const id = /approval id: ([0-9a-f-]{36})/.exec(text(r1))![1]!;
-    const s = await client.callTool({ name: 'necro_approval_status', arguments: { approval_id: id } });
+    const s = await client.callTool({ name: 'bridge_approval_status', arguments: { approval_id: id } });
     expect(text(s)).toMatch(/pending/);
     const other = await connect(inProcess(factory, { principal: { id: 'mallory', groups: ['clerks'] } }));
-    const s2 = await other.callTool({ name: 'necro_approval_status', arguments: { approval_id: id } });
+    const s2 = await other.callTool({ name: 'bridge_approval_status', arguments: { approval_id: id } });
     expect(s2.isError).toBe(true);
   });
 });
@@ -178,9 +178,9 @@ describe('runtime – HTTP transport (Req 4)', () => {
   it('requires a bearer token for this audience and rejects foreign hosts', async () => {
     const { factory, home } = setup();
     const tokens = new TokenRegistry(join(home, 'tokens.json'));
-    const good = tokens.issue({ audience: 'necro:echo', principal: 'alice', groups: ['clerks'], label: 'test' });
-    const foreign = tokens.issue({ audience: 'necro:other', principal: 'alice', groups: ['clerks'], label: 'test' });
-    const fetchImpl = createHttpFetch({ factory, tokens, audience: 'necro:echo' });
+    const good = tokens.issue({ audience: 'bridge:echo', principal: 'alice', groups: ['clerks'], label: 'test' });
+    const foreign = tokens.issue({ audience: 'bridge:other', principal: 'alice', groups: ['clerks'], label: 'test' });
+    const fetchImpl = createHttpFetch({ factory, tokens, audience: 'bridge:echo' });
     closers.push(() => fetchImpl.close());
 
     const post = (headers: Record<string, string>) =>
@@ -200,7 +200,7 @@ describe('runtime – HTTP transport (Req 4)', () => {
       return fetchImpl(r);
     };
     const client = await connect(authed);
-    const who = await client.callTool({ name: 'necro_whoami', arguments: {} });
+    const who = await client.callTool({ name: 'bridge_whoami', arguments: {} });
     expect(text(who)).toMatch(/alice/);
   });
 });

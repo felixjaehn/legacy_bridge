@@ -1,4 +1,4 @@
-import type { Field, NecroIR, TypeRef } from '@necro/ir';
+import type { Field, BridgeIR, TypeRef } from '@legacy-bridge/ir';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { decodeFields, encodeFields, encodeScalar, escapeXml, xmlParser, type XmlNode } from '../src/index.ts';
@@ -11,7 +11,7 @@ const f = (name: string, type: TypeRef, required = true): Field => ({
   sensitivity: 'internal',
 });
 
-const types: NecroIR['types'] = {
+const types: BridgeIR['types'] = {
   Line: {
     kind: 'object',
     fields: [

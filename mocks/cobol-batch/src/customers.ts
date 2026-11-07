@@ -1,7 +1,7 @@
 /**
  * Invented customers of the customer master. No real companies, people, addresses or bank accounts:
  * IBANs use the non-existent country code XX, mail domains are .example, phone numbers use +99.
- * Customers 1000-1002 also have Haunted Post shipments (mocks/haunted-post).
+ * Customers 1000-1002 also have Parcel Tracking shipments (mocks/parcel-tracking).
  */
 export interface QuarterSales {
   quarterRevenue: string;
@@ -32,17 +32,17 @@ const q = (...pairs: Array<[string, number]>): QuarterSales[] =>
 export const CUSTOMERS: readonly Customer[] = [
   {
     customerId: 1000,
-    customerName: 'Ravenmoor Lantern Works Ltd',
+    customerName: 'Riverside Lamp Works Ltd',
     customerType: 'C',
     customerStatus: 'A',
     customerSince: 20190315,
-    postalAddress: { street: '13 Lantern Row', postalCode: '66613', city: 'Ravenmoor', countryCode: 'GB' },
-    contactEmail: 'morticia.vale@lantern-works.example',
+    postalAddress: { street: '13 Mill Row', postalCode: '66613', city: 'Riverside', countryCode: 'GB' },
+    contactEmail: 'anna.schmidt@lamp-works.example',
     contactPhone: '+99 555 0100 13',
     bankDetails: {
-      bankAccountHolder: 'Ravenmoor Lantern Works Ltd',
-      bankIban: 'XX13GHOST00000001000',
-      bankBic: 'GHOSXXR1XXX',
+      bankAccountHolder: 'Riverside Lamp Works Ltd',
+      bankIban: 'XX13TESTB00000001000',
+      bankBic: 'TESTXXR1XXX',
     },
     creditLimit: '25000.00',
     openBalance: '1312.50',
@@ -51,16 +51,16 @@ export const CUSTOMERS: readonly Customer[] = [
   },
   {
     customerId: 1001,
-    customerName: 'Hollowgate Candle Guild',
+    customerName: 'Northgate Candle Supply',
     customerType: 'C',
     customerStatus: 'A',
     customerSince: 20210701,
-    postalAddress: { street: '7 Wick Street', postalCode: '66620', city: 'Hollowgate', countryCode: 'GB' },
+    postalAddress: { street: '7 Wick Street', postalCode: '66620', city: 'Northgate', countryCode: 'GB' },
     contactEmail: 'orders@candle-guild.example',
     contactPhone: '+99 555 0101 07',
     bankDetails: {
-      bankAccountHolder: 'Hollowgate Candle Guild',
-      bankIban: 'XX27GHOST00000001001',
+      bankAccountHolder: 'Northgate Candle Supply',
+      bankIban: 'XX27TESTB00000001001',
       bankBic: 'GHOSXXH2XXX',
     },
     creditLimit: '10000.00',
@@ -70,17 +70,17 @@ export const CUSTOMERS: readonly Customer[] = [
   },
   {
     customerId: 1002,
-    customerName: 'Crypt & Keys Locksmiths',
+    customerName: 'Lock & Key Locksmiths',
     customerType: 'C',
     customerStatus: 'B',
     customerSince: 20150110,
-    postalAddress: { street: '1 Iron Gate', postalCode: '66601', city: 'Ravenmoor', countryCode: 'GB' },
-    contactEmail: 'office@crypt-keys.example',
+    postalAddress: { street: '1 Iron Gate', postalCode: '66601', city: 'Riverside', countryCode: 'GB' },
+    contactEmail: 'office@lock-key.example',
     contactPhone: '+99 555 0102 01',
     bankDetails: {
-      bankAccountHolder: 'Crypt and Keys Locksmiths',
-      bankIban: 'XX41GHOST00000001002',
-      bankBic: 'GHOSXXR1XXX',
+      bankAccountHolder: 'Lock and Key Locksmiths',
+      bankIban: 'XX41TESTB00000001002',
+      bankBic: 'TESTXXR1XXX',
     },
     creditLimit: '5000.00',
     openBalance: '-45.20',
@@ -89,16 +89,16 @@ export const CUSTOMERS: readonly Customer[] = [
   },
   {
     customerId: 1003,
-    customerName: 'Wraithwood Timber Co.',
+    customerName: 'Oakwood Timber Co.',
     customerType: 'C',
     customerStatus: 'A',
     customerSince: 20230228,
-    postalAddress: { street: '400 Fog Lane', postalCode: '66650', city: 'Wraithwood', countryCode: 'IE' },
-    contactEmail: 'accounts@wraithwood-timber.example',
+    postalAddress: { street: '400 Park Lane', postalCode: '66650', city: 'Oakwood', countryCode: 'IE' },
+    contactEmail: 'accounts@oakwood-timber.example',
     contactPhone: '+99 555 0103 40',
     bankDetails: {
-      bankAccountHolder: 'Wraithwood Timber Co.',
-      bankIban: 'XX55GHOST00000001003',
+      bankAccountHolder: 'Oakwood Timber Co.',
+      bankIban: 'XX55TESTB00000001003',
       bankBic: 'GHOSXXW3XXX',
     },
     creditLimit: '75000.00',
@@ -108,16 +108,16 @@ export const CUSTOMERS: readonly Customer[] = [
   },
   {
     customerId: 1004,
-    customerName: 'Banshee Acoustics Ltd',
+    customerName: 'Bright Acoustics Ltd',
     customerType: 'C',
     customerStatus: 'X',
     customerSince: 20120905,
-    postalAddress: { street: '9 Echo Hill', postalCode: '66677', city: 'Hollowgate', countryCode: 'GB' },
-    contactEmail: 'hello@banshee-acoustics.example',
+    postalAddress: { street: '9 Echo Hill', postalCode: '66677', city: 'Northgate', countryCode: 'GB' },
+    contactEmail: 'hello@bright-acoustics.example',
     contactPhone: '+99 555 0104 09',
     bankDetails: {
-      bankAccountHolder: 'Banshee Acoustics Ltd',
-      bankIban: 'XX69GHOST00000001004',
+      bankAccountHolder: 'Bright Acoustics Ltd',
+      bankIban: 'XX69TESTB00000001004',
       bankBic: 'GHOSXXH2XXX',
     },
     creditLimit: '0.00',

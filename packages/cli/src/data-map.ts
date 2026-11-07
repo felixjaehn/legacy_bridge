@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { PolicyEngine, probePermits } from '@necro/gatekeeper';
-import { buildDataMap, renderDataMapJson, renderDataMapMarkdown, type DataMapProbe } from '@necro/generator';
-import type { NecroIR } from '@necro/ir';
-import { loadTarget } from '@necro/runtime';
+import { PolicyEngine, probePermits } from '@legacy-bridge/gatekeeper';
+import { buildDataMap, renderDataMapJson, renderDataMapMarkdown, type DataMapProbe } from '@legacy-bridge/generator';
+import type { BridgeIR } from '@legacy-bridge/ir';
+import { loadTarget } from '@legacy-bridge/runtime';
 import { register } from './registry.ts';
 
-const USAGE = 'Usage: necro data map [generated/<system> ...] [--json] [--out docs/data-map.md]';
+const USAGE = 'Usage: bridge data map [generated/<system> ...] [--json] [--out docs/data-map.md]';
 
 /** generated/<name>/ folders that contain an ir.json. */
 function defaultDirs(cwd: string): string[] {
@@ -38,11 +38,11 @@ register(
     const dirs = given.length ? given.map((d) => resolve(d)) : defaultDirs(process.cwd());
     if (!dirs.length) {
       io.err(
-        'No generated systems found (generated/*/ir.json). Run `necro summon <description>` first, or name a folder.',
+        'No generated systems found (generated/*/ir.json). Run `bridge generate <description>` first, or name a folder.',
       );
       return 1;
     }
-    const irs: NecroIR[] = [];
+    const irs: BridgeIR[] = [];
     const engines = new Map<string, { engine: PolicyEngine; texts: string[] }>();
     for (const d of dirs) {
       try {

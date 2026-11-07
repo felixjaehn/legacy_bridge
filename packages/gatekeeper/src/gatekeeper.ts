@@ -4,11 +4,11 @@ import {
   scrubSecrets,
   scrubText,
   sha256Hex,
-  type BookOfTheDead,
+  type AuditLog,
   type Decision,
   type FieldSensitivity,
-} from '@necro/book-of-the-dead';
-import { PiiGuard, PlaceholderError, type PseudonymSession, type Replacement } from '@necro/pii-guard';
+} from '@legacy-bridge/audit-log';
+import { PiiGuard, PlaceholderError, type PseudonymSession, type Replacement } from '@legacy-bridge/pii-guard';
 import { recordableParams, type Approval, type ApprovalStore } from './approvals.ts';
 import type { KillSwitch } from './kill-switch.ts';
 import type { RateLimiter } from './rate-limit.ts';
@@ -33,7 +33,7 @@ export interface GateCall {
   resultSensitivity?: Record<string, FieldSensitivity>;
   /** Data categories of result fields (placeholder labels, e.g. person-name → PERSON). */
   resultCategories?: Record<string, string>;
-  /** Data categories of input fields (labels for clear values recorded in the Book of the Dead). */
+  /** Data categories of input fields (labels for clear values recorded in the audit log). */
   categories?: Record<string, string>;
   /** Pseudonym session of the caller. Default: the Gatekeeper's PII guard session of the principal. */
   pii?: PseudonymSession;
@@ -76,7 +76,7 @@ export type GateResult =
 
 export interface GatekeeperOptions {
   engine: PolicyEngine;
-  book: BookOfTheDead;
+  book: AuditLog;
   approvals: ApprovalStore;
   killSwitch: KillSwitch;
   approvalUrl: (approvalId: string) => string;
@@ -86,7 +86,7 @@ export interface GatekeeperOptions {
   piiGuard?: PiiGuard;
 }
 
-/** Book of the Dead summary of what was pseudonymised: generic paths (`[].iban`) and labels, no values. */
+/** Audit log summary of what was pseudonymised: generic paths (`[].iban`) and labels, no values. */
 export function pseudonymisedSummary(replaced: readonly Replacement[]): Array<{ path: string; label: string }> {
   const seen = new Map<string, { path: string; label: string }>();
   for (const r of replaced) {
@@ -113,7 +113,7 @@ export class Gatekeeper {
     this.piiGuard = o.piiGuard ?? new PiiGuard();
   }
 
-  get book(): BookOfTheDead {
+  get book(): AuditLog {
     return this.o.book;
   }
 
@@ -158,7 +158,7 @@ export class Gatekeeper {
 
     // Belt and braces: the kill switch is also enforced in code, independent of policies.
     if (decision.effect === 'allow' && (context.toolKilled || (isWrite && context.writesKilled))) {
-      decision = { effect: 'deny', policies: ['kill-switch'], reason: 'tool is exorcised (kill switch)' };
+      decision = { effect: 'deny', policies: ['kill-switch'], reason: 'tool is blocked (kill switch)' };
     }
     if (approvalProblem) decision = { effect: 'deny', policies: decision.policies, reason: approvalProblem };
     // Every attempt costs a token, also denied ones (no brute forcing of approvals or policies).

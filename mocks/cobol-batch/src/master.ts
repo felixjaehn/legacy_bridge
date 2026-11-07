@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { encodeRecord, parseCopybookLayout, type Encoding, type RecordLayout } from '@necro/adapter-copybook';
+import { encodeRecord, parseCopybookLayout, type Encoding, type RecordLayout } from '@legacy-bridge/adapter-copybook';
 import { CUSTOMERS, type Customer } from './customers.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -64,7 +64,7 @@ export function cobolProgram(customers: readonly Customer[] = CUSTOMERS): string
   const lines = [
     '      *================================================================',
     '      * CUSTMAST - writes the customer master file CUSTMAST.DAT.',
-    '      * Invented test data for Necro-Bridge (mocks/cobol-batch).',
+    '      * Invented test data for Legacy Bridge (mocks/cobol-batch).',
     '      * Rendered by src/master.ts (cobolProgram) - do not edit by hand,',
     '      * run: node --import tsx src/write-sample.ts',
     '      * Build: cobc -x -I cobol -o custmast cobol/CUSTMAST.cbl',

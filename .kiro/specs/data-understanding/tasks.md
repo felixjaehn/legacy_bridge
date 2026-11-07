@@ -8,9 +8,9 @@
   - _Requirements: 4.1–4.3_
 - [x] 4. Runtime uses `effectiveSensitivity` for redaction and masking
   - _Requirements: 3.3_
-- [x] 5. Field proposals and confirmations, `necro enrich field`, audit event `field-semantics-confirmed`, Archaeologist prompt
+- [x] 5. Field proposals and confirmations, `bridge enrich field`, audit event `field-semantics-confirmed`, Interface Analyst prompt
   - _Requirements: 5.1–5.5_
-- [x] 6. `buildDataMap`, `probePermits`, `necro data map` (markdown, `--json`, `--out`)
+- [x] 6. `buildDataMap`, `probePermits`, `bridge data map` (markdown, `--json`, `--out`)
   - _Requirements: 6.1–6.3_
-- [x] 7. README "Data categories" section, re-summon committed systems
+- [x] 7. README "Data categories" section, regenerate committed systems
   - _Requirements: 7.1_

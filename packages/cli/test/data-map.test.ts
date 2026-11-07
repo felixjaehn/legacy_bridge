@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { summon } from '@necro/generator';
+import { generate } from '@legacy-bridge/generator';
 import { describe, expect, it } from 'vitest';
 import { main, type Io } from '../src/index.ts';
 
@@ -16,13 +16,13 @@ function capture(): Io & { lines: string[] } {
 }
 
 function generated() {
-  const root = mkdtempSync(join(tmpdir(), 'necro-datamap-'));
+  const root = mkdtempSync(join(tmpdir(), 'bridge-datamap-'));
   cpSync(fixture, join(root, 'contacts.edmx'));
-  const r = summon(join(root, 'contacts.edmx'), { cwd: root, outDir: join(root, 'generated'), systemId: 'contacts' });
+  const r = generate(join(root, 'contacts.edmx'), { cwd: root, outDir: join(root, 'generated'), systemId: 'contacts' });
   return { root, dir: r.dir };
 }
 
-describe('necro data map', () => {
+describe('bridge data map', () => {
   it('prints a markdown table with one row per tool, categories and the permitting policy ids', async () => {
     const { dir } = generated();
     const io = capture();

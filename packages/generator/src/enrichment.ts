@@ -1,5 +1,5 @@
 /**
- * Enrichment: the Archaeologist agent *proposes* tool names, descriptions, classifications and field semantics in
+ * Enrichment: the Interface Analyst agent *proposes* tool names, descriptions, classifications and field semantics in
  * `enrichment.proposed.json`; only a human confirms them into `enrichment.confirmed.json`.
  * A proposal never changes the IR. Until a human confirms, `classificationSource: "unknown"` stays critical and
  * low-confidence fields stay personal (see effectiveSensitivity).
@@ -7,12 +7,12 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { BookOfTheDead } from '@necro/book-of-the-dead';
+import type { AuditLog } from '@legacy-bridge/audit-log';
 import {
   CLASSIFICATIONS,
   CONFIDENCE_THRESHOLD,
   DATA_CATEGORIES,
-  NecroIRSchema,
+  BridgeIRSchema,
   SENSITIVITIES,
   TOOL_NAME_RE,
   effectiveClassification,
@@ -24,11 +24,11 @@ import {
   type Classification,
   type DataCategory,
   type Field,
-  type NecroIR,
+  type BridgeIR,
   type Operation,
   type Sensitivity,
   type TypeRef,
-} from '@necro/ir';
+} from '@legacy-bridge/ir';
 import * as z from 'zod/v4';
 
 export const PROPOSAL_FILE = 'enrichment.proposed.json';
@@ -39,7 +39,7 @@ const HEX64 = /^[0-9a-f]{64}$/;
 /** `input.<name>` or `output.<name>[.<child>…]`, as listed by operationFields. */
 export const FIELD_PATH_RE = /^(input|output)(\.[A-Za-z_][\w-]*)+$/;
 
-/** The Archaeologist's suggestion for one field. Never carries a source or a confirmer. */
+/** The Interface Analyst's suggestion for one field. Never carries a source or a confirmer. */
 export const FieldProposalSchema = z
   .object({
     path: z.string().regex(FIELD_PATH_RE, 'path must look like input.<field> or output.<field>[.<child>]'),
@@ -50,7 +50,7 @@ export const FieldProposalSchema = z
   .strict();
 export type FieldProposal = z.infer<typeof FieldProposalSchema>;
 
-/** One suggestion of the Archaeologist. `.strict()` refuses keys like `classificationSource` or `confirmedBy`. */
+/** One suggestion of the Interface Analyst. `.strict()` refuses keys like `classificationSource` or `confirmedBy`. */
 export const ProposalEntrySchema = z
   .object({
     id: z.string().min(1),
@@ -71,7 +71,7 @@ export const EnrichmentProposalSchema = z
   .object({
     system: z.string().min(1),
     sourceHash: z.string().regex(HEX64, 'sourceHash must be the SHA-256 of the description (copy it from ir.json)'),
-    proposedBy: z.string().min(1).default('archaeologist'),
+    proposedBy: z.string().min(1).default('interface-analyst'),
     operations: z.array(ProposalEntrySchema),
   })
   .strict();
@@ -94,7 +94,7 @@ export const ConfirmationSchema = z
   .strict();
 export type Confirmation = z.infer<typeof ConfirmationSchema>;
 
-/** A person confirmed what one field means. Applied on top of the parsed IR on every summon. */
+/** A person confirmed what one field means. Applied on top of the parsed IR on every generate run. */
 export const FieldConfirmationSchema = z
   .object({
     operation: z.string().min(1),
@@ -172,7 +172,7 @@ export function fieldFingerprint(f: Pick<Field, 'name' | 'type'>): string {
  * The field object at `path` (e.g. `output.BankDetails.Iban`) inside `ir`, following refs and arrays.
  * Returns the object itself, so a confirmation on a shared type applies to every operation using it.
  */
-export function findField(ir: NecroIR, op: Pick<Operation, 'input' | 'output'>, path: string): Field | undefined {
+export function findField(ir: BridgeIR, op: Pick<Operation, 'input' | 'output'>, path: string): Field | undefined {
   const [root, ...names] = path.split('.');
   if ((root !== 'input' && root !== 'output') || !names.length) return undefined;
   const fieldsOf = (t: TypeRef | undefined, depth = 0): Field[] => {
@@ -198,7 +198,7 @@ export function parseProposal(json: unknown): EnrichmentProposal {
   const r = EnrichmentProposalSchema.safeParse(json);
   if (!r.success)
     throw new Error(
-      `${PROPOSAL_FILE} is not a valid proposal (${issues(r.error)}). The Archaeologist may only suggest toolName, title, description, classification, rationale and fields (path, category, sensitivity, rationale) per operation id.`,
+      `${PROPOSAL_FILE} is not a valid proposal (${issues(r.error)}). The Interface Analyst may only suggest toolName, title, description, classification, rationale and fields (path, category, sensitivity, rationale) per operation id.`,
     );
   return r.data;
 }
@@ -217,7 +217,7 @@ export function readConfirmations(dir: string): ConfirmationsFile | undefined {
 }
 
 /** Latest valid confirmation per operation id (stale ones, whose operation changed, are ignored). */
-export function activeConfirmations(ir: NecroIR, file: ConfirmationsFile | undefined): Map<string, Confirmation> {
+export function activeConfirmations(ir: BridgeIR, file: ConfirmationsFile | undefined): Map<string, Confirmation> {
   const out = new Map<string, Confirmation>();
   if (!file) return out;
   const fp = new Map(ir.operations.map((o) => [o.id, operationFingerprint(o)]));
@@ -229,9 +229,9 @@ export function activeConfirmations(ir: NecroIR, file: ConfirmationsFile | undef
  * Applies human confirmations to an IR (pure): operation confirmations first, then field confirmations whose field
  * fingerprint still matches. Unconfirmed operations and fields keep their parsed values.
  */
-export function applyConfirmations(ir: NecroIR, file: ConfirmationsFile | undefined): NecroIR {
+export function applyConfirmations(ir: BridgeIR, file: ConfirmationsFile | undefined): BridgeIR {
   const active = activeConfirmations(ir, file);
-  const withOps: NecroIR = active.size
+  const withOps: BridgeIR = active.size
     ? {
         ...ir,
         operations: ir.operations.map((op) => {
@@ -270,9 +270,9 @@ export interface ReviewRow {
   confirmation?: Confirmation;
 }
 
-/** What the assistant and `necro enrich show` display: current state plus the agent's suggestion. */
+/** What the assistant and `bridge enrich show` display: current state plus the agent's suggestion. */
 export function reviewRows(
-  ir: NecroIR,
+  ir: BridgeIR,
   proposal: EnrichmentProposal | undefined,
   confirmations: ConfirmationsFile | undefined,
 ): { rows: ReviewRow[]; stale: boolean; unknownIds: string[] } {
@@ -306,13 +306,13 @@ export interface ConfirmInput {
 }
 
 export interface ConfirmResult {
-  ir: NecroIR;
+  ir: BridgeIR;
   confirmation: Confirmation;
   /** "agent proposed X, human set Y" */
   message: string;
 }
 
-const NON_HUMAN = /^(archaeologist|auditor|agent|kiro|necro-operator)$/i;
+const NON_HUMAN = /^(interface-analyst|auditor|agent|kiro|bridge-operator)$/i;
 
 function assertHuman(who: string, proposal: EnrichmentProposal | undefined, what: string): void {
   if (!who) throw new Error(`Say who confirms (a person, e.g. --by bob). Agents cannot confirm ${what}.`);
@@ -322,21 +322,21 @@ function assertHuman(who: string, proposal: EnrichmentProposal | undefined, what
 
 /**
  * A human confirms one operation: writes enrichment.confirmed.json and re-applies all confirmations to ir.json.
- * The parsed IR is the base; confirmations are layered on top, so `necro summon` can always rebuild the same result.
+ * The parsed IR is the base; confirmations are layered on top, so `bridge generate` can always rebuild the same result.
  */
 export function confirmOperation(
   dir: string,
   input: ConfirmInput,
-  o: { book?: BookOfTheDead; render?: (ir: NecroIR) => void } = {},
+  o: { book?: AuditLog; render?: (ir: BridgeIR) => void } = {},
 ): ConfirmResult {
   const who = input.confirmedBy.trim();
   const proposal = readProposal(dir);
   assertHuman(who, proposal, 'classifications');
   const irFile = join(dir, 'ir.json');
-  if (!existsSync(irFile)) throw new Error(`No ir.json in ${dir}. Run \`necro summon <description>\` first.`);
-  const current = NecroIRSchema.parse(JSON.parse(readFileSync(irFile, 'utf8')));
+  if (!existsSync(irFile)) throw new Error(`No ir.json in ${dir}. Run \`bridge generate <description>\` first.`);
+  const current = BridgeIRSchema.parse(JSON.parse(readFileSync(irFile, 'utf8')));
   const op = current.operations.find((x) => x.id === input.id);
-  if (!op) throw new Error(`No operation "${input.id}" in ${irFile}. Use an id from \`necro enrich show\`.`);
+  if (!op) throw new Error(`No operation "${input.id}" in ${irFile}. Use an id from \`bridge enrich show\`.`);
   const suggestion =
     proposal && proposal.sourceHash === current.system.sourceHash
       ? proposal.operations.find((x) => x.id === input.id)
@@ -404,7 +404,7 @@ export interface ConfirmFieldInput {
 }
 
 export interface ConfirmFieldResult {
-  ir: NecroIR;
+  ir: BridgeIR;
   confirmation: FieldConfirmation;
   /** "agent proposed X, human set Y" */
   message: string;
@@ -420,16 +420,16 @@ const RANK = (s: Sensitivity) => SENSITIVITIES.indexOf(s);
 export function confirmField(
   dir: string,
   input: ConfirmFieldInput,
-  o: { book?: BookOfTheDead; render?: (ir: NecroIR) => void } = {},
+  o: { book?: AuditLog; render?: (ir: BridgeIR) => void } = {},
 ): ConfirmFieldResult {
   const who = input.confirmedBy.trim();
   const proposal = readProposal(dir);
   assertHuman(who, proposal, 'field semantics');
   const irFile = join(dir, 'ir.json');
-  if (!existsSync(irFile)) throw new Error(`No ir.json in ${dir}. Run \`necro summon <description>\` first.`);
-  const current = NecroIRSchema.parse(JSON.parse(readFileSync(irFile, 'utf8')));
+  if (!existsSync(irFile)) throw new Error(`No ir.json in ${dir}. Run \`bridge generate <description>\` first.`);
+  const current = BridgeIRSchema.parse(JSON.parse(readFileSync(irFile, 'utf8')));
   const op = current.operations.find((x) => x.id === input.operation);
-  if (!op) throw new Error(`No operation "${input.operation}" in ${irFile}. Use an id from \`necro enrich show\`.`);
+  if (!op) throw new Error(`No operation "${input.operation}" in ${irFile}. Use an id from \`bridge enrich show\`.`);
   const field = findField(current, op, input.path);
   if (!field) {
     const paths = operationFields(current, op).map((x) => x.path);
@@ -521,7 +521,7 @@ export interface FieldReviewRow {
 }
 
 /** Fields a human should look at, plus every field the agent made a proposal for. */
-export function fieldReviewRows(ir: NecroIR, proposal: EnrichmentProposal | undefined): FieldReviewRow[] {
+export function fieldReviewRows(ir: BridgeIR, proposal: EnrichmentProposal | undefined): FieldReviewRow[] {
   const rows: FieldReviewRow[] = [];
   const fresh = proposal && proposal.sourceHash === ir.system.sourceHash ? proposal : undefined;
   for (const op of ir.operations) {

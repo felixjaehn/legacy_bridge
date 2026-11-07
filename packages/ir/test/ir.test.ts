@@ -1,13 +1,13 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  NecroIRSchema,
+  BridgeIRSchema,
   effectiveClassification,
   toToolInputSchema,
   toZodInput,
   validateIR,
   type Field,
-  type NecroIR,
+  type BridgeIR,
   type Operation,
   type TypeRef,
 } from '../src/index.ts';
@@ -55,7 +55,7 @@ const operation = (i: number): fc.Arbitrary<Operation> =>
     binding: fc.dictionary(ident, fc.oneof(fc.string(), fc.integer(), fc.boolean()), { maxKeys: 3 }),
   });
 
-const irArb: fc.Arbitrary<NecroIR> = fc.integer({ min: 0, max: 4 }).chain((n) =>
+const irArb: fc.Arbitrary<BridgeIR> = fc.integer({ min: 0, max: 4 }).chain((n) =>
   fc.record({
     irVersion: fc.constant('1' as const),
     system: fc.record({
@@ -69,7 +69,7 @@ const irArb: fc.Arbitrary<NecroIR> = fc.integer({ min: 0, max: 4 }).chain((n) =>
   }),
 );
 
-const sample: NecroIR = {
+const sample: BridgeIR = {
   irVersion: '1',
   system: { id: 'inforecord', kind: 'odata', name: 'Purchasing info records', sourceHash: 'a'.repeat(64) },
   types: {},
@@ -105,11 +105,11 @@ const sample: NecroIR = {
   ],
 };
 
-describe('Necro-IR', () => {
+describe('Bridge IR', () => {
   it('roundtrips any valid IR through JSON unchanged (Req 1.4)', () => {
     fc.assert(
       fc.property(irArb, (ir) => {
-        const parsed = NecroIRSchema.parse(JSON.parse(JSON.stringify(ir)));
+        const parsed = BridgeIRSchema.parse(JSON.parse(JSON.stringify(ir)));
         expect(JSON.parse(JSON.stringify(parsed))).toEqual(JSON.parse(JSON.stringify(ir)));
       }),
       { numRuns: 200 },
@@ -123,13 +123,13 @@ describe('Necro-IR', () => {
         (cls) => {
           const raw = structuredClone(sample) as unknown as { operations: Array<Record<string, unknown>> };
           raw.operations[0]!.classification = cls;
-          expect(NecroIRSchema.parse(raw).operations[0]!.classification).toBe('critical');
+          expect(BridgeIRSchema.parse(raw).operations[0]!.classification).toBe('critical');
         },
       ),
     );
     const raw = structuredClone(sample) as unknown as { operations: Array<Record<string, unknown>> };
     delete raw.operations[0]!.classification;
-    expect(NecroIRSchema.parse(raw).operations[0]!.classification).toBe('critical');
+    expect(BridgeIRSchema.parse(raw).operations[0]!.classification).toBe('critical');
   });
 
   it('treats operations with unknown classification source as critical (Req 2.2)', () => {

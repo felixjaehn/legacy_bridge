@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { BookOfTheDeadError } from '@necro/book-of-the-dead';
+import { AuditLogError } from '@legacy-bridge/audit-log';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   HostRegistry,
@@ -32,7 +32,7 @@ afterEach(async () => {
   while (closers.length) await closers.pop()!();
 });
 
-/** A project folder like the console writes it: generated target plus its own NECRO_HOME. */
+/** A project folder like the console writes it: generated target plus its own BRIDGE_HOME. */
 function project(id = 'echo') {
   const root = mkdtempSync(join(tmpdir(), 'host-'));
   const dir = join(root, 'generated', id);
@@ -91,7 +91,7 @@ describe('HostRegistry (hosted MCP endpoints)', () => {
     const client = await connect(hosts, '/mcp/echo', token);
     const r = await client.callTool({
       name: 'echo_read_message',
-      arguments: { message: 'Write to ada.lovelace@example.com please', necro_intent: 'Echo test.' },
+      arguments: { message: 'Write to ada.lovelace@example.com please', bridge_intent: 'Echo test.' },
     });
     expect(r.isError ?? false, text(r)).toBe(false);
     expect(text(r)).toMatch(PLACEHOLDER);
@@ -128,7 +128,7 @@ describe('HostRegistry (hosted MCP endpoints)', () => {
     env.approvals.decide(id!, { approver: 'carol', verdict: 'approve' });
     const done = await client.callTool({
       name: 'echo_store_message',
-      arguments: { message: 'hello', necro_approval_id: id! },
+      arguments: { message: 'hello', bridge_approval_id: id! },
     });
     expect(done.isError ?? false, text(done)).toBe(false);
     expect(env.book.verify().ok).toBe(true);
@@ -139,17 +139,17 @@ describe('HostRegistry (hosted MCP endpoints)', () => {
     const other = await hosted('echo');
     // A token of the same system but another project home is not in this project's registry.
     const foreign = issueProjectToken(other.env, 'echo', { principal: 'alice', groups: ['echo-readers'], by: 'bob' });
-    // A token in this registry but for the `necro haunt --http` audience.
-    const haunt = new TokenRegistry(statePaths(a.env.paths.home).tokens).issue({
-      audience: 'necro:echo',
+    // A token in this registry but for the `bridge serve --http` audience.
+    const serve = new TokenRegistry(statePaths(a.env.paths.home).tokens).issue({
+      audience: 'bridge:echo',
       principal: 'alice',
       groups: ['echo-readers'],
-      label: 'haunt',
+      label: 'serve',
     });
     const attempts: Array<Record<string, string>> = [
       {},
       { authorization: `Bearer ${foreign}` },
-      { authorization: `Bearer ${haunt}` },
+      { authorization: `Bearer ${serve}` },
     ];
     for (const headers of attempts) {
       const res = await post(a.hosts, '/mcp/echo', headers);
@@ -181,7 +181,7 @@ describe('HostRegistry (hosted MCP endpoints)', () => {
     expect(await hosts.stop('echo', { by: 'carol' })).toBe(true);
     expect(hosts.isRunning('echo')).toBe(false);
     const stopped = await post(hosts, '/mcp/echo', { authorization: `Bearer ${token}` });
-    const unknown = await post(hosts, '/mcp/ghost', { authorization: `Bearer ${token}` });
+    const unknown = await post(hosts, '/mcp/nobody', { authorization: `Bearer ${token}` });
     expect(stopped.status).toBe(404);
     expect(unknown.status).toBe(404);
     const [a, b] = [await stopped.json(), await unknown.json()];
@@ -199,7 +199,7 @@ describe('HostRegistry (hosted MCP endpoints)', () => {
     const hosts = new HostRegistry();
     closers.push(() => hosts.closeAll());
     const spy = vi.spyOn(prepared.env.book, 'append').mockImplementationOnce(() => {
-      throw new BookOfTheDeadError('disk full');
+      throw new AuditLogError('disk full');
     });
     expect(() => hosts.start('echo', prepared, { by: 'bob' })).toThrow(/disk full/);
     expect(hosts.isRunning('echo')).toBe(false);
@@ -212,7 +212,7 @@ describe('HostRegistry (hosted MCP endpoints)', () => {
   it('does not issue a token when the token event cannot be written', async () => {
     const { env } = await hosted();
     vi.spyOn(env.book, 'append').mockImplementationOnce(() => {
-      throw new BookOfTheDeadError('disk full');
+      throw new AuditLogError('disk full');
     });
     expect(() => issueProjectToken(env, 'echo', { principal: 'alice', groups: ['echo-readers'], by: 'bob' })).toThrow(
       /disk full/,

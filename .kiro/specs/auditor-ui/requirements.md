@@ -22,7 +22,7 @@ the Dead without trusting the agent, the MCP server or the people who approved. 
 
 ## Requirement 3 – Chain traffic light
 
-1. WHEN a page loads THE view SHALL run `BookOfTheDead.verify()` and show a green light when the chain is intact, amber
+1. WHEN a page loads THE view SHALL run `AuditLog.verify()` and show a green light when the chain is intact, amber
    when it is intact but actions have an intent without outcome, and red when it is broken.
 2. WHEN the chain is broken THE view SHALL link to the first broken entry (`/audit/line/<n>`), show its raw line and
    the reason, and mark every entry from there on as unverified.
@@ -32,9 +32,9 @@ the Dead without trusting the agent, the MCP server or the people who approved. 
 
 1. WHEN an auditor enters a document number THE view SHALL find the case whose outcome carries it and open its
    source section (document number → case → source).
-2. WHERE an app provides a source resolver (Price Ghost: stored supplier mail) THE source section SHALL show the
+2. WHERE an app provides a source resolver (Procurement app: stored supplier mail) THE source section SHALL show the
    source metadata, whether its hash matches the one in the approval, and its text as labelled untrusted data. The
-   text SHALL never be read from the Book of the Dead (no PII in the chain).
+   text SHALL never be read from the audit log (no PII in the chain).
 3. IF no case has the document number THEN THE view SHALL answer HTTP 404 and say so.
 
 ## Requirement 5 – Filters and exports

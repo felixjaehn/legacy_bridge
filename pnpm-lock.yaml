@@ -11,27 +11,27 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.14.0)
-      '@necro/adapters':
+      '@legacy-bridge/adapters':
         specifier: workspace:*
         version: link:packages/adapters
-      '@necro/book-of-the-dead':
+      '@legacy-bridge/audit-log':
         specifier: workspace:*
-        version: link:packages/book-of-the-dead
-      '@necro/cobol-batch':
+        version: link:packages/audit-log
+      '@legacy-bridge/cobol-batch':
         specifier: workspace:*
         version: link:mocks/cobol-batch
-      '@necro/ghost-sap':
-        specifier: workspace:*
-        version: link:mocks/ghost-sap
-      '@necro/haunted-post':
-        specifier: workspace:*
-        version: link:mocks/haunted-post
-      '@necro/ir':
+      '@legacy-bridge/ir':
         specifier: workspace:*
         version: link:packages/ir
-      '@necro/runtime':
+      '@legacy-bridge/parcel-tracking':
+        specifier: workspace:*
+        version: link:mocks/parcel-tracking
+      '@legacy-bridge/runtime':
         specifier: workspace:*
         version: link:packages/runtime
+      '@legacy-bridge/sap-mock':
+        specifier: workspace:*
+        version: link:mocks/sap-mock
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.5
@@ -57,40 +57,40 @@ importers:
         specifier: ^5.1.0
         version: 5.1.0(@types/node@22.20.5)(vite@8.3.6(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15))
 
-  apps/payroll-phantom: {}
+  apps/payroll: {}
 
-  apps/price-ghost:
+  apps/procurement:
     dependencies:
       '@hono/node-server':
         specifier: ^2.1.6
         version: 2.1.6(hono@4.13.16)
+      '@legacy-bridge/adapter-odata':
+        specifier: workspace:*
+        version: link:../../packages/adapter-odata
+      '@legacy-bridge/adapter-rfc':
+        specifier: workspace:*
+        version: link:../../packages/adapter-rfc
+      '@legacy-bridge/audit-log':
+        specifier: workspace:*
+        version: link:../../packages/audit-log
+      '@legacy-bridge/gatekeeper':
+        specifier: workspace:*
+        version: link:../../packages/gatekeeper
+      '@legacy-bridge/ir':
+        specifier: workspace:*
+        version: link:../../packages/ir
+      '@legacy-bridge/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
+      '@legacy-bridge/sap-mock':
+        specifier: workspace:*
+        version: link:../../mocks/sap-mock
+      '@legacy-bridge/web':
+        specifier: workspace:*
+        version: link:../../packages/web
       '@modelcontextprotocol/server':
         specifier: ^2.4.0
         version: 2.4.0
-      '@necro/adapter-odata':
-        specifier: workspace:*
-        version: link:../../packages/adapter-odata
-      '@necro/adapter-rfc':
-        specifier: workspace:*
-        version: link:../../packages/adapter-rfc
-      '@necro/book-of-the-dead':
-        specifier: workspace:*
-        version: link:../../packages/book-of-the-dead
-      '@necro/gatekeeper':
-        specifier: workspace:*
-        version: link:../../packages/gatekeeper
-      '@necro/ghost-sap':
-        specifier: workspace:*
-        version: link:../../mocks/ghost-sap
-      '@necro/ir':
-        specifier: workspace:*
-        version: link:../../packages/ir
-      '@necro/runtime':
-        specifier: workspace:*
-        version: link:../../packages/runtime
-      '@necro/web':
-        specifier: workspace:*
-        version: link:../../packages/web
       hono:
         specifier: ^4.13.16
         version: 4.13.16
@@ -98,20 +98,36 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@legacy-bridge/ui-kit':
+        specifier: workspace:*
+        version: link:../../packages/ui-kit
       '@modelcontextprotocol/client':
         specifier: ^2.4.0
         version: 2.4.0
-      '@necro/ui-kit':
-        specifier: workspace:*
-        version: link:../../packages/ui-kit
 
   mocks/cobol-batch:
     dependencies:
-      '@necro/adapter-copybook':
+      '@legacy-bridge/adapter-copybook':
         specifier: workspace:*
         version: link:../../packages/adapter-copybook
 
-  mocks/ghost-sap:
+  mocks/parcel-tracking:
+    dependencies:
+      '@hono/node-server':
+        specifier: ^2.1.6
+        version: 2.1.6(hono@4.13.16)
+      fast-xml-parser:
+        specifier: ^5.12.0
+        version: 5.12.0
+      hono:
+        specifier: ^4.13.16
+        version: 4.13.16
+    devDependencies:
+      '@legacy-bridge/adapter-soap':
+        specifier: workspace:*
+        version: link:../../packages/adapter-soap
+
+  mocks/sap-mock:
     dependencies:
       '@hono/node-server':
         specifier: ^2.1.6
@@ -123,181 +139,165 @@ importers:
         specifier: ^4.13.16
         version: 4.13.16
     devDependencies:
-      '@necro/adapter-odata':
+      '@legacy-bridge/adapter-odata':
         specifier: workspace:*
         version: link:../../packages/adapter-odata
       '@types/better-sqlite3':
         specifier: ^7.6.13
         version: 7.6.13
 
-  mocks/haunted-post:
-    dependencies:
-      '@hono/node-server':
-        specifier: ^2.1.6
-        version: 2.1.6(hono@4.13.16)
-      fast-xml-parser:
-        specifier: ^5.12.0
-        version: 5.12.0
-      hono:
-        specifier: ^4.13.16
-        version: 4.13.16
-    devDependencies:
-      '@necro/adapter-soap':
-        specifier: workspace:*
-        version: link:../../packages/adapter-soap
-
   packages/adapter-copybook:
     dependencies:
-      '@necro/ir':
+      '@legacy-bridge/ir':
         specifier: workspace:*
         version: link:../ir
     devDependencies:
-      '@necro/cobol-batch':
+      '@legacy-bridge/cobol-batch':
         specifier: workspace:*
         version: link:../../mocks/cobol-batch
-      '@necro/runtime':
+      '@legacy-bridge/runtime':
         specifier: workspace:*
         version: link:../runtime
 
   packages/adapter-odata:
     dependencies:
-      '@necro/ir':
+      '@legacy-bridge/ir':
         specifier: workspace:*
         version: link:../ir
       fast-xml-parser:
         specifier: ^5.12.0
         version: 5.12.0
     devDependencies:
-      '@necro/ghost-sap':
+      '@legacy-bridge/sap-mock':
         specifier: workspace:*
-        version: link:../../mocks/ghost-sap
+        version: link:../../mocks/sap-mock
 
   packages/adapter-rfc:
     dependencies:
-      '@necro/ir':
+      '@legacy-bridge/ir':
         specifier: workspace:*
         version: link:../ir
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@necro/ghost-sap':
-        specifier: workspace:*
-        version: link:../../mocks/ghost-sap
-      '@necro/runtime':
+      '@legacy-bridge/runtime':
         specifier: workspace:*
         version: link:../runtime
+      '@legacy-bridge/sap-mock':
+        specifier: workspace:*
+        version: link:../../mocks/sap-mock
 
   packages/adapter-soap:
     dependencies:
-      '@necro/ir':
+      '@legacy-bridge/ir':
         specifier: workspace:*
         version: link:../ir
       fast-xml-parser:
         specifier: ^5.12.0
         version: 5.12.0
     devDependencies:
-      '@necro/haunted-post':
+      '@legacy-bridge/parcel-tracking':
         specifier: workspace:*
-        version: link:../../mocks/haunted-post
-      '@necro/runtime':
+        version: link:../../mocks/parcel-tracking
+      '@legacy-bridge/runtime':
         specifier: workspace:*
         version: link:../runtime
 
   packages/adapters:
     dependencies:
-      '@necro/adapter-copybook':
+      '@legacy-bridge/adapter-copybook':
         specifier: workspace:*
         version: link:../adapter-copybook
-      '@necro/adapter-odata':
+      '@legacy-bridge/adapter-odata':
         specifier: workspace:*
         version: link:../adapter-odata
-      '@necro/adapter-rfc':
+      '@legacy-bridge/adapter-rfc':
         specifier: workspace:*
         version: link:../adapter-rfc
-      '@necro/adapter-soap':
+      '@legacy-bridge/adapter-soap':
         specifier: workspace:*
         version: link:../adapter-soap
-      '@necro/runtime':
+      '@legacy-bridge/runtime':
         specifier: workspace:*
         version: link:../runtime
 
-  packages/book-of-the-dead: {}
+  packages/audit-log: {}
 
   packages/cli:
     dependencies:
       '@hono/node-server':
         specifier: ^2.1.6
         version: 2.1.6(hono@4.13.16)
+      '@legacy-bridge/adapters':
+        specifier: workspace:*
+        version: link:../adapters
+      '@legacy-bridge/audit-log':
+        specifier: workspace:*
+        version: link:../audit-log
+      '@legacy-bridge/gatekeeper':
+        specifier: workspace:*
+        version: link:../gatekeeper
+      '@legacy-bridge/generator':
+        specifier: workspace:*
+        version: link:../generator
+      '@legacy-bridge/ir':
+        specifier: workspace:*
+        version: link:../ir
+      '@legacy-bridge/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@legacy-bridge/web':
+        specifier: workspace:*
+        version: link:../web
       '@modelcontextprotocol/server':
         specifier: ^2.4.0
         version: 2.4.0
-      '@necro/adapters':
-        specifier: workspace:*
-        version: link:../adapters
-      '@necro/book-of-the-dead':
-        specifier: workspace:*
-        version: link:../book-of-the-dead
-      '@necro/gatekeeper':
-        specifier: workspace:*
-        version: link:../gatekeeper
-      '@necro/generator':
-        specifier: workspace:*
-        version: link:../generator
-      '@necro/ir':
-        specifier: workspace:*
-        version: link:../ir
-      '@necro/runtime':
-        specifier: workspace:*
-        version: link:../runtime
-      '@necro/web':
-        specifier: workspace:*
-        version: link:../web
     devDependencies:
+      '@legacy-bridge/sap-mock':
+        specifier: workspace:*
+        version: link:../../mocks/sap-mock
       '@modelcontextprotocol/client':
         specifier: ^2.4.0
         version: 2.4.0
-      '@necro/ghost-sap':
-        specifier: workspace:*
-        version: link:../../mocks/ghost-sap
 
   packages/gatekeeper:
     dependencies:
       '@cedar-policy/cedar-wasm':
         specifier: 4.14.0
         version: 4.14.0
-      '@necro/book-of-the-dead':
+      '@legacy-bridge/audit-log':
         specifier: workspace:*
-        version: link:../book-of-the-dead
-      '@necro/pii-guard':
+        version: link:../audit-log
+      '@legacy-bridge/pii-guard':
         specifier: workspace:*
         version: link:../pii-guard
 
   packages/generator:
     dependencies:
-      '@necro/adapter-copybook':
+      '@legacy-bridge/adapter-copybook':
         specifier: workspace:*
         version: link:../adapter-copybook
-      '@necro/adapter-odata':
+      '@legacy-bridge/adapter-odata':
         specifier: workspace:*
         version: link:../adapter-odata
-      '@necro/adapter-rfc':
+      '@legacy-bridge/adapter-rfc':
         specifier: workspace:*
         version: link:../adapter-rfc
-      '@necro/adapter-soap':
+      '@legacy-bridge/adapter-soap':
         specifier: workspace:*
         version: link:../adapter-soap
-      '@necro/ir':
+      '@legacy-bridge/ir':
         specifier: workspace:*
         version: link:../ir
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@necro/book-of-the-dead':
+      '@legacy-bridge/audit-log':
         specifier: workspace:*
-        version: link:../book-of-the-dead
-      '@necro/gatekeeper':
+        version: link:../audit-log
+      '@legacy-bridge/gatekeeper':
         specifier: workspace:*
         version: link:../gatekeeper
 
@@ -309,10 +309,10 @@ importers:
 
   packages/pii-guard:
     dependencies:
-      '@necro/book-of-the-dead':
+      '@legacy-bridge/audit-log':
         specifier: workspace:*
-        version: link:../book-of-the-dead
-      '@necro/ir':
+        version: link:../audit-log
+      '@legacy-bridge/ir':
         specifier: workspace:*
         version: link:../ir
 
@@ -321,21 +321,21 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.6
         version: 2.1.6(hono@4.13.16)
+      '@legacy-bridge/audit-log':
+        specifier: workspace:*
+        version: link:../audit-log
+      '@legacy-bridge/gatekeeper':
+        specifier: workspace:*
+        version: link:../gatekeeper
+      '@legacy-bridge/ir':
+        specifier: workspace:*
+        version: link:../ir
+      '@legacy-bridge/pii-guard':
+        specifier: workspace:*
+        version: link:../pii-guard
       '@modelcontextprotocol/server':
         specifier: ^2.4.0
         version: 2.4.0
-      '@necro/book-of-the-dead':
-        specifier: workspace:*
-        version: link:../book-of-the-dead
-      '@necro/gatekeeper':
-        specifier: workspace:*
-        version: link:../gatekeeper
-      '@necro/ir':
-        specifier: workspace:*
-        version: link:../ir
-      '@necro/pii-guard':
-        specifier: workspace:*
-        version: link:../pii-guard
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -352,25 +352,25 @@ importers:
 
   packages/web:
     dependencies:
-      '@necro/book-of-the-dead':
+      '@legacy-bridge/audit-log':
         specifier: workspace:*
-        version: link:../book-of-the-dead
-      '@necro/gatekeeper':
+        version: link:../audit-log
+      '@legacy-bridge/gatekeeper':
         specifier: workspace:*
         version: link:../gatekeeper
-      '@necro/generator':
+      '@legacy-bridge/generator':
         specifier: workspace:*
         version: link:../generator
-      '@necro/ir':
+      '@legacy-bridge/ir':
         specifier: workspace:*
         version: link:../ir
-      '@necro/pii-guard':
+      '@legacy-bridge/pii-guard':
         specifier: workspace:*
         version: link:../pii-guard
-      '@necro/runtime':
+      '@legacy-bridge/runtime':
         specifier: workspace:*
         version: link:../runtime
-      '@necro/ui-kit':
+      '@legacy-bridge/ui-kit':
         specifier: workspace:*
         version: link:../ui-kit
       hono:
@@ -380,15 +380,15 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.6
         version: 2.1.6(hono@4.13.16)
+      '@legacy-bridge/adapters':
+        specifier: workspace:*
+        version: link:../adapters
+      '@legacy-bridge/sap-mock':
+        specifier: workspace:*
+        version: link:../../mocks/sap-mock
       '@modelcontextprotocol/client':
         specifier: ^2.4.0
         version: 2.4.0
-      '@necro/adapters':
-        specifier: workspace:*
-        version: link:../adapters
-      '@necro/ghost-sap':
-        specifier: workspace:*
-        version: link:../../mocks/ghost-sap
 
 packages:
 

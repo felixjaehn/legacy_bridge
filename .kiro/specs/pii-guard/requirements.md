@@ -1,6 +1,6 @@
 # Requirements: PII Guard
 
-Every generated Necro server pseudonymises personal data before it reaches the MCP client and resolves the
+Every generated Bridge server pseudonymises personal data before it reaches the MCP client and resolves the
 placeholders only inside the Gatekeeper, right before the adapter is called. The guard is local, rules-based (no
 ML) and on by default. It is **pseudonymisation, not anonymisation**: the mapping exists, encrypted, and a human
 with the right Cedar permit can see clear values. Concept inspired by
@@ -51,11 +51,11 @@ with the right Cedar permit can see clear values. Concept inspired by
 1. THE mapping placeholder → value SHALL be stored encrypted in the PII vault (AES-256-GCM, one key per subject).
    The subject is the data subject id of a known value, otherwise the session.
 2. WHEN a subject is shredded THE SYSTEM SHALL make its placeholders unresolvable (calls using them are blocked) and
-   the Book of the Dead SHALL still verify.
+   the audit log SHALL still verify.
 
-## Requirement 7 – Nothing clear in the Book of the Dead
+## Requirement 7 – Nothing clear in the audit log
 
-1. THE Book of the Dead SHALL never contain a clear value that was registered or pseudonymised: parameters, intents,
+1. THE Audit log SHALL never contain a clear value that was registered or pseudonymised: parameters, intents,
    results, dry runs, error messages and corrections are recorded with placeholders or fingerprints.
 2. THE outcome entry SHALL record the hash of the raw result and which paths/categories were pseudonymised.
 
@@ -90,7 +90,7 @@ with the right Cedar permit can see clear values. Concept inspired by
 
 ## Requirement 12 – Reveal audit
 
-1. WHEN a reveal is allowed or refused THE SYSTEM SHALL append a Book of the Dead event (`pii-revealed` or
+1. WHEN a reveal is allowed or refused THE SYSTEM SHALL append a Audit log event (`pii-revealed` or
    `pii-reveal-denied`) with approval id, field path, category, placeholder or fingerprint, who, the Cedar decision
    and its policies, and never the value, BEFORE the value is returned.
 2. IF the event cannot be written THEN THE SYSTEM SHALL not reveal the value (fail-closed).

@@ -132,7 +132,7 @@ describe('approval screen – decisions (Req 2)', () => {
     expect(entry.approval).toMatchObject({ approver: 'bob', reason: 'Price does not match the contract.' });
   });
 
-  it('records corrections as proposed/approved in the approval and the Book of the Dead (form flow)', async () => {
+  it('records corrections as proposed/approved in the approval and the audit log (form flow)', async () => {
     const { env, app } = setup();
     const id = await requestApproval(env, recordingTarget().target, { message: 'price', Price: 13.1, Unit: 'PC' });
     const bob = await login(app, 'bob');

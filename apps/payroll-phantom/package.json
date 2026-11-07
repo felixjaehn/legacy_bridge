@@ -1,8 +1,0 @@
-{
-  "name": "@necro/payroll-phantom",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "description": "Payroll Phantom \u2013 payroll master data changes (IBAN, salaries) with pseudonymised data and four-eyes approval, built on Necro-Bridge.",
-  "license": "Apache-2.0"
-}

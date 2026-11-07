@@ -68,9 +68,7 @@ describe('payment cards (Luhn)', () => {
 
 describe('e-mail, phone, identifiers, birth dates', () => {
   it('finds e-mail addresses', () => {
-    expect(values(detectEmails('Write to mortimer.grave@crypt.example, thanks'))).toEqual([
-      'mortimer.grave@crypt.example',
-    ]);
+    expect(values(detectEmails('Write to john.miller@example.com, thanks'))).toEqual(['john.miller@example.com']);
   });
 
   it('finds international and national phone numbers but not dates, amounts or plain numbers', () => {
@@ -102,7 +100,7 @@ describe('e-mail, phone, identifiers, birth dates', () => {
 
   it('combines detectors without overlaps and leaves existing placeholders alone', () => {
     const iban = makeIban('NL', '000123456789012345');
-    const spans = detect(`[[IBAN_20c2]] ${iban} grave@crypt.example +44 20 7946 0000`);
+    const spans = detect(`[[IBAN_20c2]] ${iban} miller@example.com +44 20 7946 0000`);
     expect(spans.map((s) => s.label)).toEqual(['IBAN', 'EMAIL', 'PHONE']);
     expect(wholeValueLabel(iban)).toBe('IBAN');
     expect(wholeValueLabel(`x ${iban}`)).toBeUndefined();

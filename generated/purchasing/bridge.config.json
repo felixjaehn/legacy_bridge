@@ -1,0 +1,14 @@
+{
+  "adapter": {
+    "transportModule": "@legacy-bridge/sap-mock/rfc",
+    "transportOptions": {}
+  },
+  "maxResults": 200,
+  "contract": {
+    "mock": "@legacy-bridge/sap-mock/rfc",
+    "samples": {
+      "purchasing_list_info_records": { "VENDOR": "17300001", "MAX_ROWS": 10 },
+      "purchasing_get_purchase_order": { "PURCHASEORDER": "4500000001" }
+    }
+  }
+}

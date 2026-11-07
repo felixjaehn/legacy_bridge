@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Reads an OData V2 or V4 `$metadata` document (SAP Gateway, S/4HANA APIs) and produces Necro-IR. At runtime it calls the
+Reads an OData V2 or V4 `$metadata` document (SAP Gateway, S/4HANA APIs) and produces Bridge IR. At runtime it calls the
 service with its own credentials, handles CSRF tokens and paging.
 
 ## Requirement 1 – describe() for V2 and V4

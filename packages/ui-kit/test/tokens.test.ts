@@ -39,7 +39,7 @@ describe('contrast', () => {
 });
 
 describe('design tokens', () => {
-  it.each(['audit', 'spooky'] as const)('%s mode: every text pair reaches WCAG AA (4.5:1)', (mode) => {
+  it.each(['audit', 'dark'] as const)('%s mode: every text pair reaches WCAG AA (4.5:1)', (mode) => {
     for (const [fg, bg] of TEXT_PAIRS) {
       const r = contrastRatio(TOKENS[mode].color[fg], TOKENS[mode].color[bg]);
       expect(r, `${mode}: ${fg} on ${bg}`).toBeGreaterThanOrEqual(AA_NORMAL);
@@ -64,7 +64,7 @@ describe('design tokens', () => {
   it('exports CSS custom properties for both modes, audit as the default', () => {
     const css = tokensCss();
     expect(css).toMatch(/:root, \[data-mode="audit"\] \{ color-scheme: light; --color-bg:#ffffff/);
-    expect(css).toContain('[data-mode="spooky"]');
+    expect(css).toContain('[data-mode="dark"]');
     expect(css).toContain('--color-on-ok:');
   });
 

@@ -1,6 +1,6 @@
       *================================================================
       * CUSTOMER - customer master record of the Cobol Batch mock.
-      * Invented test layout for Necro-Bridge, not from any real system.
+      * Invented test layout for Legacy Bridge, not from any real system.
       * Fixed length 340 bytes, RECORD SEQUENTIAL, no record separator.
       * Written nightly by CUSTMAST (mocks/cobol-batch/cobol).
       *================================================================

@@ -1,38 +1,38 @@
 /**
  * Hosted MCP endpoints: one listener, one path per project (`/mcp/<id>`), each with its own audience, token registry
  * and state directory. Generic (no web dependency); the console in packages/web mounts `HostRegistry.fetch`.
- * Gatekeeper, Book of the Dead and PII guard are part of every endpoint – there is no option to leave them out.
+ * Gatekeeper, audit log and PII guard are part of every endpoint – there is no option to leave them out.
  */
 import { randomUUID } from 'node:crypto';
-import { NecroEnvironment, statePaths, type EnvironmentOptions } from './env.ts';
+import { BridgeEnvironment, statePaths, type EnvironmentOptions } from './env.ts';
 import { TokenRegistry, createHttpFetch, hostProblem } from './http.ts';
 import { createAdapter, loadTarget } from './load.ts';
-import { createNecroServerFactory } from './server.ts';
+import { createBridgeServerFactory } from './server.ts';
 
 /** Same shape as system ids: a project id can never be a path. */
 export const PROJECT_ID_RE = /^[a-z][a-z0-9_-]{0,63}$/;
 
-/** Audience of a hosted project endpoint. Distinct from `necro:<system>` used by `necro haunt --http`. */
-export const projectAudience = (id: string) => `necro:project:${id}`;
+/** Audience of a hosted project endpoint. Distinct from `bridge:<system>` used by `bridge serve --http`. */
+export const projectAudience = (id: string) => `bridge:project:${id}`;
 
 export interface PrepareTargetOptions {
-  /** State directory (NECRO_HOME) of this target. Default: NECRO_HOME of the process. */
+  /** State directory (BRIDGE_HOME) of this target. Default: BRIDGE_HOME of the process. */
   home?: string;
   /** Base URL that approval links point to (`<base>/approve/<id>`). */
   approvalBaseUrl: string;
   policyFiles?: string[];
-  /** Overrides adapter settings from necro.config.json (tests pass an in-process `fetch` here). */
+  /** Overrides adapter settings from bridge.config.json (tests pass an in-process `fetch` here). */
   adapter?: Record<string, unknown>;
   rateLimit?: EnvironmentOptions['rateLimit'];
 }
 
 /**
- * Everything a server needs before a transport is opened: the generated target, the environment (Book of the Dead,
- * Gatekeeper, PII guard) and the MCP server factory. Used by `necro haunt` and by hosted endpoints.
+ * Everything a server needs before a transport is opened: the generated target, the environment (Audit log,
+ * Gatekeeper, PII guard) and the MCP server factory. Used by `bridge serve` and by hosted endpoints.
  */
 export async function prepareTarget(targetPath: string, o: PrepareTargetOptions) {
   const target = loadTarget(targetPath, o.policyFiles ?? []);
-  const env = NecroEnvironment.open({
+  const env = BridgeEnvironment.open({
     ...(o.home ? { home: o.home } : {}),
     policies: target.policies,
     approvalBaseUrl: o.approvalBaseUrl,
@@ -43,7 +43,7 @@ export async function prepareTarget(targetPath: string, o: PrepareTargetOptions)
       ? { ...target, config: { ...target.config, adapter: { ...target.config.adapter, ...o.adapter } } }
       : target,
   );
-  const factory = createNecroServerFactory({
+  const factory = createBridgeServerFactory({
     ir: target.ir,
     adapter,
     env,
@@ -80,12 +80,12 @@ const notRunning = () =>
   });
 
 /**
- * Issues a bearer token for a project's audience. Recorded in the project's Book of the Dead first (who, for whom,
+ * Issues a bearer token for a project's audience. Recorded in the project's audit log first (who, for whom,
  * groups, label – never the token); if that fails nothing is issued. Only the SHA-256 hash is stored, together with
  * the issuer: when `by` differs from `principal`, `by` can never approve requests made with the token.
  */
 export function issueProjectToken(
-  env: Pick<NecroEnvironment, 'book' | 'paths'>,
+  env: Pick<BridgeEnvironment, 'book' | 'paths'>,
   id: string,
   r: { principal: string; groups: string[]; label?: string; by: string },
 ): string {

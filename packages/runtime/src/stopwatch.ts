@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { BookOfTheDead } from '@necro/book-of-the-dead';
+import type { AuditLog } from '@legacy-bridge/audit-log';
 
 export interface TimeToMcp {
   system: string;
@@ -10,22 +10,22 @@ export interface TimeToMcp {
   tool?: string;
 }
 
-const recorded = new WeakMap<BookOfTheDead, Set<string>>();
+const recorded = new WeakMap<AuditLog, Set<string>>();
 
 /**
  * North-star metric: seconds from dropping a description to the first successful audited tool call.
  * Appends a `time-to-mcp` event once per description hash.
  */
-export function recordFirstSuccess(book: BookOfTheDead, system: string, descriptionHash: string, tool: string): void {
+export function recordFirstSuccess(book: AuditLog, system: string, descriptionHash: string, tool: string): void {
   let seen = recorded.get(book);
   if (!seen) recorded.set(book, (seen = new Set()));
   if (seen.has(descriptionHash)) return;
   seen.add(descriptionHash);
   const entries = book.find((e) => e.kind === 'event' && e.descriptionHash === descriptionHash);
   if (entries.some((e) => e.data?.type === 'time-to-mcp')) return;
-  const summon = entries.filter((e) => e.data?.type === 'summon').at(-1);
-  if (!summon) return;
-  const droppedAt = String(summon.data!.droppedAt);
+  const generate = entries.filter((e) => e.data?.type === 'generate').at(-1);
+  if (!generate) return;
+  const droppedAt = String(generate.data!.droppedAt);
   const firstCallAt = new Date().toISOString();
   book.append({
     kind: 'event',
@@ -42,7 +42,7 @@ export function recordFirstSuccess(book: BookOfTheDead, system: string, descript
   });
 }
 
-export function timeToMcp(book: BookOfTheDead): TimeToMcp[] {
+export function timeToMcp(book: AuditLog): TimeToMcp[] {
   return book
     .find((e) => e.kind === 'event' && e.data?.type === 'time-to-mcp')
     .map((e) => ({

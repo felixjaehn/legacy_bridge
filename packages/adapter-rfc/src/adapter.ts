@@ -4,7 +4,7 @@
  * (ctx.approval). Dry runs set TESTRUN and are always rolled back. RETURN messages of type E/A become plain-English
  * errors and nothing is committed.
  */
-import { effectiveClassification, type NecroIR, type Operation } from '@necro/ir';
+import { effectiveClassification, type BridgeIR, type Operation } from '@legacy-bridge/ir';
 import { AbapValueError, fromAbap, toAbap } from './abap.ts';
 import type { RfcBinding } from './signature.ts';
 import { loadTransport, type RfcConnection, type RfcParams, type RfcTransport } from './transport.ts';
@@ -12,7 +12,7 @@ import { loadTransport, type RfcConnection, type RfcParams, type RfcTransport } 
 export interface RfcAdapterConfig {
   /** A ready transport (tests, contract mocks). */
   transport?: RfcTransport;
-  /** Module exporting createRfcTransport(options, secret), resolved from baseDir, e.g. "@necro/ghost-sap/rfc". */
+  /** Module exporting createRfcTransport(options, secret), resolved from baseDir, e.g. "@legacy-bridge/sap-mock/rfc". */
   transportModule?: string;
   /** Non-secret connection settings handed to the transport module (host, system number, client, ...). */
   transportOptions?: Record<string, unknown>;
@@ -64,11 +64,11 @@ export class RfcAdapter {
   private transportPromise: Promise<RfcTransport> | undefined;
 
   constructor(
-    private readonly ir: NecroIR,
+    private readonly ir: BridgeIR,
     private readonly cfg: RfcAdapterConfig = {},
   ) {}
 
-  describe(): NecroIR {
+  describe(): BridgeIR {
     return this.ir;
   }
 
@@ -84,7 +84,7 @@ export class RfcAdapter {
     if (!this.cfg.transportModule)
       return Promise.reject(
         new Error(
-          `No RFC transport configured for ${this.ir.system.name}. Set adapter.transportModule in necro.config.json (e.g. "@necro/ghost-sap/rfc" for the in-repo mock, or your local SAP NW RFC module).`,
+          `No RFC transport configured for ${this.ir.system.name}. Set adapter.transportModule in bridge.config.json (e.g. "@legacy-bridge/sap-mock/rfc" for the in-repo mock, or your local SAP NW RFC module).`,
         ),
       );
     this.transportPromise ??= loadTransport(
@@ -145,7 +145,7 @@ export class RfcAdapter {
     const a = ctx?.approval;
     if (!a || !a.id || !a.approver || a.approver === ctx.principal)
       throw new Error(
-        `${b.functionModule} changes data in ${this.ir.system.name} and needs an approval by a second person before ${b.commit ? b.commitFunction : 'it'} may run. Nothing was sent. Call ${op.toolName} through the Necro-Bridge server so the Gatekeeper can ask for approval.`,
+        `${b.functionModule} changes data in ${this.ir.system.name} and needs an approval by a second person before ${b.commit ? b.commitFunction : 'it'} may run. Nothing was sent. Call ${op.toolName} through the Legacy Bridge server so the Gatekeeper can ask for approval.`,
       );
   }
 

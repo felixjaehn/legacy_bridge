@@ -10,4 +10,4 @@
   - _Requirements: 4.1–4.3_
 - [x] 5. `Gatekeeper.execute` orchestration
   - _Requirements: 2.2, 2.3, 2.6, 3.1–3.4_
-- [x] 6. Hook: `*.cedar` change runs policy tests; CLI simulation `necro gate simulate`
+- [x] 6. Hook: `*.cedar` change runs policy tests; CLI simulation `bridge gate simulate`

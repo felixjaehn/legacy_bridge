@@ -1,4 +1,4 @@
-import { all, checkHtml, focusOrder, parseHtml, textContent } from '@necro/ui-kit';
+import { all, checkHtml, focusOrder, parseHtml, textContent } from '@legacy-bridge/ui-kit';
 import { describe, expect, it } from 'vitest';
 import {
   BASE,

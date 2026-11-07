@@ -2,9 +2,9 @@
 
 ## Introduction
 
-Reads a WSDL 1.1 description (SOAP 1.1, document/literal, XSD embedded in `wsdl:types`) and produces Necro-IR. At
+Reads a WSDL 1.1 description (SOAP 1.1, document/literal, XSD embedded in `wsdl:types`) and produces Bridge IR. At
 runtime it sends SOAP 1.1 envelopes with its own credentials, decodes the answers by the IR types and translates SOAP
-faults into plain English. The Haunted Post mock (`mocks/haunted-post`) is the self-authored test system.
+faults into plain English. The Parcel Tracking mock (`mocks/parcel-tracking`) is the self-authored test system.
 
 ## Requirement 1 – describe() for WSDL 1.1
 
@@ -19,8 +19,8 @@ faults into plain English. The Haunted Post mock (`mocks/haunted-post`) is the s
    description, and map `minInclusive`/`maxInclusive` of integer restrictions to `min`/`max`.
 4. THE adapter SHALL classify by the operation verb: get/list/track/find/search/… as `read`, create/update/request/…
    as `write`, delete/cancel/… as `critical`; any other verb SHALL be `critical` with classification source `unknown`.
-5. THE adapter SHALL mark fields as `personal`/`secret` from `xs:appinfo/necro:sensitivity` or, if absent, from the
-   shared name/documentation heuristic (`guessSensitivity` in `@necro/ir`).
+5. THE adapter SHALL mark fields as `personal`/`secret` from `xs:appinfo/bridge:sensitivity` or, if absent, from the
+   shared name/documentation heuristic (`guessSensitivity` in `@legacy-bridge/ir`).
 6. THE binding of each operation SHALL keep SOAP action, endpoint (`soap:address`), namespace, request and response
    element, element qualification and, for non-read operations, the response field used as document number.
 7. IF the WSDL uses RPC style, SOAP encoding, only SOAP 1.2 bindings, undeclared prefixes, external schemas or
@@ -51,14 +51,14 @@ faults into plain English. The Haunted Post mock (`mocks/haunted-post`) is the s
    ask which header is needed.
 4. THE adapter SHALL check enumeration and pattern constraints before sending anything.
 5. WHEN a write answers with a document-number field THE adapter SHALL return it as `documentNumber` so it reaches
-   the Book of the Dead outcome.
+   the audit log outcome.
 6. SOAP has no standard dry run: `dryRun` SHALL validate the input and build the envelope without sending it.
 
-## Requirement 4 – Haunted Post mock and summon
+## Requirement 4 – Parcel Tracking mock and generate
 
-1. `mocks/haunted-post` SHALL serve `legacy/haunted-post.wsdl` at `?wsdl` and implement TrackShipment,
+1. `mocks/parcel-tracking` SHALL serve `legacy/parcel-tracking.wsdl` at `?wsdl` and implement TrackShipment,
    ListShipmentsByCustomer and RequestRedelivery with invented data, including shipments of customer `1000`.
-2. THE mock SHALL answer invalid input, unknown shipments and a haunted tracking number with SOAP faults.
-3. `necro summon legacy/haunted-post.wsdl --system haunted-post --mock @necro/haunted-post` SHALL write
-   `generated/haunted-post`, whose contract tests call the sample read tools from `necro.config.json` against the
+2. THE mock SHALL answer invalid input, unknown shipments and a broken tracking number with SOAP faults.
+3. `bridge generate legacy/parcel-tracking.wsdl --system parcel-tracking --mock @legacy-bridge/parcel-tracking` SHALL write
+   `generated/parcel-tracking`, whose contract tests call the sample read tools from `bridge.config.json` against the
    mock.

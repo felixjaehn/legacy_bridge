@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
-import { BookOfTheDead } from '@necro/book-of-the-dead';
-import { RateLimiter, type Approval, type RateLimitOptions } from '@necro/gatekeeper';
-import { HostRegistry, hostProblem, type NecroEnvironment } from '@necro/runtime';
+import { AuditLog } from '@legacy-bridge/audit-log';
+import { RateLimiter, type Approval, type RateLimitOptions } from '@legacy-bridge/gatekeeper';
+import { HostRegistry, hostProblem, type BridgeEnvironment } from '@legacy-bridge/runtime';
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { html } from 'hono/html';
@@ -34,7 +34,7 @@ export interface ApprovalAppOptions {
    * Decisions are audited by the ApprovalStore; reveals of masked values are written to `book`, asked from Cedar
    * (`engine`, action revealSensitive) and looked up through the PII guard of the same state directory.
    */
-  env: Pick<NecroEnvironment, 'approvals' | 'paths' | 'book' | 'engine' | 'piiGuard' | 'killSwitch'>;
+  env: Pick<BridgeEnvironment, 'approvals' | 'paths' | 'book' | 'engine' | 'piiGuard' | 'killSwitch'>;
   /** Allow demo users without a password to sign in by name (local demos only). Default false. */
   devLogin?: boolean;
   /** Host names accepted in Host/Origin (DNS-rebinding protection). Default localhost, 127.0.0.1, [::1]. */
@@ -81,7 +81,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   const hosts = o.allowedHosts ?? ['localhost', '127.0.0.1', '[::1]'];
   const app = new Hono();
 
-  const book = BookOfTheDead.open(o.env.paths.book, { readOnly: true });
+  const book = AuditLog.open(o.env.paths.book, { readOnly: true });
   const page = (c: Context, el: JSX.Element, status: PageStatus = 200) => c.html(html`<!doctype html>${el}`, status);
 
   const signedIn = (c: Context): Signed | undefined => {
@@ -346,7 +346,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
           user={s.user}
           csrf={s.session.csrf}
           title="Case not found"
-          message={`No case ${id} in the Book of the Dead.`}
+          message={`No case ${id} in the audit log.`}
         />,
         404,
       );
@@ -391,7 +391,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
     const { cases } = snapshot();
     return c.body(toCsv(cases.filter((x) => matches(x, filter))), 200, {
       'content-type': 'text/csv; charset=utf-8',
-      'content-disposition': `attachment; filename="necro-audit-${stamp()}.csv"`,
+      'content-disposition': `attachment; filename="bridge-audit-${stamp()}.csv"`,
     });
   });
 
@@ -406,10 +406,10 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
       filter,
       generatedAt: new Date().toISOString(),
     });
-    const pdf = renderPdf(lines, { title: `Necro-Bridge audit report (exported by ${s.user.id})` });
+    const pdf = renderPdf(lines, { title: `Legacy Bridge audit report (exported by ${s.user.id})` });
     return c.body(new Uint8Array(pdf), 200, {
       'content-type': 'application/pdf',
-      'content-disposition': `attachment; filename="necro-audit-${stamp()}.pdf"`,
+      'content-disposition': `attachment; filename="bridge-audit-${stamp()}.pdf"`,
     });
   });
 
@@ -513,7 +513,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
     return c.json({ approval: visible(r.approval) });
   });
 
-  /** Reveals one masked value (Cedar revealSensitive, recorded in the Book of the Dead before the value is sent). */
+  /** Reveals one masked value (Cedar revealSensitive, recorded in the audit log before the value is sent). */
   app.post('/api/approvals/:id/reveal', async (c) => {
     const s = signedIn(c);
     if (!s) return c.json({ error: 'Not signed in. POST /login first.' }, 401);

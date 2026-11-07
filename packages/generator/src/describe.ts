@@ -1,17 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, extname, relative, resolve } from 'node:path';
-import { parseCopybook } from '@necro/adapter-copybook';
-import { parseODataMetadata } from '@necro/adapter-odata';
-import { parseRfcSignature } from '@necro/adapter-rfc';
-import { parseWsdl } from '@necro/adapter-soap';
-import type { NecroIR } from '@necro/ir';
+import { parseCopybook } from '@legacy-bridge/adapter-copybook';
+import { parseODataMetadata } from '@legacy-bridge/adapter-odata';
+import { parseRfcSignature } from '@legacy-bridge/adapter-rfc';
+import { parseWsdl } from '@legacy-bridge/adapter-soap';
+import type { BridgeIR } from '@legacy-bridge/ir';
 
 export type Format = 'odata' | 'soap' | 'rfc' | 'copybook';
 
 export interface DescribeOptions {
   systemId?: string;
   cwd?: string;
-  /** Adapter settings of the target (necro.config.json → adapter), e.g. a copybook's batchInput. */
+  /** Adapter settings of the target (bridge.config.json → adapter), e.g. a copybook's batchInput. */
   adapterConfig?: Record<string, unknown>;
   /** Directory that relative paths in adapterConfig are relative to (the generated server directory). */
   configDir?: string;
@@ -25,7 +25,7 @@ function batchInputOf(o: DescribeOptions, cwd: string) {
   const file = resolve(o.configDir ?? cwd, b.copybook);
   if (!existsSync(file))
     throw new Error(
-      `adapter.batchInput.copybook points to ${file}, which does not exist. Fix the path in necro.config.json (relative to the generated server directory).`,
+      `adapter.batchInput.copybook points to ${file}, which does not exist. Fix the path in bridge.config.json (relative to the generated server directory).`,
     );
   return {
     text: readFileSync(file, 'utf8'),
@@ -38,7 +38,7 @@ function batchInputOf(o: DescribeOptions, cwd: string) {
   };
 }
 
-type Parser = (text: string, file: string, o: DescribeOptions) => NecroIR;
+type Parser = (text: string, file: string, o: DescribeOptions) => BridgeIR;
 
 const parsers = new Map<Format, Parser>([
   [
@@ -96,8 +96,8 @@ export function detectFormat(file: string, text: string): Format {
   );
 }
 
-/** Reads a legacy description and returns Necro-IR. */
-export function describeFile(file: string, o: DescribeOptions = {}): { format: Format; ir: NecroIR; source: string } {
+/** Reads a legacy description and returns Bridge IR. */
+export function describeFile(file: string, o: DescribeOptions = {}): { format: Format; ir: BridgeIR; source: string } {
   const source = readFileSync(file, 'utf8');
   const format = detectFormat(file, source);
   const parse = parsers.get(format);

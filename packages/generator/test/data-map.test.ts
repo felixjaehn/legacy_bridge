@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseODataMetadata } from '@necro/adapter-odata';
+import { parseODataMetadata } from '@legacy-bridge/adapter-odata';
 import { describe, expect, it } from 'vitest';
 import { buildDataMap, renderDataMapJson, renderDataMapMarkdown, type DataMapProbe } from '../src/index.ts';
 

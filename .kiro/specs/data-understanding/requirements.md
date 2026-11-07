@@ -5,11 +5,11 @@ the record of processing (GDPR Art. 30). Everything here is generic: no app-spec
 
 ## Requirement 1 – Data categories in the IR
 
-1. THE Necro-IR SHALL allow each field to carry an optional `category` from a fixed list (`DATA_CATEGORIES`:
+1. THE Bridge IR SHALL allow each field to carry an optional `category` from a fixed list (`DATA_CATEGORIES`:
    person-identifier, person-name, contact, address, bank-account, payment-card, compensation, tax-id,
    social-security-id, birth-date, health, credential, amount, currency, unit, quantity, date, identifier, text,
    other).
-2. THE Necro-IR SHALL allow each field to carry `semantics` (`unitField`, `currencyField`, `sapSemantics`),
+2. THE Bridge IR SHALL allow each field to carry `semantics` (`unitField`, `currencyField`, `sapSemantics`),
    `sensitivitySource` (`inferred` | `declared` | `confirmed`) and `confidence` (0..1).
 3. WHEN an `ir.json` written before this feature (without these properties) is validated THE IR SHALL accept it
    unchanged, and an absent `sensitivitySource` SHALL mean `inferred`.
@@ -41,9 +41,9 @@ the record of processing (GDPR Art. 30). Everything here is generic: no app-spec
 
 ## Requirement 5 – Human confirmation of field semantics
 
-1. THE Archaeologist proposal SHALL accept optional `fields: [{ path, category?, sensitivity?, rationale? }]` per
+1. THE Interface Analyst proposal SHALL accept optional `fields: [{ path, category?, sensitivity?, rationale? }]` per
    operation; unknown keys SHALL be rejected. A proposal SHALL never change the IR.
-2. WHEN a person confirms a field (`necro enrich field`) THE generator SHALL record it in
+2. WHEN a person confirms a field (`bridge enrich field`) THE generator SHALL record it in
    `enrichment.confirmed.json`, set `sensitivitySource: "confirmed"` in `ir.json` and append an audit event
    `field-semantics-confirmed` with "agent proposed X, human set Y" before writing (fail-closed).
 3. IF the confirmation would make a field less sensitive than its effective sensitivity THEN the person SHALL state
@@ -56,7 +56,7 @@ the record of processing (GDPR Art. 30). Everything here is generic: no app-spec
 1. THE generator SHALL export a pure `buildDataMap(irs, { probe? })` that returns one row per tool: system, tool,
    classification, direction (read | write), categories, sensitive fields, unconfirmed fields and the Cedar
    policies that permit the call (and the `readSensitive` permits).
-2. `necro data map [generated/<a> ...] [--json] [--out <file>]` SHALL print a markdown table (default) or JSON; with
+2. `bridge data map [generated/<a> ...] [--json] [--out <file>]` SHALL print a markdown table (default) or JSON; with
    no directories it SHALL scan `generated/*/ir.json` and use each folder's `policies/*.cedar` plus base policies.
 3. THE policy column SHALL come from real Cedar evaluation (probe per principal named in permit heads).
 

@@ -8,7 +8,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/.vite/**',
       'coverage/**',
-      '.necro/**',
+      '.bridge/**',
       'playwright-report/**',
       'test-results/**',
       // Playwright + axe specs: their dependencies are installed only when the user runs them (packages/web/README.md).

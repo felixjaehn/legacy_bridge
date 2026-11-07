@@ -1,8 +1,8 @@
-import { statePaths } from '@necro/runtime';
+import { statePaths } from '@legacy-bridge/runtime';
 
-export { necroHome } from '@necro/runtime';
+export { bridgeHome } from '@legacy-bridge/runtime';
 
-/** Lazily resolved so tests can change NECRO_HOME between runs. */
+/** Lazily resolved so tests can change BRIDGE_HOME between runs. */
 export const paths = {
   book: () => statePaths().book,
   anchorKey: () => statePaths().anchorKey,

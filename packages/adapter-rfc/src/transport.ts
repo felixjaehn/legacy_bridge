@@ -1,6 +1,6 @@
 /**
- * The seam between the RFC adapter and an SAP system. The repo ships only the in-memory Ghost SAP transport
- * (mocks/ghost-sap, `@necro/ghost-sap/rfc`). A real connection (SAP NW RFC SDK via node-rfc, installed locally and
+ * The seam between the RFC adapter and an SAP system. The repo ships only the in-memory SAP mock transport
+ * (mocks/sap-mock, `@legacy-bridge/sap-mock/rfc`). A real connection (SAP NW RFC SDK via node-rfc, installed locally and
  * never committed) is a small module exporting `createRfcTransport` – see .kiro/specs/rfc-adapter/design.md.
  */
 import { createRequire } from 'node:module';
@@ -28,7 +28,7 @@ export type RfcTransportFactory = (
 ) => RfcTransport | Promise<RfcTransport>;
 
 /**
- * Loads `adapter.transportModule` from necro.config.json. Relative paths and package names are resolved from the
+ * Loads `adapter.transportModule` from bridge.config.json. Relative paths and package names are resolved from the
  * generated server directory, so a local, uncommitted transport can live next to it.
  */
 export async function loadTransport(
@@ -42,11 +42,11 @@ export async function loadTransport(
     const file =
       spec.startsWith('.') || isAbsolute(spec)
         ? resolve(baseDir, spec)
-        : createRequire(join(baseDir, 'necro.config.json')).resolve(spec);
+        : createRequire(join(baseDir, 'bridge.config.json')).resolve(spec);
     url = pathToFileURL(file).href;
   } catch (e) {
     throw new Error(
-      `Cannot find the RFC transport module "${spec}" from ${baseDir}. Install it or fix adapter.transportModule in necro.config.json.`,
+      `Cannot find the RFC transport module "${spec}" from ${baseDir}. Install it or fix adapter.transportModule in bridge.config.json.`,
       { cause: e },
     );
   }

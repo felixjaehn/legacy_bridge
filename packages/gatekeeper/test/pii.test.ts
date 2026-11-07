@@ -2,8 +2,8 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BookOfTheDead, PiiVault } from '@necro/book-of-the-dead';
-import { PLACEHOLDER_RE, PiiGuard, VaultMappingStore } from '@necro/pii-guard';
+import { AuditLog, PiiVault } from '@legacy-bridge/audit-log';
+import { PLACEHOLDER_RE, PiiGuard, VaultMappingStore } from '@legacy-bridge/pii-guard';
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import { ApprovalStore, Gatekeeper, KillSwitch, PolicyEngine, type GateCall, type GateTarget } from '../src/index.ts';
@@ -18,7 +18,7 @@ const IBAN = 'GB33BUKB20201555555555'; // the well-known example IBAN of the ISO
 
 function setup() {
   const dir = mkdtempSync(join(tmpdir(), 'gate-pii-'));
-  const book = BookOfTheDead.open(join(dir, 'book'));
+  const book = AuditLog.open(join(dir, 'book'));
   const piiGuard = new PiiGuard({ store: new VaultMappingStore(join(dir, 'pii'), new PiiVault(join(dir, 'pii'))) });
   book.addFilter(piiGuard.bookFilter);
   const approvals = new ApprovalStore(join(dir, 'approvals'), book);
@@ -58,7 +58,7 @@ function hrTarget() {
   const t: GateTarget = {
     invoke: vi.fn(async (p: Record<string, unknown>) => {
       invoked.push(p);
-      return { data: p.iban ? { paid: p.iban } : { name: 'Mortimer Grave', iban: IBAN } };
+      return { data: p.iban ? { paid: p.iban } : { name: 'John Miller', iban: IBAN } };
     }),
     dryRun: vi.fn(async (p: Record<string, unknown>) => ({ wouldPay: p.iban })),
   };
@@ -81,7 +81,7 @@ describe('Gatekeeper with the PII guard', () => {
     approvals.decide(p.approvalId, { approver: 'bob', verdict: 'approve' });
     const done = await gate.execute(write({ iban, name, amount: 7 }, { approvalId: p.approvalId }), t);
     expect(done).toMatchObject({ status: 'ok', data: { paid: iban } });
-    expect(invoked.at(-1)).toEqual({ iban: IBAN, name: 'Mortimer Grave', amount: 7 });
+    expect(invoked.at(-1)).toEqual({ iban: IBAN, name: 'John Miller', amount: 7 });
 
     const entries = book.entries();
     const intent = entries.find((e) => e.kind === 'intent' && e.tool === 'hr_pay_employee')!;
@@ -89,7 +89,7 @@ describe('Gatekeeper with the PII guard', () => {
     expect(intent.intent).toBe(`Pay ${name}`);
     const raw = readFileSync(book.file, 'utf8');
     expect(raw).not.toContain(IBAN);
-    expect(raw).not.toContain('Mortimer');
+    expect(raw).not.toContain('Miller');
     expect(book.verify().ok).toBe(true);
   });
 
@@ -121,7 +121,7 @@ describe('Gatekeeper with the PII guard', () => {
         const t: GateTarget = {
           invoke: vi.fn(async (params: Record<string, unknown>, execution) => {
             if (params.amount !== undefined) writes.push({ params, approved: !!execution?.approval });
-            return { data: { name: 'Mortimer Grave', iban: IBAN } };
+            return { data: { name: 'John Miller', iban: IBAN } };
           }),
           dryRun: vi.fn(async () => ({ ok: true })),
         };

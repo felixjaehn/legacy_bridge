@@ -1,34 +1,34 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createGhostSap, SERVICE_PATH } from '@necro/ghost-sap';
-import type { NecroIR } from '@necro/ir';
+import { createSapMock, SERVICE_PATH } from '@legacy-bridge/sap-mock';
+import type { BridgeIR } from '@legacy-bridge/ir';
 import { describe, expect, it } from 'vitest';
 import { ODataAdapter, parseODataMetadata } from '../src/index.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const ir: NecroIR = parseODataMetadata(readFileSync(join(here, '../../../legacy/inforecord.edmx'), 'utf8'), {
+const ir: BridgeIR = parseODataMetadata(readFileSync(join(here, '../../../legacy/inforecord.edmx'), 'utf8'), {
   systemId: 'inforecord',
 });
 const op = (name: string) => ir.operations.find((o) => o.toolName === name)!;
 const ctx = { principal: 'alice' };
 
 function setup(apiKey?: string) {
-  const ghost = createGhostSap({ dbFile: ':memory:', today: '2026-11-12', ...(apiKey ? { apiKey } : {}) });
+  const sapMock = createSapMock({ dbFile: ':memory:', today: '2026-11-12', ...(apiKey ? { apiKey } : {}) });
   const calls: string[] = [];
   const fetchImpl = async (input: string | URL | Request, init?: RequestInit) => {
     const req = new Request(input, init);
     calls.push(`${req.method} ${new URL(req.url).pathname.replace(SERVICE_PATH, '')}${new URL(req.url).search}`);
-    return ghost.app.fetch(req);
+    return sapMock.app.fetch(req);
   };
-  if (apiKey) process.env.TEST_GHOST_KEY = apiKey;
+  if (apiKey) process.env.TEST_MOCK_KEY = apiKey;
   const adapter = new ODataAdapter(ir, {
-    baseUrl: 'http://ghost.local',
+    baseUrl: 'http://sap-mock.local',
     servicePath: SERVICE_PATH,
-    ...(apiKey ? { apiKeyEnv: 'TEST_GHOST_KEY' } : {}),
+    ...(apiKey ? { apiKeyEnv: 'TEST_MOCK_KEY' } : {}),
     fetch: fetchImpl as typeof fetch,
   });
-  return { adapter, calls, ghost };
+  return { adapter, calls, sapMock };
 }
 
 describe('ODataAdapter.invoke – reads', () => {
@@ -107,8 +107,8 @@ describe('ODataAdapter – writes', () => {
   });
 
   it('runs the Check… function as dry run without writing', async () => {
-    const { adapter, ghost } = setup();
-    const before = ghost.db.countValidities();
+    const { adapter, sapMock } = setup();
+    const before = sapMock.db.countValidities();
     const ok = await adapter.dryRun!(op('inforecord_create_pur_info_recd_prcg_cndn_validity'), input, ctx);
     expect(ok).toMatchObject({ ok: true });
     const bad = await adapter.dryRun!(
@@ -117,6 +117,6 @@ describe('ODataAdapter – writes', () => {
       ctx,
     );
     expect(bad).toMatchObject({ ok: false, message: expect.stringMatching(/Currency USD differs/) });
-    expect(ghost.db.countValidities()).toBe(before);
+    expect(sapMock.db.countValidities()).toBe(before);
   });
 });

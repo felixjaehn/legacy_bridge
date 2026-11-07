@@ -9,15 +9,15 @@ const quiet = { out: () => {}, err: () => {} };
 const stops: Array<() => Promise<void>> = [];
 afterEach(async () => {
   while (stops.length) await stops.pop()!();
-  delete process.env.NECRO_APPROVAL_URL;
+  delete process.env.BRIDGE_APPROVAL_URL;
 });
 
-describe('necro web', () => {
+describe('bridge web', () => {
   it('is registered as a command', () => {
     expect(commands.web?.summary).toMatch(/approval screen/i);
   });
 
-  it('takes the port from --port, then NECRO_APPROVAL_URL, then 4747', () => {
+  it('takes the port from --port, then BRIDGE_APPROVAL_URL, then 4747', () => {
     expect(webPort([], 'http://localhost:4747')).toBe(4747);
     expect(webPort([], 'http://localhost:5050/')).toBe(5050);
     expect(webPort(['--port', '6060'], 'http://localhost:5050')).toBe(6060);
@@ -25,7 +25,7 @@ describe('necro web', () => {
   });
 
   it('serves the approval screen on 127.0.0.1', async () => {
-    process.env.NECRO_HOME = mkdtempSync(join(tmpdir(), 'necro-web-'));
+    process.env.BRIDGE_HOME = mkdtempSync(join(tmpdir(), 'bridge-web-'));
     const w = await startWeb(['--port', '0'], quiet);
     stops.push(w.close);
     const res = await fetch(`http://127.0.0.1:${w.port}/login`);
@@ -34,8 +34,8 @@ describe('necro web', () => {
   });
 
   it('serves the console and the hosted MCP route with --console, still on 127.0.0.1 only', async () => {
-    process.env.NECRO_HOME = mkdtempSync(join(tmpdir(), 'necro-web-'));
-    const root = mkdtempSync(join(tmpdir(), 'necro-console-'));
+    process.env.BRIDGE_HOME = mkdtempSync(join(tmpdir(), 'bridge-web-'));
+    const root = mkdtempSync(join(tmpdir(), 'bridge-console-'));
     const w = await startWeb(['--port', '0', '--console', root], quiet);
     stops.push(w.close);
     const login = await fetch(`http://127.0.0.1:${w.port}/projects`, { redirect: 'manual' });

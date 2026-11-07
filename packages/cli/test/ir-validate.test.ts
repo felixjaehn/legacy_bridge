@@ -9,9 +9,9 @@ function capture(): Io & { lines: string[] } {
   return { lines, out: (l) => lines.push(l), err: (l) => lines.push(l) };
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'necro-cli-'));
+const dir = mkdtempSync(join(tmpdir(), 'bridge-cli-'));
 
-describe('necro ir validate', () => {
+describe('bridge ir validate', () => {
   it('prints a summary for a valid file', async () => {
     const f = join(dir, 'ok.ir.json');
     writeFileSync(

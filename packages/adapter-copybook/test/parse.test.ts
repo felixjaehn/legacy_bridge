@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { effectiveClassification, toToolInputSchema, validateIR, type Field, type TypeRef } from '@necro/ir';
+import { effectiveClassification, toToolInputSchema, validateIR, type Field, type TypeRef } from '@legacy-bridge/ir';
 import { describe, expect, it } from 'vitest';
 import {
   CopybookError,
@@ -22,14 +22,14 @@ const ir = parseCopybook(customerCpy, { systemId: 'customer-master', sourceFile:
 const fieldsOf = (t: TypeRef | undefined): Field[] => (t?.kind === 'object' ? t.fields : []);
 const byName = (fs: Field[]) => Object.fromEntries(fs.map((f) => [f.name, f]));
 
-// Regenerate after an intentional change: NECRO_UPDATE_GOLDEN=1 pnpm vitest run packages/adapter-copybook
+// Regenerate after an intentional change: BRIDGE_UPDATE_GOLDEN=1 pnpm vitest run packages/adapter-copybook
 function golden(file: string, value: unknown) {
   const p = join(here, 'fixtures', file);
-  if (process.env.NECRO_UPDATE_GOLDEN) writeFileSync(p, `${JSON.stringify(value, null, 2)}\n`);
+  if (process.env.BRIDGE_UPDATE_GOLDEN) writeFileSync(p, `${JSON.stringify(value, null, 2)}\n`);
   expect(JSON.parse(JSON.stringify(value))).toEqual(JSON.parse(readFileSync(p, 'utf8')));
 }
 
-describe('copybook → Necro-IR – customer master (golden, Req 1)', () => {
+describe('copybook → Bridge IR – customer master (golden, Req 1)', () => {
   it('matches the golden IR (test/fixtures/customer-master.ir.json)', () => golden('customer-master.ir.json', ir));
 
   it('is valid IR with read-only list/get tools named <system>_<verb>_<object>', () => {

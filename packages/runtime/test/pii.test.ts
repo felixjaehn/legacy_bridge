@@ -1,21 +1,21 @@
 /**
- * PII guard end to end through a generated server (createNecroServerFactory + MCP client): pseudonymised results,
+ * PII guard end to end through a generated server (createBridgeServerFactory + MCP client): pseudonymised results,
  * placeholder resolution only after approval, foreign/unknown/shredded placeholders blocked and audited, nothing clear
- * in the Book of the Dead. Invented master data only.
+ * in the audit log. Invented master data only.
  */
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { NecroIRSchema, type NecroIR, type Operation } from '@necro/ir';
-import { PseudonymSession, type KnownValueSet } from '@necro/pii-guard';
+import { BridgeIRSchema, type BridgeIR, type Operation } from '@legacy-bridge/ir';
+import { PseudonymSession, type KnownValueSet } from '@legacy-bridge/pii-guard';
 import fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  NecroEnvironment,
+  BridgeEnvironment,
   PLACEHOLDER_NOTE,
-  createNecroServerFactory,
+  createBridgeServerFactory,
   type Adapter,
   type Identity,
 } from '../src/index.ts';
@@ -33,7 +33,7 @@ const f = (name: string, sensitivity: string, category?: string, type: unknown =
   ...(category ? { category } : {}),
 });
 
-const ir: NecroIR = NecroIRSchema.parse({
+const ir: BridgeIR = BridgeIRSchema.parse({
   irVersion: '1',
   system: { id: 'hr', kind: 'echo', name: 'Invented HR', sourceHash: 'b'.repeat(64) },
   types: {
@@ -163,7 +163,7 @@ const subjects = (people: Person[]): KnownValueSet[] =>
 
 function setup(o: { people?: Person[]; policies?: string[]; viaAdapterHook?: boolean } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'pii-runtime-'));
-  const env = NecroEnvironment.open({
+  const env = BridgeEnvironment.open({
     home,
     policies: o.policies ?? [POLICIES],
     approvalBaseUrl: 'http://localhost:4747',
@@ -171,7 +171,7 @@ function setup(o: { people?: Person[]; policies?: string[]; viaAdapterHook?: boo
   });
   const people = o.people ?? [];
   const adapter = new HrAdapter(people, undefined, o.viaAdapterHook ? subjects(people) : undefined);
-  const factory = createNecroServerFactory({
+  const factory = createBridgeServerFactory({
     ir,
     adapter,
     env,
@@ -207,7 +207,7 @@ const visible = (results: unknown[]) =>
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '');
 
 /** The chain without hashes, ids and timestamps (hex digits could match a salary by chance). */
-function chainText(env: NecroEnvironment): string {
+function chainText(env: BridgeEnvironment): string {
   return env.book
     .entries()
     .map(({ hash: _h, prevHash: _p, correlationId: _c, ts: _t, descriptionHash: _d, result, approval, ...rest }) =>
@@ -235,7 +235,7 @@ describe('PII guard in a generated server', () => {
 
   async function readAll(factory: ReturnType<typeof setup>['factory']) {
     const client = await connect(factory);
-    return [await client.callTool({ name: 'hr_list_employees', arguments: { necro_intent: 'List the staff' } })];
+    return [await client.callTool({ name: 'hr_list_employees', arguments: { bridge_intent: 'List the staff' } })];
   }
 
   it('PBT (a): no registered or IR-tagged personal value reaches the MCP client (structured, nested, free text)', async () => {
@@ -284,7 +284,7 @@ describe('PII guard in a generated server', () => {
     const { factory, env, adapter } = setup({ people });
     const client = await connect(factory);
     const row = listed(await client.callTool({ name: 'hr_list_employees', arguments: {} }))[0]!;
-    const args = { iban: row.iban, name: row.name, amount: 100, necro_intent: `Pay ${String(row.name)}` };
+    const args = { iban: row.iban, name: row.name, amount: 100, bridge_intent: `Pay ${String(row.name)}` };
 
     const pending = await client.callTool({ name: 'hr_pay_employee', arguments: args });
     expect(text(pending)).toMatch(/second person must approve/);
@@ -300,12 +300,12 @@ describe('PII guard in a generated server', () => {
     });
 
     // Retrying without approval does not execute.
-    const again = await client.callTool({ name: 'hr_pay_employee', arguments: { ...args, necro_approval_id: id } });
+    const again = await client.callTool({ name: 'hr_pay_employee', arguments: { ...args, bridge_approval_id: id } });
     expect(text(again)).toMatch(/Not executed yet/);
     expect(adapter.paid).toHaveLength(0);
 
     env.approvals.decide(id, { approver: 'bob', verdict: 'approve' });
-    const done = await client.callTool({ name: 'hr_pay_employee', arguments: { ...args, necro_approval_id: id } });
+    const done = await client.callTool({ name: 'hr_pay_employee', arguments: { ...args, bridge_approval_id: id } });
     expect(text(done)).toMatch(/Document number: PAY-1/);
     expect(adapter.paid).toEqual([{ iban: people[0]!.iban, name: people[0]!.name, amount: 100 }]);
     expect(text(done)).not.toContain(people[0]!.iban); // the echo in the result is pseudonymised again
@@ -353,7 +353,7 @@ describe('PII guard in a generated server', () => {
     env.piiGuard.shred('emp-0');
     const r = await client.callTool({
       name: 'hr_pay_employee',
-      arguments: { iban: row.iban, name: row.name, amount: 5, necro_approval_id: id },
+      arguments: { iban: row.iban, name: row.name, amount: 5, bridge_approval_id: id },
     });
     expect(text(r)).toMatch(/erased \(crypto-shredded\)/);
     expect(adapter.paid).toHaveLength(0);
@@ -375,7 +375,7 @@ describe('PII guard in a generated server', () => {
     expect(readFileSync(join(env.paths.approvals, `${approvalIdOf(r)}.json`), 'utf8')).not.toContain(people[0]!.iban);
   });
 
-  it('PBT (d): the Book of the Dead never contains a registered clear value after random read/write sequences', async () => {
+  it('PBT (d): the audit log never contains a registered clear value after random read/write sequences', async () => {
     const step = fc.constantFrom('list', 'pay-placeholder', 'pay-clear', 'approve', 'retry', 'public');
     await fc.assert(
       fc.asyncProperty(peopleArb, fc.array(step, { minLength: 1, maxLength: 8 }), async (people, steps) => {
@@ -390,7 +390,7 @@ describe('PII guard in a generated server', () => {
             const p = people[0]!;
             const args =
               s === 'pay-clear' || !row
-                ? { iban: p.iban, name: p.name, amount: p.salary, necro_intent: `Pay ${p.name} ${p.iban} ${p.email}` }
+                ? { iban: p.iban, name: p.name, amount: p.salary, bridge_intent: `Pay ${p.name} ${p.iban} ${p.email}` }
                 : { iban: row.iban, name: row.name, amount: 1 };
             const r = await client.callTool({ name: 'hr_pay_employee', arguments: args });
             const m = /approval id: ([0-9a-f-]{36})/.exec(text(r));
@@ -400,7 +400,7 @@ describe('PII guard in a generated server', () => {
             env.approvals.decide(pending, { approver: 'bob', verdict: 'approve' });
           if (s === 'retry' && pending) {
             const a = env.approvals.get(pending)!;
-            await client.callTool({ name: 'hr_pay_employee', arguments: { ...a.params, necro_approval_id: pending } });
+            await client.callTool({ name: 'hr_pay_employee', arguments: { ...a.params, bridge_approval_id: pending } });
           }
         }
         const chain = chainText(env);

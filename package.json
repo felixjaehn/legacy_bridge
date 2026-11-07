@@ -1,5 +1,5 @@
 {
-  "name": "necro-bridge",
+  "name": "legacy-bridge",
   "version": "0.1.0",
   "private": true,
   "description": "Turn legacy interface descriptions (OData, WSDL, RFC/BAPI, COBOL copybooks) into guarded, audited MCP servers.",
@@ -10,7 +10,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "necro": "tsx packages/cli/src/bin.ts",
+    "bridge": "tsx packages/cli/src/bin.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test -c packages/web",
@@ -20,19 +20,19 @@
     "format:check": "prettier --check .",
     "guard": "tsx scripts/submission-guard.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm guard",
-    "summon:setup": "tsx scripts/setup.ts",
+    "bootstrap": "tsx scripts/setup.ts",
     "web": "tsx packages/cli/src/bin.ts web",
-    "demo:price-ghost": "pnpm --filter @necro/price-ghost demo"
+    "demo:procurement": "pnpm --filter @legacy-bridge/procurement demo"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@necro/adapters": "workspace:*",
-    "@necro/book-of-the-dead": "workspace:*",
-    "@necro/cobol-batch": "workspace:*",
-    "@necro/ghost-sap": "workspace:*",
-    "@necro/haunted-post": "workspace:*",
-    "@necro/ir": "workspace:*",
-    "@necro/runtime": "workspace:*",
+    "@legacy-bridge/adapters": "workspace:*",
+    "@legacy-bridge/audit-log": "workspace:*",
+    "@legacy-bridge/cobol-batch": "workspace:*",
+    "@legacy-bridge/sap-mock": "workspace:*",
+    "@legacy-bridge/parcel-tracking": "workspace:*",
+    "@legacy-bridge/ir": "workspace:*",
+    "@legacy-bridge/runtime": "workspace:*",
     "@types/node": "^22.10.0",
     "eslint": "^10.14.0",
     "fast-check": "^4.10.2",

@@ -1,4 +1,4 @@
-import type { Approval, ApprovalStore } from '@necro/gatekeeper';
+import type { Approval, ApprovalStore } from '@legacy-bridge/gatekeeper';
 import type { DemoUser } from './users.ts';
 import { isSensitiveParam } from './sensitive.ts';
 import { changeSummary, checkCorrections, deviationOf, parseFormValue } from './view.ts';
@@ -42,7 +42,7 @@ export function correctionsFromForm(
 }
 
 /**
- * Validates a human decision and hands it to the ApprovalStore, which writes it to the Book of the Dead.
+ * Validates a human decision and hands it to the ApprovalStore, which writes it to the audit log.
  * The approver is always the logged-in user, never a value from the request body. Without `protect`, corrections of
  * sensitive fields are refused.
  */
@@ -109,7 +109,7 @@ export function decideApproval(
     });
     return { ok: true, approval };
   } catch (e) {
-    // Store rules (self-approval, four eyes, state) are re-checked there; a Book of the Dead failure blocks the decision.
+    // Store rules (self-approval, four eyes, state) are re-checked there; an audit log failure blocks the decision.
     const message = (e as Error).message;
     const status = /own request|different person/.test(message) ? 403 : /already|expired/.test(message) ? 409 : 500;
     return fail(status, `Decision not recorded: ${message}`);

@@ -12,17 +12,17 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client, InMemoryTransport, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { BookOfTheDead, canonicalJson, generateAnchorKey, hashEntry, type Entry } from '@necro/book-of-the-dead';
-import type { GateResult, Principal } from '@necro/gatekeeper';
-import { CONFIRMED_FILE, PROPOSAL_FILE, confirmField, confirmOperation, summon } from '@necro/generator';
+import { AuditLog, canonicalJson, generateAnchorKey, hashEntry, type Entry } from '@legacy-bridge/audit-log';
+import type { GateResult, Principal } from '@legacy-bridge/gatekeeper';
+import { CONFIRMED_FILE, PROPOSAL_FILE, confirmField, confirmOperation, generate } from '@legacy-bridge/generator';
 import {
   TokenRegistry,
   createHttpFetch,
-  createNecroServerFactory,
+  createBridgeServerFactory,
   createOperationRunner,
   type Identity,
-} from '@necro/runtime';
-import { createApprovalApp } from '@necro/web';
+} from '@legacy-bridge/runtime';
+import { createApprovalApp } from '@legacy-bridge/web';
 import fc from 'fast-check';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { decide, login } from '../../web/test/helpers.ts';
@@ -85,7 +85,7 @@ const text = (r: unknown) =>
 const auditId = (r: unknown) => /\[audit ([0-9a-f-]{36})\]/.exec(text(r))?.[1];
 
 async function inMemoryClient(h: Harness, identity: Identity) {
-  const factory = createNecroServerFactory({ ir: IR, adapter: h.adapter, env: h.env });
+  const factory = createBridgeServerFactory({ ir: IR, adapter: h.adapter, env: h.env });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const server = factory(identity);
   await server.connect(serverSide);
@@ -135,7 +135,7 @@ describe('A1 every call path writes intent + outcome with one correlation id and
     const client = await inMemoryClient(h, { principal: alice });
     const r = await client.callTool({
       name: LIST,
-      arguments: { necro_intent: `Find the account that pays to ${HOLDERS[0]!.iban}` },
+      arguments: { bridge_intent: `Find the account that pays to ${HOLDERS[0]!.iban}` },
     });
     expect(r.isError ?? false, text(r)).toBe(false);
     expectNoClearValues(text(r));
@@ -168,10 +168,10 @@ describe('A1 every call path writes intent + outcome with one correlation id and
   it('MCP over HTTP: the token holder is the principal; a token for another audience is refused before any entry or adapter call', async () => {
     const h = harness();
     const tokens = new TokenRegistry(join(h.home, 'tokens.json'));
-    const good = tokens.issue({ audience: 'necro:ledger', principal: 'alice', groups: alice.groups, label: 'agent' });
-    const foreign = tokens.issue({ audience: 'necro:other', principal: 'alice', groups: alice.groups, label: 'x' });
-    const factory = createNecroServerFactory({ ir: IR, adapter: h.adapter, env: h.env });
-    const fetchImpl = createHttpFetch({ factory, tokens, audience: 'necro:ledger' });
+    const good = tokens.issue({ audience: 'bridge:ledger', principal: 'alice', groups: alice.groups, label: 'agent' });
+    const foreign = tokens.issue({ audience: 'bridge:other', principal: 'alice', groups: alice.groups, label: 'x' });
+    const factory = createBridgeServerFactory({ ir: IR, adapter: h.adapter, env: h.env });
+    const fetchImpl = createHttpFetch({ factory, tokens, audience: 'bridge:ledger' });
     closers.push(() => fetchImpl.close());
 
     const refused = await fetchImpl(
@@ -216,7 +216,7 @@ describe('A1 every call path writes intent + outcome with one correlation id and
       }
     }
     const adapter = new Broken();
-    const factory = createNecroServerFactory({ ir: IR, adapter, env: h.env });
+    const factory = createBridgeServerFactory({ ir: IR, adapter, env: h.env });
     const handler = createMcpHandler(() => factory({ principal: alice }));
     closers.push(() => handler.close());
     const client = await httpClient((r) => handler.fetch(r));
@@ -314,10 +314,10 @@ describe('A2 writes: approval by a different person, one correlation id from req
 });
 
 describe('A3 kill switch and rate limit are decisions on the record', () => {
-  it('an exorcised tool is blocked for reads; the global switch blocks writes while reads keep working', async () => {
+  it('a blocked tool is blocked for reads; the global switch blocks writes while reads keep working', async () => {
     const h = harness();
     const run = runner(h);
-    h.env.killSwitch.exorcise(LIST);
+    h.env.killSwitch.block(LIST);
     const killed = await run(LIST, {});
     assertAudited(h.env, killed.correlationId, {
       decisions: ['deny'],
@@ -445,14 +445,14 @@ describe('A5 reveals and confirmations are events written before anything happen
     const root = mkdtempSync(join(tmpdir(), 'audit-enrich-'));
     const file = join(root, 'contacts.edmx');
     cpSync(join(here, '../../adapter-odata/test/fixtures/contacts-v2.edmx'), file);
-    const { dir, ir } = summon(file, { cwd: root, outDir: join(root, 'generated'), systemId: 'contacts' });
+    const { dir, ir } = generate(file, { cwd: root, outDir: join(root, 'generated'), systemId: 'contacts' });
     const GET = 'Contacts.get';
     writeFileSync(
       join(dir, PROPOSAL_FILE),
       JSON.stringify({
         system: ir.system.id,
         sourceHash: ir.system.sourceHash,
-        proposedBy: 'archaeologist',
+        proposedBy: 'interface-analyst',
         operations: [{ id: GET, classification: 'read', fields: [{ path: 'output.Remark', sensitivity: 'personal' }] }],
       }),
     );
@@ -462,14 +462,14 @@ describe('A5 reveals and confirmations are events written before anything happen
     h.failAppend = () => true;
     expect(() =>
       confirmOperation(dir, { id: GET, classification: 'read', confirmedBy: 'bob' }, { book: h.env.book }),
-    ).toThrow(/Book of the Dead/);
+    ).toThrow(/Audit log/);
     expect(() =>
       confirmField(
         dir,
         { operation: GET, path: 'output.Remark', sensitivity: 'internal', confirmedBy: 'bob' },
         { book: h.env.book },
       ),
-    ).toThrow(/Book of the Dead/);
+    ).toThrow(/Audit log/);
     expect(readFileSync(join(dir, 'ir.json'), 'utf8')).toBe(irBefore);
     expect(existsSync(join(dir, CONFIRMED_FILE))).toBe(false);
 
@@ -584,7 +584,7 @@ describe('A6 fail-closed (no log entry, no action)', () => {
     const h = harness();
     h.failAppend = (_n, input) => input.kind === 'intent';
     const r = await runner(h)(LIST, {});
-    expect(r).toMatchObject({ status: 'error', message: expect.stringMatching(/^Call refused: Book of the Dead/) });
+    expect(r).toMatchObject({ status: 'error', message: expect.stringMatching(/^Call refused: Audit log/) });
     expect(h.adapter.invocations).toHaveLength(0);
 
     h.failAppend = (_n, input) => input.kind === 'outcome';
@@ -663,7 +663,7 @@ describe('A7 tampering is found at the first broken entry; anchors catch replace
     const dir = mkdtempSync(join(tmpdir(), 'audit-tamper-'));
     cpSync(join(base.dir, 'anchors.jsonl'), join(dir, 'anchors.jsonl'));
     writeFileSync(join(dir, 'chain.jsonl'), lines.join('\n') + '\n');
-    return BookOfTheDead.open(dir, { readOnly: true }).verify({ publicKey: key.publicKey });
+    return AuditLog.open(dir, { readOnly: true }).verify({ publicKey: key.publicKey });
   }
 
   const kindArb = fc.constantFrom('modify', 'modify-and-rehash', 'delete', 'swap');

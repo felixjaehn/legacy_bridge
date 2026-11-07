@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { all, checkHtml, parseHtml, textContent } from '@necro/ui-kit';
+import { all, checkHtml, parseHtml, textContent } from '@legacy-bridge/ui-kit';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { csvCell, evidenceSource, renderPdf } from '../src/index.ts';
@@ -144,7 +144,7 @@ describe('auditor view – exports (task 12)', () => {
     const res = await s.app.request(`${BASE}/audit/export.csv?person=mallory`, { headers: { cookie: s.erin.cookie } });
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/csv');
-    expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="necro-audit-.*\.csv"$/);
+    expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="bridge-audit-.*\.csv"$/);
     const rows = (await res.text()).trimEnd().split('\r\n');
     expect(rows[0]).toMatch(/^"seq","ts","correlationId","kind","principal"/);
     const body = rows.slice(1);

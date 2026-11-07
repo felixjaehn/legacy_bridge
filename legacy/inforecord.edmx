@@ -3,7 +3,7 @@
   Self-authored OData V2 description of a purchasing info record service, modelled on the public shape of
   API_INFORECORD_PROCESS_SRV (entity and property names only). This is NOT SAP's original $metadata.
   The quantity scale entity (A_PurInfoRecdPrcgCndnScale) and the organization/plant parameters of the check function
-  are invented for the Ghost SAP mock.
+  are invented for the SAP mock.
   Use scripts/fetch-sap-metadata.ts to download the original with your own API key (kept out of git).
 -->
 <edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"

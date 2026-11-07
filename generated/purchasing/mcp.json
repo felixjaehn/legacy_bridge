@@ -1,12 +1,12 @@
 {
   "mcpServers": {
-    "necro-purchasing": {
+    "bridge-purchasing": {
       "command": "npx",
-      "args": ["tsx", "packages/cli/src/bin.ts", "haunt", "generated/purchasing"],
+      "args": ["tsx", "packages/cli/src/bin.ts", "serve", "generated/purchasing"],
       "env": {
-        "NECRO_PRINCIPAL": "alice",
-        "NECRO_GROUPS": "purchasing-writers",
-        "NECRO_APPROVAL_URL": "http://localhost:4747"
+        "BRIDGE_PRINCIPAL": "alice",
+        "BRIDGE_GROUPS": "purchasing-writers",
+        "BRIDGE_APPROVAL_URL": "http://localhost:4747"
       },
       "disabled": false
     }

@@ -9,9 +9,9 @@ if ! docker info >/dev/null 2>&1; then
   exit 2
 fi
 
-docker build -t necro-cobol-batch .
+docker build -t bridge-cobol-batch .
 mkdir -p .out
-docker run --rm -v "$PWD/.out:/out" necro-cobol-batch
+docker run --rm -v "$PWD/.out:/out" bridge-cobol-batch
 
 if cmp -s .out/CUSTMAST.DAT data/CUSTMAST.DAT; then
   echo "GnuCOBOL output is byte-identical to data/CUSTMAST.DAT."

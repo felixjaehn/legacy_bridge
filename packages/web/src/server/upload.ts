@@ -74,7 +74,7 @@ export function validateTargetSettings(
     if (url.username || url.password)
       return {
         ok: false,
-        message: 'Do not put credentials into the URL. Name an environment variable in necro.config.json instead.',
+        message: 'Do not put credentials into the URL. Name an environment variable in bridge.config.json instead.',
       };
     if (!allowedHosts.includes(url.hostname.toLowerCase()))
       return {

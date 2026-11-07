@@ -35,7 +35,7 @@ export function permitCandidates(policyTexts: string[]): Candidate[] {
     const sorted = [...new Set(ids)].sort();
     out.set(`G:${sorted.join('\u0000')}`, {
       label: sorted.map((g) => `Group::"${g}"`).join(' + '),
-      principal: { id: 'necro-probe-member', groups: sorted },
+      principal: { id: 'bridge-probe-member', groups: sorted },
     });
   };
   policyTexts.forEach((text, n) => {
@@ -43,7 +43,7 @@ export function permitCandidates(policyTexts: string[]): Candidate[] {
       const b = body(p);
       if (!PERMIT.test(b)) continue;
       if (UNCONSTRAINED_HEAD.test(b))
-        out.set('*', { label: 'any principal', principal: { id: 'necro-probe-anyone', groups: [] } });
+        out.set('*', { label: 'any principal', principal: { id: 'bridge-probe-anyone', groups: [] } });
       const groups: string[] = [];
       for (const [, type, id] of b.matchAll(LITERAL)) {
         if (type === 'Group') {
@@ -62,7 +62,7 @@ function bestCaseContext(action: PolicyAction): GateContext {
   if (action === 'read' || action === 'readSensitive' || action === 'revealSensitive')
     return PolicyEngine.emptyContext();
   return {
-    approval: { status: 'approved', approver: 'necro-probe-approver-1', secondApprover: 'necro-probe-approver-2' },
+    approval: { status: 'approved', approver: 'bridge-probe-approver-1', secondApprover: 'bridge-probe-approver-2' },
     requiresSecondApproval: false,
     toolKilled: false,
     writesKilled: false,

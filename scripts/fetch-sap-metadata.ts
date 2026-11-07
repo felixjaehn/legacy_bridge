@@ -33,4 +33,4 @@ const dir = join(repoRoot(), 'legacy', 'sap-original');
 mkdirSync(dir, { recursive: true });
 const file = join(dir, `${service}.edmx`);
 writeFileSync(file, await res.text());
-console.log(`✔ saved ${file} (gitignored). Try: pnpm necro summon ${file} --system inforecord --dry`);
+console.log(`✔ saved ${file} (gitignored). Try: pnpm bridge generate ${file} --system inforecord --dry`);

@@ -1,9 +1,9 @@
 /**
- * ABAP data types of RFC parameters and the codec between Necro-IR values (what agents see) and RFC values
+ * ABAP data types of RFC parameters and the codec between Bridge IR values (what agents see) and RFC values
  * (what the transport sends). Dates travel as YYYYMMDD, times as HHMMSS, flags as 'X' / '', packed numbers as
  * decimal strings with exactly `decimals` places.
  */
-import type { TypeRef } from '@necro/ir';
+import type { TypeRef } from '@legacy-bridge/ir';
 
 export const ELEMENTARY = [
   'CHAR',

@@ -1,4 +1,4 @@
-// Necro-Bridge base policies.
+// Legacy Bridge base policies.
 // Always loaded for every system. App policies can add permits but cannot remove these forbids,
 // because in Cedar a matching forbid always wins over any permit.
 

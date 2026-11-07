@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createGhostRfc } from '@necro/ghost-sap/rfc';
+import { createSapMockRfc } from '@legacy-bridge/sap-mock/rfc';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { canonicalDecimal, fromAbap, parseRfcSignature, RfcAdapter, toAbap, type AbapType } from '../src/index.ts';
@@ -18,7 +18,7 @@ const order = (overrides: Record<string, unknown> = {}) => ({
 const approved = { principal: 'alice', approval: { id: 'apr-1', approver: 'bob' } };
 
 function setup() {
-  const sap = createGhostRfc({ today: () => '20261106' });
+  const sap = createSapMockRfc({ today: () => '20261106' });
   return { sap, adapter: new RfcAdapter(ir, { transport: sap.transport }) };
 }
 
@@ -38,7 +38,7 @@ describe('RfcAdapter reads (Req 2)', () => {
     await expect(
       adapter.invoke(op('BAPI_PO_GETDETAIL1'), { PURCHASEORDER: '4500000999' }, { principal: 'alice' }),
     ).rejects.toThrow(
-      /rejected BAPI_PO_GETDETAIL1: Purchase order 4500000999 does not exist\. \(ZGHOST 019\)\. Check the input/,
+      /rejected BAPI_PO_GETDETAIL1: Purchase order 4500000999 does not exist\. \(ZDEMO 019\)\. Check the input/,
     );
   });
 
@@ -52,7 +52,7 @@ describe('RfcAdapter reads (Req 2)', () => {
 });
 
 describe('RfcAdapter writes: TESTRUN, commit gate, RETURN (Req 3)', () => {
-  it('a dry run sets TESTRUN, rolls back and never mutates Ghost SAP', async () => {
+  it('a dry run sets TESTRUN, rolls back and never mutates the SAP mock', async () => {
     const { sap, adapter } = setup();
     const before = sap.snapshot();
     const r = await adapter.dryRun(op('BAPI_PO_CREATE1'), order(), { principal: 'alice' });
@@ -68,7 +68,7 @@ describe('RfcAdapter writes: TESTRUN, commit gate, RETURN (Req 3)', () => {
     ]);
   });
 
-  it('PBT: TESTRUN never mutates Ghost SAP, whatever the order looks like', async () => {
+  it('PBT: TESTRUN never mutates the SAP mock, whatever the order looks like', async () => {
     const item = fc.record({
       MATERIAL: fc.constantFrom('RM-1000', 'RM-1001', 'RM-2000', 'NOPE'),
       QUANTITY: fc.constantFrom('0', '1', '250.5', '-3'),
@@ -171,8 +171,8 @@ describe('RfcAdapter writes: TESTRUN, commit gate, RETURN (Req 3)', () => {
     );
   });
 
-  it('loads the Ghost SAP transport module by name, like necro.config.json does', async () => {
-    const adapter = new RfcAdapter(ir, { transportModule: '@necro/ghost-sap/rfc', baseDir: here });
+  it('loads the SAP mock transport module by name, like bridge.config.json does', async () => {
+    const adapter = new RfcAdapter(ir, { transportModule: '@legacy-bridge/sap-mock/rfc', baseDir: here });
     const r = await adapter.invoke(op('BAPI_INFORECORD_GETLIST'), { MAX_ROWS: 1 }, { principal: 'a' });
     expect((r.data as { INFORECORD_GENERAL: unknown[] }).INFORECORD_GENERAL).toHaveLength(1);
   });

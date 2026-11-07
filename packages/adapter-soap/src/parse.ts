@@ -1,20 +1,20 @@
 /**
- * WSDL 1.1 (SOAP 1.1, document/literal) with embedded XSD → Necro-IR.
+ * WSDL 1.1 (SOAP 1.1, document/literal) with embedded XSD → Bridge IR.
  * See .kiro/specs/wsdl-adapter/requirements.md (Requirement 1).
  */
 import { XMLParser } from 'fast-xml-parser';
 import {
   inferredSemantics,
-  NecroIRSchema,
+  BridgeIRSchema,
   sha256,
   type Classification,
   type Field,
-  type NecroIR,
+  type BridgeIR,
   type Operation,
   type Sensitivity,
   type TypeRef,
   SENSITIVITIES,
-} from '@necro/ir';
+} from '@legacy-bridge/ir';
 
 export const XSD_NS = 'http://www.w3.org/2001/XMLSchema';
 export const WSDL_NS = 'http://schemas.xmlsoap.org/wsdl/';
@@ -114,13 +114,13 @@ function qname(value: string, scope: Node): QName {
   const ns = nsOf(scope)[prefix];
   if (ns === undefined && prefix)
     throw new Error(
-      `The WSDL uses the prefix "${prefix}" in "${value}" without declaring it (xmlns:${prefix}). Fix the description and run necro summon again.`,
+      `The WSDL uses the prefix "${prefix}" in "${value}" without declaring it (xmlns:${prefix}). Fix the description and run bridge generate again.`,
     );
   return { ns: ns ?? '', local };
 }
 
 export interface ParseOptions {
-  /** Short system id (directory name and tool-name prefix), e.g. "haunted-post". Derived from the WSDL name if omitted. */
+  /** Short system id (directory name and tool-name prefix), e.g. "parcel-tracking". Derived from the WSDL name if omitted. */
   systemId?: string;
   sourceFile?: string;
 }
@@ -134,7 +134,7 @@ export function snake(name: string): string {
     .toLowerCase();
 }
 
-/** "HauntedPost" → "haunted_post"; "TrackingService" → "tracking". */
+/** "ParcelTracking" → "parcel_tracking"; "TrackingService" → "tracking". */
 export function deriveSystemId(name: string): string {
   const id = snake(name.replace(/(Service|Soap|Port|WS)$/i, '')) || 'soap_service';
   return (/^[a-z]/.test(id) ? id : `s_${id}`).slice(0, 40);
@@ -368,7 +368,9 @@ class Xsd {
     const decl = ref ? this.element(qname(ref, e)) : { node: e, schema };
     const name = attr(decl.node, 'name');
     if (!name)
-      throw new Error('The schema contains an element without a name. Fix the description and run necro summon again.');
+      throw new Error(
+        'The schema contains an element without a name. Fix the description and run bridge generate again.',
+      );
     if (FORBIDDEN_NAMES.has(name))
       throw new Error(`The element name "${name}" is not allowed. Rename it in the description.`);
     const r = this.elementType(decl.node, decl.schema);
@@ -407,8 +409,8 @@ const title = (name: string) =>
     .replace(/_/g, ' ')
     .replace(/^./, (c) => c.toUpperCase());
 
-/** Parses a WSDL 1.1 document into Necro-IR. Throws a plain-English error for unsupported styles. */
-export function parseWsdl(xml: string, opts: ParseOptions = {}): NecroIR {
+/** Parses a WSDL 1.1 document into Bridge IR. Throws a plain-English error for unsupported styles. */
+export function parseWsdl(xml: string, opts: ParseOptions = {}): BridgeIR {
   let raw: Record<string, unknown>;
   try {
     raw = rawParser.parse(xml) as Record<string, unknown>;
@@ -441,7 +443,7 @@ export function parseWsdl(xml: string, opts: ParseOptions = {}): NecroIR {
   if (!soapBindings.length) {
     if (bindings.some((b) => b['soap12:binding']))
       throw new Error(
-        'This WSDL only offers SOAP 1.2 bindings. Necro-Bridge speaks SOAP 1.1; ask the system owners for the SOAP 1.1 port.',
+        'This WSDL only offers SOAP 1.2 bindings. Legacy Bridge speaks SOAP 1.1; ask the system owners for the SOAP 1.1 port.',
       );
     throw new Error('This WSDL has no SOAP 1.1 binding (soap:binding). HTTP or MIME bindings are not supported.');
   }
@@ -485,7 +487,7 @@ export function parseWsdl(xml: string, opts: ParseOptions = {}): NecroIR {
       );
       if (style !== 'document' || uses.includes('encoded'))
         throw new Error(
-          `Operation ${opName} uses ${style === 'document' ? 'SOAP encoding' : `${style} style`}. Necro-Bridge supports document/literal only; ask the system owners for a document/literal WSDL.`,
+          `Operation ${opName} uses ${style === 'document' ? 'SOAP encoding' : `${style} style`}. Legacy Bridge supports document/literal only; ask the system owners for a document/literal WSDL.`,
         );
       const pop = arr<Node>(portType.operation).find((o) => attr(o, 'name') === opName);
       if (!pop) throw new Error(`Operation ${opName} is in the binding but not in portType ${attr(portType, 'name')}.`);
@@ -567,7 +569,7 @@ export function parseWsdl(xml: string, opts: ParseOptions = {}): NecroIR {
   }
 
   const documentation = oneLine(text(defs.documentation));
-  return NecroIRSchema.parse({
+  return BridgeIRSchema.parse({
     irVersion: '1',
     system: {
       id: systemId,

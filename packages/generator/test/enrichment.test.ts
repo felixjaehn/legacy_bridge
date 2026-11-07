@@ -2,8 +2,8 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BookOfTheDead } from '@necro/book-of-the-dead';
-import { effectiveClassification, type NecroIR } from '@necro/ir';
+import { AuditLog } from '@legacy-bridge/audit-log';
+import { effectiveClassification, type BridgeIR } from '@legacy-bridge/ir';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -15,7 +15,7 @@ import {
   parseProposal,
   renderDerived,
   reviewRows,
-  summon,
+  generate,
 } from '../src/index.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -25,28 +25,28 @@ const CLOSE = 'close_complaint';
 function workspace() {
   const root = mkdtempSync(join(tmpdir(), 'enrich-'));
   cpSync(complaints, join(root, 'complaints.edmx'));
-  const book = BookOfTheDead.open(join(root, '.necro', 'book-of-the-dead'));
+  const book = AuditLog.open(join(root, '.bridge', 'audit-log'));
   const file = join(root, 'complaints.edmx');
-  const r = summon(file, { cwd: root, outDir: join(root, 'generated'), systemId: 'complaints', book });
+  const r = generate(file, { cwd: root, outDir: join(root, 'generated'), systemId: 'complaints', book });
   const unknown = r.ir.operations.find((o) => o.classificationSource === 'unknown')!;
   return { root, book, file, dir: r.dir, ir: r.ir, unknown };
 }
 
-const readIr = (dir: string) => JSON.parse(readFileSync(join(dir, 'ir.json'), 'utf8')) as NecroIR;
+const readIr = (dir: string) => JSON.parse(readFileSync(join(dir, 'ir.json'), 'utf8')) as BridgeIR;
 
-function propose(dir: string, ir: NecroIR, entries: Array<Record<string, unknown>>) {
+function propose(dir: string, ir: BridgeIR, entries: Array<Record<string, unknown>>) {
   writeFileSync(
     join(dir, PROPOSAL_FILE),
     JSON.stringify({
       system: ir.system.id,
       sourceHash: ir.system.sourceHash,
-      proposedBy: 'archaeologist',
+      proposedBy: 'interface-analyst',
       operations: entries,
     }),
   );
 }
 
-describe('enrichment (Archaeologist proposes, a human confirms)', () => {
+describe('enrichment (Interface Analyst proposes, a human confirms)', () => {
   it('an unconfirmed operation stays critical even when the agent proposes read', () => {
     const { dir, ir, unknown } = workspace();
     expect(unknown.toolName).toContain(CLOSE);
@@ -105,7 +105,7 @@ describe('enrichment (Archaeologist proposes, a human confirms)', () => {
   it('agents cannot confirm, and accepting needs a proposal or an explicit class', () => {
     const { dir, ir, unknown } = workspace();
     propose(dir, ir, [{ id: unknown.id, classification: 'write' }]);
-    expect(() => confirmOperation(dir, { id: unknown.id, confirmedBy: 'archaeologist' })).toThrow(/is an agent/);
+    expect(() => confirmOperation(dir, { id: unknown.id, confirmedBy: 'interface-analyst' })).toThrow(/is an agent/);
     expect(() => confirmOperation(dir, { id: unknown.id, confirmedBy: '  ' })).toThrow(/Say who confirms/);
     const other = ir.operations.find((o) => o.id !== unknown.id)!;
     expect(() => confirmOperation(dir, { id: other.id, confirmedBy: 'bob' })).toThrow(/no proposed classification/);
@@ -116,13 +116,13 @@ describe('enrichment (Archaeologist proposes, a human confirms)', () => {
     expect(confirmOperation(dir, { id: unknown.id, confirmedBy: 'bob' }).confirmation.classification).toBe('write');
   });
 
-  it('confirmations survive a re-summon, but not a change of the operation itself', () => {
+  it('confirmations survive a regenerate, but not a change of the operation itself', () => {
     const { dir, ir, unknown, root, file, book } = workspace();
     confirmOperation(dir, { id: unknown.id, classification: 'write', confirmedBy: 'carol' });
-    const again = summon(file, { cwd: root, outDir: join(root, 'generated'), systemId: 'complaints', book });
+    const again = generate(file, { cwd: root, outDir: join(root, 'generated'), systemId: 'complaints', book });
     expect(again.ir.operations.find((o) => o.id === unknown.id)?.classificationSource).toBe('confirmed');
     // same id, different shape (one more input field) => the old confirmation is stale => critical again
-    const changed: NecroIR = {
+    const changed: BridgeIR = {
       ...ir,
       operations: ir.operations.map((o) =>
         o.id === unknown.id

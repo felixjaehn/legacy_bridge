@@ -3,9 +3,9 @@ import { AA_NORMAL, contrastRatio } from './contrast.ts';
 /**
  * Design tokens. Two modes:
  * - `audit`: serious, light, neutral. Used by the approval screen and the auditor view (auditors must trust it).
- * - `spooky`: subtle dark theme for demo surfaces (landing pages, the Séance dashboard). No effect on meaning.
+ * - `dark`: subtle dark theme for demo surfaces (landing pages, the Crew app dashboard). No effect on meaning.
  */
-export type Mode = 'audit' | 'spooky';
+export type Mode = 'audit' | 'dark';
 
 export interface ColorTokens {
   bg: string;
@@ -74,8 +74,8 @@ export const TOKENS: Record<Mode, Tokens> = {
     space: SPACE,
     radius: '4px',
   },
-  spooky: {
-    mode: 'spooky',
+  dark: {
+    mode: 'dark',
     color: {
       bg: '#14121a',
       panel: '#1e1b27',
@@ -171,10 +171,10 @@ export function tokenVariables(t: Tokens): string {
   return vars.join(';');
 }
 
-/** `:root` defaults to audit mode; `[data-mode="spooky"]` switches the theme. */
+/** `:root` defaults to audit mode; `[data-mode="dark"]` switches the theme. */
 export function tokensCss(tokens: Record<Mode, Tokens> = TOKENS): string {
   return [
     `:root, [data-mode="audit"] { color-scheme: light; ${tokenVariables(tokens.audit)}; }`,
-    `[data-mode="spooky"] { color-scheme: dark; ${tokenVariables(tokens.spooky)}; }`,
+    `[data-mode="dark"] { color-scheme: dark; ${tokenVariables(tokens.dark)}; }`,
   ].join('\n');
 }

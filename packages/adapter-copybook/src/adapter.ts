@@ -6,17 +6,17 @@
  */
 import { readFileSync } from 'node:fs';
 import { basename, isAbsolute, resolve } from 'node:path';
-import type { DataCategory, Field, NecroIR, Operation, TypeRef } from '@necro/ir';
+import type { DataCategory, Field, BridgeIR, Operation, TypeRef } from '@legacy-bridge/ir';
 import { appendAtomically, batchProblemMessage, prepareBatch, stampRecord } from './batch.ts';
 import { CodecError, decodeText, ENCODINGS, type Encoding } from './charset.ts';
 import { decodeRecord, decodeTopField, type RecordLayout } from './codec.ts';
 import type { BatchInputBinding } from './parse.ts';
 
-/** Batch-input settings in necro.config.json (adapter.batchInput). copybook/keyField/stamp are read by `summon`. */
+/** Batch-input settings in bridge.config.json (adapter.batchInput). copybook/keyField/stamp are read by `generate`. */
 export interface BatchInputConfig {
   /** The fixed-length batch-input file the change records are appended to (relative to the server directory). */
   file: string;
-  /** Change-record copybook, relative to the server directory (used by `necro summon`). */
+  /** Change-record copybook, relative to the server directory (used by `bridge generate`). */
   copybook?: string;
   keyField?: string;
   stamp?: { approvalId?: string; correlationId?: string };
@@ -78,14 +78,14 @@ function decodeCursor(c: unknown): number {
 
 export class CopybookFileAdapter {
   constructor(
-    private readonly ir: NecroIR,
+    private readonly ir: BridgeIR,
     private readonly cfg: CopybookAdapterConfig = {},
   ) {
     if (cfg.encoding !== undefined && !ENCODINGS.includes(cfg.encoding))
       throw new Error(`adapter.encoding "${String(cfg.encoding)}" is unknown. Use "ebcdic" or "ascii".`);
   }
 
-  describe(): NecroIR {
+  describe(): BridgeIR {
     return this.ir;
   }
 
@@ -103,7 +103,7 @@ export class CopybookFileAdapter {
   private path(): string {
     if (!this.cfg.dataFile)
       throw new Error(
-        `No data file configured for ${this.ir.system.name}. Set adapter.dataFile in necro.config.json to the fixed-length file the copybook describes.`,
+        `No data file configured for ${this.ir.system.name}. Set adapter.dataFile in bridge.config.json to the fixed-length file the copybook describes.`,
       );
     return isAbsolute(this.cfg.dataFile)
       ? this.cfg.dataFile
@@ -119,7 +119,7 @@ export class CopybookFileAdapter {
       data = await (this.cfg.readFile ?? ((p: string) => readFileSync(p)))(file);
     } catch (e) {
       throw new Error(
-        `Could not read the ${this.ir.system.name} data file ${this.cfg.dataFile} (${(e as Error).message}). Run the batch job or fix adapter.dataFile in necro.config.json.`,
+        `Could not read the ${this.ir.system.name} data file ${this.cfg.dataFile} (${(e as Error).message}). Run the batch job or fix adapter.dataFile in bridge.config.json.`,
         { cause: e },
       );
     }
@@ -215,7 +215,8 @@ export class CopybookFileAdapter {
     const op =
       this.ir.operations.find((o) => (o.binding as { kind?: unknown }).kind === 'get') ??
       this.ir.operations.find((o) => (o.binding as { kind?: unknown }).kind === 'list');
-    if (!op) throw new Error(`${this.ir.system.name} has no master read operation. Regenerate it with necro summon.`);
+    if (!op)
+      throw new Error(`${this.ir.system.name} has no master read operation. Regenerate it with bridge generate.`);
     return op;
   }
 
@@ -223,7 +224,7 @@ export class CopybookFileAdapter {
     const f = this.cfg.batchInput?.file;
     if (!f)
       throw new Error(
-        `No batch-input file configured for ${this.ir.system.name}. Set adapter.batchInput.file in necro.config.json.`,
+        `No batch-input file configured for ${this.ir.system.name}. Set adapter.batchInput.file in bridge.config.json.`,
       );
     return isAbsolute(f) ? f : resolve(this.cfg.baseDir ?? process.cwd(), f);
   }

@@ -2,7 +2,7 @@
  * OData V2/V4 adapter: calls the service with its *own* credentials (API key / basic auth from env vars),
  * handles CSRF tokens for writes, paging and SAP error messages.
  */
-import type { Field, NecroIR, Operation, TypeRef } from '@necro/ir';
+import type { Field, BridgeIR, Operation, TypeRef } from '@legacy-bridge/ir';
 
 export interface ODataAdapterConfig {
   baseUrl: string;
@@ -36,7 +36,7 @@ function envSecret(name: string): string {
   return v;
 }
 
-function fieldType(op: Operation, ir: NecroIR, name: string): TypeRef | undefined {
+function fieldType(op: Operation, ir: BridgeIR, name: string): TypeRef | undefined {
   const f = op.input.find((x) => x.name === name);
   if (f) return f.type;
   const et = op.binding.entityType as string | undefined;
@@ -87,7 +87,7 @@ function clean(v: unknown): unknown {
 
 function toBody(
   op: Operation,
-  ir: NecroIR,
+  ir: BridgeIR,
   input: Record<string, unknown>,
   version: '2' | '4',
 ): Record<string, unknown> {
@@ -123,14 +123,14 @@ export class ODataAdapter {
   private readonly version: '2' | '4';
 
   constructor(
-    private readonly ir: NecroIR,
+    private readonly ir: BridgeIR,
     private readonly cfg: ODataAdapterConfig,
   ) {
     this.fetchImpl = cfg.fetch ?? fetch;
     this.version = /V4/.test(ir.system.description ?? '') ? '4' : '2';
   }
 
-  describe(): NecroIR {
+  describe(): BridgeIR {
     return this.ir;
   }
 

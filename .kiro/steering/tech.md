@@ -14,7 +14,7 @@ inclusion: always
   - **Never** import `@modelcontextprotocol/sdk` (v1), `McpServer.tool()`, `StdioServerTransport + connect()`.
 - **Policies:** Cedar via `@cedar-policy/cedar-wasm/nodejs` (`isAuthorized`). Policies live in `*.cedar` files.
 - **HTTP services / mocks:** Hono + `@hono/node-server`.
-- **Persistence:** Book of the Dead = append-only JSONL with canonical JSON; mocks use `better-sqlite3`.
+- **Persistence:** Audit log = append-only JSONL with canonical JSON; mocks use `better-sqlite3`.
 - **Crypto:** `node:crypto` only (SHA-256, AES-256-GCM, Ed25519). No home-grown primitives.
 - **Tests:** Vitest + `fast-check` for property-based tests (PBT). Playwright + axe for UIs.
   - Every package has `test/`. Write the failing test first (TDD).

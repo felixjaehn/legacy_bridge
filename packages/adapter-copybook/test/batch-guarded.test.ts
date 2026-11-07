@@ -6,8 +6,8 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildCustomerMaster } from '@necro/cobol-batch';
-import { createOperationRunner, NecroEnvironment } from '@necro/runtime';
+import { buildCustomerMaster } from '@legacy-bridge/cobol-batch';
+import { createOperationRunner, BridgeEnvironment } from '@legacy-bridge/runtime';
 import { describe, expect, it } from 'vitest';
 import { CopybookFileAdapter, decodeRecord, parseCopybook, type BatchInputBinding } from '../src/index.ts';
 
@@ -20,7 +20,7 @@ const described = parseCopybook(readFileSync(join(root, 'legacy/customer.cpy'), 
     stamp: { approvalId: 'APPROVAL-REF', correlationId: 'CORRELATION-ID' },
   },
 });
-// As after `necro enrich apply --op AppendCustomerChanges=write`: a person confirmed the classification.
+// As after `bridge enrich apply --op AppendCustomerChanges=write`: a person confirmed the classification.
 const ir = {
   ...described,
   operations: described.operations.map((o) =>
@@ -37,13 +37,13 @@ const record = {
   changeType: 'B',
   customerId: 1000,
   effectiveDate: 20261201,
-  bankChange: { newAccountHolder: 'Invented Holder Ltd', newIban: 'XX13GHOST00000009999', newBic: 'GHOSXXR1XXX' },
+  bankChange: { newAccountHolder: 'Invented Holder Ltd', newIban: 'XX13TESTB00000009999', newBic: 'TESTXXR1XXX' },
   changeReason: 'BANK',
 };
 
 function setup(knownValueCategories?: Array<'person-name' | 'bank-account'>) {
   const home = mkdtempSync(join(tmpdir(), 'copybook-batch-guarded-'));
-  const env = NecroEnvironment.open({ home, policies, approvalBaseUrl: 'http://localhost:4747' });
+  const env = BridgeEnvironment.open({ home, policies, approvalBaseUrl: 'http://localhost:4747' });
   const master = buildCustomerMaster('ascii');
   const adapter = new CopybookFileAdapter(ir, {
     baseDir: home,
@@ -66,7 +66,7 @@ describe('batch-input write behind the Gatekeeper', () => {
     const a = env.approvals.get(pending.approvalId)!;
     expect(a.dryRun).toMatchObject({ valid: true, recordCount: 1 });
     // The dry run is pseudonymised: no clear IBAN or holder in the approval.
-    expect(JSON.stringify(a.dryRun)).not.toContain('XX13GHOST00000009999');
+    expect(JSON.stringify(a.dryRun)).not.toContain('XX13TESTB00000009999');
     expect(existsSync(file)).toBe(false);
 
     expect(() => env.approvals.decide(pending.approvalId, { approver: 'alice', verdict: 'approve' })).toThrow();
@@ -80,7 +80,7 @@ describe('batch-input write behind the Gatekeeper', () => {
     expect(row).toMatchObject({ ...record, approvalRef: pending.approvalId, correlationId: pending.correlationId });
 
     const chain = readFileSync(env.book.file, 'utf8');
-    expect(chain).not.toContain('XX13GHOST00000009999');
+    expect(chain).not.toContain('XX13TESTB00000009999');
     expect(chain).not.toContain('Invented Holder Ltd');
     expect(chain).toContain(done.documentNumber!);
     expect(env.book.verify().ok).toBe(true);
@@ -99,7 +99,7 @@ describe('batch-input write behind the Gatekeeper', () => {
     const known = await setup(['person-name']).adapter.knownValues();
     expect(known[0]).toEqual({
       subject: 'customer-master-1000',
-      values: expect.arrayContaining([{ value: 'Ravenmoor Lantern Works Ltd', category: 'person-name' }]),
+      values: expect.arrayContaining([{ value: 'Riverside Lamp Works Ltd', category: 'person-name' }]),
     });
   });
 });

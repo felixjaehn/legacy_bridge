@@ -11,8 +11,8 @@
 - [x] 4. Gatekeeper passes `{ correlationId, approval }` to the target only after consuming a write approval;
       runtime forwards it as `ctx.approval`
   - _Requirements: 3.2_
-- [x] 5. Ghost SAP over RFC (`@necro/ghost-sap/rfc`) with invented BAPIs, BAPIRET2 and per-session buffering
+- [x] 5. SAP mock over RFC (`@legacy-bridge/sap-mock/rfc`) with invented BAPIs, BAPIRET2 and per-session buffering
   - _Requirements: 4.2_
-- [x] 6. Register in `packages/adapters` and the generator; `necro summon` → `generated/purchasing` with
+- [x] 6. Register in `packages/adapters` and the generator; `bridge generate` → `generated/purchasing` with
       `transportModule` and contract samples; runtime test (pending until bob approves, document number in outcome)
   - _Requirements: 3.2, 3.3, 4.1, 4.3_

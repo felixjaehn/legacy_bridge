@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import type { Entry } from '@necro/book-of-the-dead';
-import { all, checkHtml, parseHtml, textContent } from '@necro/ui-kit';
+import type { Entry } from '@legacy-bridge/audit-log';
+import { all, checkHtml, parseHtml, textContent } from '@legacy-bridge/ui-kit';
 import { describe, expect, it } from 'vitest';
 import { makeIban } from '../../pii-guard/test/fixtures.ts';
 import {
@@ -20,7 +20,7 @@ import {
 /** Invented account data (valid checksums, no real person or bank). */
 const IBAN = makeIban('DE', '370400440532013000');
 const NEW_IBAN = makeIban('DE', '120300001234567890');
-const EMAIL = 'grave.digger@crypt.example';
+const EMAIL = 'jane.doe@example.com';
 const compact = (s: string) => s.replace(/\s+/g, '');
 
 type Env = ReturnType<typeof setup>['env'];
@@ -104,7 +104,7 @@ describe('approval screen – masked sensitive values (FEAT-004)', () => {
     expect(html).not.toContain(IBAN);
     expect(compact(html)).not.toContain(IBAN);
     // The placeholder in the agent statement is masked too (e-mail: first character and domain).
-    expect(html).toContain('g***@crypt.example');
+    expect(html).toContain('j***@example.com');
     expect(html).not.toContain(EMAIL);
     // The JSON API shows the same masked view.
     const api = await (await app.request(`${BASE}/api/approvals/${id}`, { headers: { cookie: bob.cookie } })).text();
@@ -150,7 +150,7 @@ describe('approval screen – masked sensitive values (FEAT-004)', () => {
     expect(r.status).toBe(200);
     const body = (await r.json()) as { value: string; label: string; field: string; notice: string };
     expect(body).toMatchObject({ value: IBAN, label: 'IBAN', field: 'params.Iban' });
-    expect(body.notice).toMatch(/recorded in the Book of the Dead/);
+    expect(body.notice).toMatch(/recorded in the audit log/);
     expect(r.headers.get('cache-control')).toBe('no-store');
 
     const revealed = events(env, 'pii-revealed');
@@ -211,7 +211,7 @@ describe('approval screen – masked sensitive values (FEAT-004)', () => {
     expect(await form.text()).not.toContain(IBAN);
   });
 
-  it('fail-closed: when the Book of the Dead cannot record the reveal, the value is not returned', async () => {
+  it('fail-closed: when the audit log cannot record the reveal, the value is not returned', async () => {
     const { env, app, id, ph } = await ibanCase({ reveal: true });
     const bob = await login(app, 'bob');
     env.book.addFilter(() => {
@@ -240,7 +240,7 @@ describe('approval screen – masked sensitive values (FEAT-004)', () => {
     expect(denied.map((e) => e.decision?.policies)).toEqual([[], ['rate-limit']]);
 
     const { env: env2, app: app2, id: id2, ph: ph2 } = await ibanCase({ reveal: true });
-    env2.killSwitch.exorcise('echo_store_message');
+    env2.killSwitch.block('echo_store_message');
     const carol = await login(app2, 'carol');
     expect((await reveal(app2, carol, id2, ph2.Iban)).status).toBe(403);
     expect(events(env2, 'pii-reveal-denied')[0]!.decision!.policies).toContain('base-kill-switch-tool');

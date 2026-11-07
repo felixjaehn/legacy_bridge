@@ -4,7 +4,7 @@
 
 The Gatekeeper is the single choke point between an MCP tool call and a legacy system. It evaluates Cedar policies
 (default deny), runs the approval workflow for writes, enforces the kill switch and makes sure every decision is in
-the Book of the Dead before anything happens.
+the audit log before anything happens.
 
 ## Requirement 1 – Default deny with Cedar
 
@@ -28,7 +28,7 @@ the Book of the Dead before anything happens.
    never parameters sent with the retry.
 7. AN approval SHALL be usable exactly once and SHALL expire after a configurable time (default 24 h).
 
-## Requirement 3 – Book of the Dead first (fail-closed)
+## Requirement 3 – Audit log first (fail-closed)
 
 1. THE Gatekeeper SHALL append an `intent` entry with the decision before executing.
 2. IF the intent entry cannot be written THEN THE Gatekeeper SHALL NOT execute and SHALL return an error.
@@ -38,6 +38,6 @@ the Book of the Dead before anything happens.
 
 ## Requirement 4 – Kill switch
 
-1. WHEN a tool is exorcised THE Gatekeeper SHALL deny every call of that tool immediately.
+1. WHEN a tool is blocked THE Gatekeeper SHALL deny every call of that tool immediately.
 2. WHEN the global write switch is on THE Gatekeeper SHALL deny every write/critical call; reads continue.
 3. THE kill switch SHALL be read on every call (no restart needed).

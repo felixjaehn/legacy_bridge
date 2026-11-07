@@ -1,10 +1,10 @@
 /**
- * XSD value <-> XML codec driven by Necro-IR types (document/literal, elements only).
+ * XSD value <-> XML codec driven by Bridge IR types (document/literal, elements only).
  * Pure functions: the WSDL parser maps XSD to IR types, this module turns IR-typed values into XML text and back.
  * See .kiro/specs/wsdl-adapter/requirements.md (Requirement 2).
  */
 import { XMLParser } from 'fast-xml-parser';
-import type { Field, NecroIR, TypeRef } from '@necro/ir';
+import type { Field, BridgeIR, TypeRef } from '@legacy-bridge/ir';
 
 export type XmlNode = string | { [key: string]: XmlNode | XmlNode[] | undefined };
 
@@ -22,7 +22,7 @@ export const xmlParser = new XMLParser({
 
 export interface CodecContext {
   /** Needed to resolve `ref` types. */
-  types: NecroIR['types'];
+  types: BridgeIR['types'];
   /** Element prefix including the colon (`tns:`) when the schema is `elementFormDefault="qualified"`, else "". */
   prefix?: string;
   /** Decode absent lists as [] (responses: zero repeated elements means "no entries"). Default: only required lists. */
@@ -57,7 +57,7 @@ function resolve(t: TypeRef, ctx: CodecContext, path: string): TypeRef {
   let cur = t;
   for (let i = 0; cur.kind === 'ref'; i++) {
     const next = ctx.types[cur.name];
-    if (!next || i > MAX_DEPTH) fail(path, `unknown type "${cur.name}" in the IR; run necro summon again.`);
+    if (!next || i > MAX_DEPTH) fail(path, `unknown type "${cur.name}" in the IR; run bridge generate again.`);
     cur = next!;
   }
   return cur;

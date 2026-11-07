@@ -3,8 +3,8 @@
 ## Introduction
 
 Reads an SE37-like signature of SAP function modules (`*.rfc.json`: importing, exporting, changing and tables
-parameters with ABAP types) and produces Necro-IR with one tool per function module. Calls go through an
-`RfcTransport` interface. The repo ships only an in-memory transport: Ghost SAP over RFC (`@necro/ghost-sap/rfc`)
+parameters with ABAP types) and produces Bridge IR with one tool per function module. Calls go through an
+`RfcTransport` interface. The repo ships only an in-memory transport: SAP mock over RFC (`@legacy-bridge/sap-mock/rfc`)
 with invented purchasing BAPIs and data. The SAP NW RFC SDK, node-rfc and pyrfc are never committed; a real
 connection is an optional local transport module. Not affiliated with SAP SE.
 
@@ -39,7 +39,7 @@ connection is an optional local transport module. Not affiliated with SAP SE.
    with `TESTRUN = 'X'`, then the rollback function, and return the RETURN messages; it SHALL never commit.
 2. THE adapter SHALL refuse a write (and send nothing) unless the invoke context carries an approval whose approver
    differs from the principal. The runtime SHALL set this approval only after the Gatekeeper consumed an approval by
-   a different person, which writes the approval entry to the Book of the Dead first (fail-closed).
+   a different person, which writes the approval entry to the audit log first (fail-closed).
 3. WHEN an approved write succeeds THE adapter SHALL call `BAPI_TRANSACTION_COMMIT` (WAIT = X) in the same session
    and return the `documentNumber` parameter, which the Gatekeeper writes to the outcome entry.
 4. IF the BAPI or the commit returns an error message THEN THE adapter SHALL roll back, commit nothing and throw a
@@ -50,8 +50,8 @@ connection is an optional local transport module. Not affiliated with SAP SE.
 1. THE adapter SHALL use `adapter.transport` (tests, contract mocks) or load `adapter.transportModule` (exporting
    `createRfcTransport(options, secret)`) resolved from the generated server directory; credentials come only from
    `secret` (environment or OS keychain).
-2. Ghost SAP over RFC SHALL offer `BAPI_INFORECORD_GETLIST`, `BAPI_PO_GETDETAIL1`, `BAPI_PO_CREATE1` (with TESTRUN),
+2. SAP mock over RFC SHALL offer `BAPI_INFORECORD_GETLIST`, `BAPI_PO_GETDETAIL1`, `BAPI_PO_CREATE1` (with TESTRUN),
    `BAPI_TRANSACTION_COMMIT` and `BAPI_TRANSACTION_ROLLBACK` with invented data, a BAPIRET2 RETURN table and
    per-session buffering (uncommitted changes are discarded on rollback or close).
-3. `necro summon legacy/purchasing.rfc.json` SHALL produce `generated/purchasing` whose contract tests pass against
+3. `bridge generate legacy/purchasing.rfc.json` SHALL produce `generated/purchasing` whose contract tests pass against
    the mock.

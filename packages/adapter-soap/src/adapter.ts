@@ -2,7 +2,7 @@
  * SOAP 1.1 adapter: sends document/literal envelopes with its *own* credentials (basic auth from env vars or the
  * keychain via the injected `secret`), decodes responses by the IR types and turns faults into plain English.
  */
-import type { NecroIR, Operation } from '@necro/ir';
+import type { BridgeIR, Operation } from '@legacy-bridge/ir';
 import { decodeValue, type XmlNode } from './codec.ts';
 import { buildEnvelope, parseEnvelope, SoapFaultError } from './envelope.ts';
 
@@ -77,17 +77,17 @@ export class SoapAdapter {
   private readonly fetchImpl: typeof fetch;
 
   constructor(
-    private readonly ir: NecroIR,
+    private readonly ir: BridgeIR,
     private readonly cfg: SoapAdapterConfig = {},
   ) {
     this.fetchImpl = cfg.fetch ?? fetch;
   }
 
-  describe(): NecroIR {
+  describe(): BridgeIR {
     return this.ir;
   }
 
-  /** Readable system name for messages: "HauntedPost" → "Haunted Post". */
+  /** Readable system name for messages: "ParcelTracking" → "Parcel Tracking". */
   private get system(): string {
     return this.ir.system.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
   }
@@ -103,7 +103,7 @@ export class SoapAdapter {
     const ep = this.cfg.endpoint ?? this.binding(op).endpoint;
     if (!ep)
       throw new Error(
-        `The WSDL of ${this.system} has no soap:address. Set adapter.endpoint in necro.config.json and try again.`,
+        `The WSDL of ${this.system} has no soap:address. Set adapter.endpoint in bridge.config.json and try again.`,
       );
     if (!this.cfg.baseUrl) return ep;
     const u = new URL(ep);
@@ -153,7 +153,7 @@ export class SoapAdapter {
       });
     } catch (e) {
       throw new Error(
-        `Could not reach ${this.system} at ${new URL(url).origin} (${(e as Error).message}). Start the service or fix adapter.endpoint / adapter.baseUrl in necro.config.json.`,
+        `Could not reach ${this.system} at ${new URL(url).origin} (${(e as Error).message}). Start the service or fix adapter.endpoint / adapter.baseUrl in bridge.config.json.`,
         { cause: e },
       );
     }
@@ -175,7 +175,7 @@ export class SoapAdapter {
       );
     if (b.responseElement && parsed.element !== b.responseElement)
       throw new Error(
-        `${this.system} answered ${b.operation} with ${parsed.element ?? 'an empty body'} instead of ${b.responseElement}. The WSDL may be outdated; run necro summon with the current WSDL.`,
+        `${this.system} answered ${b.operation} with ${parsed.element ?? 'an empty body'} instead of ${b.responseElement}. The WSDL may be outdated; run bridge generate with the current WSDL.`,
       );
     const data = decodeValue(parsed.body as XmlNode, op.output, { types: this.ir.types, emptyArrays: true });
     const doc = b.documentField ? (data as Record<string, unknown>)[b.documentField] : undefined;

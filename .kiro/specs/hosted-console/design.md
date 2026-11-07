@@ -3,13 +3,13 @@
 ## Overview
 
 ```
-browser ──▶ necro web --console <root>   (one Hono app, 127.0.0.1 only)
+browser ──▶ bridge web --console <root>   (one Hono app, 127.0.0.1 only)
              ├─ /projects, /projects/new, /projects/:id, /:id/data-map, /:id/host, /:id/audit, /:id/approve/:a
              │     packages/web/src/server/console.tsx (pages + routes), projects.ts (project folders), upload.ts
              └─ /mcp/:id  ──▶ HostRegistry (packages/runtime/src/host.ts)
-                               └─ createHttpFetch(host/origin ▶ bearer for necro:project:<id> ▶ MCP handler)
-                                    └─ createNecroServerFactory(ir, adapter, env of projects/<id>/home)
-                                         └─ Gatekeeper ▶ PII guard ▶ adapter ▶ Book of the Dead (per project)
+                               └─ createHttpFetch(host/origin ▶ bearer for bridge:project:<id> ▶ MCP handler)
+                                    └─ createBridgeServerFactory(ir, adapter, env of projects/<id>/home)
+                                         └─ Gatekeeper ▶ PII guard ▶ adapter ▶ Audit log (per project)
 ```
 
 The console reuses the generator assistant (`assistant.tsx`): `Message`, `StopwatchView`, `IrSummary`,
@@ -23,14 +23,14 @@ checkout); the console is the multi-project mode.
 <console root>/projects/<id>/
   project.json            id, name, kind, sourceFile, createdBy/At, updatedBy/At (no secrets)
   legacy/<file>           the uploaded description (exact bytes)
-  generated/<id>/         summon output: ir.json, necro.config.json, policies/<id>.cedar, README, tests, mcp.json
-  home/                   NECRO_HOME of the project: book-of-the-dead/, approvals/, pii/, keys/, tokens.json, kill-switch.json
+  generated/<id>/         generate output: ir.json, bridge.config.json, policies/<id>.cedar, README, tests, mcp.json
+  home/                   BRIDGE_HOME of the project: audit-log/, approvals/, pii/, keys/, tokens.json, kill-switch.json
 <console root>/.staging/<uuid>/   upload is parsed here first to learn the system id, then removed
 ```
 
 The project id equals the system id. A second upload of the same system updates the project (confirmations survive
-because `summon` re-applies `enrichment.confirmed.json`; `necro.config.json` and policies are kept). The console's
-own state (users, sessions) stays in the console's NECRO_HOME; project state never leaves the project folder. A
+because `generate` re-applies `enrichment.confirmed.json`; `bridge.config.json` and policies are kept). The console's
+own state (users, sessions) stays in the console's BRIDGE_HOME; project state never leaves the project folder. A
 hosted SaaS later maps one tenant to one console root and one project to one folder: a configuration change.
 
 ## Upload validation (trust boundary)
@@ -47,17 +47,17 @@ hosted SaaS later maps one tenant to one console root and one project to one fol
 
 Target settings (`baseUrl`, `servicePath`) are optional form fields. `baseUrl` must parse as `http:`/`https:` with
 a host in `allowedTargetHosts` (default localhost only), which limits server-side request forgery to what the
-operator allowed. They are written only into a new `necro.config.json`.
+operator allowed. They are written only into a new `bridge.config.json`.
 
 ## Hosting
 
 `HostRegistry` (runtime, generic, no web dependency):
 
-- `prepareTarget(dir, {home, approvalBaseUrl, adapter?})`: `loadTarget` + `NecroEnvironment.open` + `createAdapter`
-  - `createNecroServerFactory`. `prepareHaunt` in the CLI now delegates to it (one wiring for stdio, HTTP and
+- `prepareTarget(dir, {home, approvalBaseUrl, adapter?})`: `loadTarget` + `BridgeEnvironment.open` + `createAdapter`
+  - `createBridgeServerFactory`. `prepareServe` in the CLI now delegates to it (one wiring for stdio, HTTP and
     console).
 - `start(id, prepared, {by})`: appends `endpoint-started` to the project book (fail-closed), then mounts
-  `createHttpFetch({factory, tokens: TokenRegistry(home/tokens.json), audience: necro:project:<id>})`.
+  `createHttpFetch({factory, tokens: TokenRegistry(home/tokens.json), audience: bridge:project:<id>})`.
 - `stop(id, {by})`: unmounts first (the safe direction), closes the MCP handler, appends `endpoint-stopped`.
 - `fetch(req)`: host/origin check, then `/mcp/<id>` routing; unknown and stopped projects get the same 404 JSON
   answer.
@@ -87,7 +87,7 @@ objects the endpoint uses.
 ## Errors
 
 Plain English with the next step, e.g. "The file is larger than 2048 KiB. Upload a smaller description.",
-"A bearer token for audience necro:project:inforecord is required.", "The MCP endpoint for this project is not
+"A bearer token for audience bridge:project:inforecord is required.", "The MCP endpoint for this project is not
 running. Start it on the project's Host page.".
 
 ## Local now, hosted later
@@ -99,7 +99,7 @@ A real hosted offering would add, without changing the project model:
 
 - TLS termination and a public host name in `allowedHosts`; HSTS.
 - An OAuth 2.1 / OIDC issuer instead of console-issued tokens: the MCP endpoint validates audience
-  `necro:project:<id>` with `jose` against the issuer's JWKS (resource indicators, RFC 8707). Still no token
+  `bridge:project:<id>` with `jose` against the issuer's JWKS (resource indicators, RFC 8707). Still no token
   passthrough: target credentials stay per tenant in a vault.
 - Per-tenant keys (PII guard key, vault keys, anchor key) in a KMS/HSM instead of files; crypto-shredding becomes a
   KMS key deletion.

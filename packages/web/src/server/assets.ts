@@ -1,5 +1,5 @@
 /** Static assets of the approval screen. Served from our own origin so the CSP can forbid inline code. */
-import { UI_CSS } from '@necro/ui-kit';
+import { UI_CSS } from '@legacy-bridge/ui-kit';
 
 /** Shared design system (audit mode) plus the few styles that only these screens use. */
 export const APP_CSS = `${UI_CSS}

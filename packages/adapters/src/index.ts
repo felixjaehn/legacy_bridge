@@ -1,13 +1,13 @@
 /**
  * Registers every built-in adapter with the runtime. Import once for side effects:
- *   import '@necro/adapters';
+ *   import '@legacy-bridge/adapters';
  * A new legacy system type = a package with describe/invoke/dryRun + one line here.
  */
-import { CopybookFileAdapter, type CopybookAdapterConfig } from '@necro/adapter-copybook';
-import { ODataAdapter, type ODataAdapterConfig } from '@necro/adapter-odata';
-import { RfcAdapter, type RfcAdapterConfig } from '@necro/adapter-rfc';
-import { SoapAdapter, type SoapAdapterConfig } from '@necro/adapter-soap';
-import { getSecret, registerAdapter } from '@necro/runtime';
+import { CopybookFileAdapter, type CopybookAdapterConfig } from '@legacy-bridge/adapter-copybook';
+import { ODataAdapter, type ODataAdapterConfig } from '@legacy-bridge/adapter-odata';
+import { RfcAdapter, type RfcAdapterConfig } from '@legacy-bridge/adapter-rfc';
+import { SoapAdapter, type SoapAdapterConfig } from '@legacy-bridge/adapter-soap';
+import { getSecret, registerAdapter } from '@legacy-bridge/runtime';
 
 // Credentials come from env or keychain through getSecret, so their values are scrubbed from every output.
 registerAdapter(

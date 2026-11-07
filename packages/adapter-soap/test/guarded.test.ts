@@ -1,31 +1,31 @@
 /**
- * The SOAP adapter behind the runtime: Gatekeeper, Book of the Dead and masking apply exactly as for OData.
+ * The SOAP adapter behind the runtime: Gatekeeper, audit log and masking apply exactly as for OData.
  */
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createHauntedPost } from '@necro/haunted-post';
-import { createOperationRunner, NecroEnvironment } from '@necro/runtime';
+import { createParcelTracking } from '@legacy-bridge/parcel-tracking';
+import { createOperationRunner, BridgeEnvironment } from '@legacy-bridge/runtime';
 import { describe, expect, it } from 'vitest';
 import { parseWsdl, SoapAdapter } from '../src/index.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../../..');
-const ir = parseWsdl(readFileSync(join(root, 'legacy/haunted-post.wsdl'), 'utf8'), { systemId: 'haunted-post' });
-const policies = [readFileSync(join(root, 'generated/haunted-post/policies/haunted-post.cedar'), 'utf8')];
+const ir = parseWsdl(readFileSync(join(root, 'legacy/parcel-tracking.wsdl'), 'utf8'), { systemId: 'parcel-tracking' });
+const policies = [readFileSync(join(root, 'generated/parcel-tracking/policies/parcel-tracking.cedar'), 'utf8')];
 const op = (id: string) => ir.operations.find((o) => o.id === id)!;
-const alice = { id: 'alice', groups: ['haunted-post-writers'] };
+const alice = { id: 'alice', groups: ['parcel-tracking-writers'] };
 
 function setup() {
-  const hp = createHauntedPost({ today: () => '2026-11-06' });
-  const env = NecroEnvironment.open({
+  const pt = createParcelTracking({ today: () => '2026-11-06' });
+  const env = BridgeEnvironment.open({
     home: mkdtempSync(join(tmpdir(), 'soap-guarded-')),
     policies,
     approvalBaseUrl: 'http://localhost:4747',
   });
-  const adapter = new SoapAdapter(ir, { fetch: async (u, i) => hp.app.fetch(new Request(u, i)) });
-  return { hp, env, run: createOperationRunner({ ir, adapter, env }) };
+  const adapter = new SoapAdapter(ir, { fetch: async (u, i) => pt.app.fetch(new Request(u, i)) });
+  return { pt, env, run: createOperationRunner({ ir, adapter, env }) };
 }
 
 describe('SOAP adapter behind the Gatekeeper', () => {
@@ -39,19 +39,19 @@ describe('SOAP adapter behind the Gatekeeper', () => {
     });
     expect(r.status).toBe('ok');
     const json = JSON.stringify(r);
-    expect(json).toContain('HP0000000001');
-    expect(json).not.toContain('Morticia Vale');
-    expect(json).not.toContain('13 Lantern Row');
+    expect(json).toContain('PT0000000001');
+    expect(json).not.toContain('Anna Schmidt');
+    expect(json).not.toContain('13 Mill Row');
     expect(env.book.entries().map((e) => e.kind)).toEqual(['intent', 'outcome']);
-    expect(JSON.stringify(env.book.entries())).not.toContain('Morticia Vale');
+    expect(JSON.stringify(env.book.entries())).not.toContain('Anna Schmidt');
   });
 
   it('a redelivery waits for a second person, then carries the confirmation number into the outcome', async () => {
-    const { hp, env, run } = setup();
-    const params = { trackingNumber: 'HP0000000003', preferredDate: '2026-11-12' };
+    const { pt, env, run } = setup();
+    const params = { trackingNumber: 'PT0000000003', preferredDate: '2026-11-12' };
     const pending = await run({ op: op('RequestRedelivery'), principal: alice, client: 'test', params });
     expect(pending.status).toBe('pending');
-    expect(hp.redeliveries).toHaveLength(0);
+    expect(pt.redeliveries).toHaveLength(0);
     if (pending.status !== 'pending') return;
     expect(() => env.approvals.decide(pending.approvalId, { approver: 'alice', verdict: 'approve' })).toThrow();
     env.approvals.decide(pending.approvalId, { approver: 'bob', verdict: 'approve' });
@@ -63,7 +63,7 @@ describe('SOAP adapter behind the Gatekeeper', () => {
       approvalId: pending.approvalId,
     });
     expect(done).toMatchObject({ status: 'ok', documentNumber: 'RD000001' });
-    expect(hp.redeliveries).toHaveLength(1);
+    expect(pt.redeliveries).toHaveLength(1);
     const outcome = env.book.entries().at(-1)!;
     expect(outcome.kind).toBe('outcome');
     expect(JSON.stringify(outcome)).toContain('RD000001');
@@ -75,11 +75,11 @@ describe('SOAP adapter behind the Gatekeeper', () => {
       op: op('TrackShipment'),
       principal: alice,
       client: 'test',
-      params: { trackingNumber: 'HP0000000999' },
+      params: { trackingNumber: 'PT0000000999' },
     });
     expect(r.status).not.toBe('ok');
     const outcome = env.book.entries().at(-1)!;
     expect(outcome.kind).toBe('outcome');
-    expect(JSON.stringify(outcome)).toContain('Shipment HP0000000999 is unknown');
+    expect(JSON.stringify(outcome)).toContain('Shipment PT0000000999 is unknown');
   });
 });

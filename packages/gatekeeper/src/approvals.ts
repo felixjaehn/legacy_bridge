@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { BookOfTheDead, FieldSensitivity, Fingerprint } from '@necro/book-of-the-dead';
-import { redact } from '@necro/book-of-the-dead';
-import { PLACEHOLDER_RE, fingerprintPii, findPlaceholders } from '@necro/pii-guard';
+import type { AuditLog, FieldSensitivity, Fingerprint } from '@legacy-bridge/audit-log';
+import { redact } from '@legacy-bridge/audit-log';
+import { PLACEHOLDER_RE, fingerprintPii, findPlaceholders } from '@legacy-bridge/pii-guard';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'consumed';
 
@@ -51,7 +51,7 @@ const onlyPlaceholders = (v: unknown): boolean =>
   typeof v === 'string' && findPlaceholders(v).length > 0 && v.replace(PLACEHOLDER_RE, '').trim() === '';
 
 /**
- * Parameters as they may enter the Book of the Dead: placeholders stay as the agent sent them (they carry no
+ * Parameters as they may enter the audit log: placeholders stay as the agent sent them (they carry no
  * clear value), other personal/secret fields become fingerprints.
  */
 export function recordableParams(
@@ -95,14 +95,14 @@ export interface ApprovalStoreOptions {
 
 /**
  * File-based approval store shared by the MCP server and the approval UI (separate processes).
- * Every state change is written to the Book of the Dead *before* it is persisted (fail-closed).
+ * Every state change is written to the audit log *before* it is persisted (fail-closed).
  */
 export class ApprovalStore {
   now: () => number = () => Date.now();
 
   constructor(
     readonly dir: string,
-    private readonly book: BookOfTheDead,
+    private readonly book: AuditLog,
     private readonly ttlMs = 24 * 3600_000,
     private readonly opts: ApprovalStoreOptions = {},
   ) {

@@ -2,7 +2,7 @@
  * SOAP 1.1 envelopes: build the request, read the response, translate faults into plain English.
  * Fault texts come from the legacy system and are untrusted data: they are shortened and never interpreted.
  */
-import type { Field, NecroIR } from '@necro/ir';
+import type { Field, BridgeIR } from '@legacy-bridge/ir';
 import { encodeFields, escapeXml, textOf, xmlParser, type XmlNode } from './codec.ts';
 
 export const SOAP11_ENV = 'http://schemas.xmlsoap.org/soap/envelope/';
@@ -14,7 +14,7 @@ export interface EnvelopeRequest {
   qualified: boolean;
   fields: Field[];
   input: Record<string, unknown>;
-  types: NecroIR['types'];
+  types: BridgeIR['types'];
 }
 
 /** Builds a document/literal SOAP 1.1 request envelope. Throws a plain-English error for invalid input. */
@@ -93,9 +93,9 @@ export function faultMessage(f: SoapFault, system: string, operation: string): s
     case 'Server':
       return `${system} could not process ${operation}${code}: ${text}. The problem is on the ${system} side; try again later or ask its operators.`;
     case 'VersionMismatch':
-      return `${system} does not accept SOAP 1.1 envelopes (${text}). Check that the endpoint in necro.config.json points to the SOAP 1.1 port.`;
+      return `${system} does not accept SOAP 1.1 envelopes (${text}). Check that the endpoint in bridge.config.json points to the SOAP 1.1 port.`;
     case 'MustUnderstand':
-      return `${system} requires a SOAP header that Necro-Bridge did not send (${text}). Ask the system owners which header ${operation} needs.`;
+      return `${system} requires a SOAP header that Legacy Bridge did not send (${text}). Ask the system owners which header ${operation} needs.`;
     default:
       return `${system} returned SOAP fault ${f.code}${code} for ${operation}: ${text}.`;
   }

@@ -1,13 +1,13 @@
 /**
  * The RFC adapter behind the runtime: the Gatekeeper hands the adapter an approval only after a different person
- * approved and the approval entry is in the Book of the Dead; only then is BAPI_TRANSACTION_COMMIT sent.
+ * approved and the approval entry is in the audit log; only then is BAPI_TRANSACTION_COMMIT sent.
  */
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createGhostRfc } from '@necro/ghost-sap/rfc';
-import { createOperationRunner, NecroEnvironment } from '@necro/runtime';
+import { createSapMockRfc } from '@legacy-bridge/sap-mock/rfc';
+import { createOperationRunner, BridgeEnvironment } from '@legacy-bridge/runtime';
 import { describe, expect, it } from 'vitest';
 import { parseRfcSignature, RfcAdapter } from '../src/index.ts';
 
@@ -23,8 +23,8 @@ const order = {
 };
 
 function setup() {
-  const sap = createGhostRfc({ today: () => '20261106' });
-  const env = NecroEnvironment.open({
+  const sap = createSapMockRfc({ today: () => '20261106' });
+  const env = BridgeEnvironment.open({
     home: mkdtempSync(join(tmpdir(), 'rfc-guarded-')),
     policies,
     approvalBaseUrl: 'http://localhost:4747',
@@ -32,7 +32,7 @@ function setup() {
   const adapter = new RfcAdapter(ir, { transport: sap.transport });
   return { sap, env, run: createOperationRunner({ ir, adapter, env }) };
 }
-const commits = (sap: ReturnType<typeof createGhostRfc>) =>
+const commits = (sap: ReturnType<typeof createSapMockRfc>) =>
   sap.calls.filter((c) => c.functionModule === 'BAPI_TRANSACTION_COMMIT').length;
 
 describe('RFC adapter behind the Gatekeeper', () => {

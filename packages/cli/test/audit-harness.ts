@@ -1,14 +1,14 @@
 /**
  * Harness for the auditability suite (FEAT-006): one generic invented "ledger" system, an adapter that records every
- * invocation in a shared event log, a Book of the Dead spy that can inject write failures, and `assertAudited`, which
+ * invocation in a shared event log, an audit log spy that can inject write failures, and `assertAudited`, which
  * checks the rules of .kiro/steering/audit.md for one correlation id. Invented data only.
  */
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BookOfTheDeadError, type Entry, type EntryInput } from '@necro/book-of-the-dead';
-import { NecroIRSchema, type NecroIR, type Operation } from '@necro/ir';
-import { NecroEnvironment, type Adapter, type InvokeContext } from '@necro/runtime';
+import { AuditLogError, type Entry, type EntryInput } from '@legacy-bridge/audit-log';
+import { BridgeIRSchema, type BridgeIR, type Operation } from '@legacy-bridge/ir';
+import { BridgeEnvironment, type Adapter, type InvokeContext } from '@legacy-bridge/runtime';
 import { expect } from 'vitest';
 import { makeIban } from '../../pii-guard/test/fixtures.ts';
 
@@ -18,12 +18,12 @@ export const BASE = 'http://localhost:4747';
 
 /** Invented account holders (no real person or bank). */
 export const HOLDERS = [
-  { id: 'acc-1', holder: 'Morticia Vale', iban: makeIban('DE', '370400440532013000'), mail: 'm.vale@crypt.example' },
+  { id: 'acc-1', holder: 'Anna Schmidt', iban: makeIban('DE', '370400440532013000'), mail: 'a.schmidt@example.com' },
   {
     id: 'acc-2',
-    holder: 'Ignatius Thorne',
+    holder: 'Thomas Wright',
     iban: makeIban('DE', '120300001234567890'),
-    mail: 'i.thorne@crypt.example',
+    mail: 't.wright@example.com',
   },
 ];
 export const NEW_IBAN = makeIban('DE', '500105175407324931');
@@ -42,7 +42,7 @@ const f = (name: string, sensitivity: string, category: string, type: unknown = 
   category,
 });
 
-export const IR: NecroIR = NecroIRSchema.parse({
+export const IR: BridgeIR = BridgeIRSchema.parse({
   irVersion: '1',
   system: { id: SYSTEM, kind: 'echo', name: 'Invented Ledger', sourceHash: SOURCE_HASH },
   types: {
@@ -136,7 +136,7 @@ export class LedgerAdapter implements Adapter {
 
 export interface Harness {
   home: string;
-  env: NecroEnvironment;
+  env: BridgeEnvironment;
   adapter: LedgerAdapter;
   trace: Trace[];
   /** Decides whether the n-th append attempt (0-based) fails. Default: never. */
@@ -146,14 +146,14 @@ export interface Harness {
 }
 
 /**
- * A fresh environment under a temp NECRO_HOME whose Book of the Dead is wrapped: every append attempt is traced, and
+ * A fresh environment under a temp BRIDGE_HOME whose audit log is wrapped: every append attempt is traced, and
  * `failAppend` can make one fail with the error a full disk would raise. The ApprovalStore shares the same book.
  */
 export function harness(
   o: { policies?: string[]; rateLimit?: false | { burst: number; perMinute: number } } = {},
 ): Harness {
   const home = mkdtempSync(join(tmpdir(), 'auditability-'));
-  const env = NecroEnvironment.open({
+  const env = BridgeEnvironment.open({
     home,
     policies: o.policies ?? [POLICIES],
     approvalBaseUrl: BASE,
@@ -174,7 +174,7 @@ export function harness(
     });
     if (fail) {
       if (h.swallow) return {} as Entry;
-      throw new BookOfTheDeadError('cannot write entry (injected: disk full)');
+      throw new AuditLogError('cannot write entry (injected: disk full)');
     }
     return append(input);
   };
@@ -185,7 +185,7 @@ const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 
 /** The raw chain file ('' while nothing was written yet). */
-export const chainText = (env: NecroEnvironment): string =>
+export const chainText = (env: BridgeEnvironment): string =>
   existsSync(env.book.file) ? readFileSync(env.book.file, 'utf8') : '';
 
 /** Clear values must not appear, not even with spaces removed (IBANs are often printed in groups of four). */
@@ -218,7 +218,7 @@ export interface AuditExpectation {
  * The audit rules for one correlation id: intent/outcome pairs (intent first), required fields, ok outcomes with a
  * response hash, no clear personal value anywhere in the chain, and a chain that verifies with no open correlation.
  */
-export function assertAudited(env: NecroEnvironment, correlationId: string, x: AuditExpectation): Entry[] {
+export function assertAudited(env: BridgeEnvironment, correlationId: string, x: AuditExpectation): Entry[] {
   const entries = env.book.byCorrelation(correlationId);
   const pairs = entries.filter((e) => e.kind === 'intent' || e.kind === 'outcome');
   expect(

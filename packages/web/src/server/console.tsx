@@ -5,7 +5,7 @@
  * directory. Reuses the generator assistant's components; runs on 127.0.0.1 only (see docs/hosted-console.md).
  */
 import { randomUUID } from 'node:crypto';
-import { BookOfTheDead } from '@necro/book-of-the-dead';
+import { AuditLog } from '@legacy-bridge/audit-log';
 import {
   buildDataMap,
   confirmField,
@@ -19,27 +19,27 @@ import {
   type DataMapProbe,
   type FieldReviewRow,
   type ReviewRow,
-} from '@necro/generator';
-import { PolicyEngine, probePermits, type Approval, type RateLimitOptions } from '@necro/gatekeeper';
+} from '@legacy-bridge/generator';
+import { PolicyEngine, probePermits, type Approval, type RateLimitOptions } from '@legacy-bridge/gatekeeper';
 import {
   CLASSIFICATIONS,
   DATA_CATEGORIES,
   SENSITIVITIES,
   type Classification,
   type DataCategory,
-  type NecroIR,
+  type BridgeIR,
   type Sensitivity,
-} from '@necro/ir';
+} from '@legacy-bridge/ir';
 import {
   HostRegistry,
-  NecroEnvironment,
+  BridgeEnvironment,
   issueProjectToken,
   loadTarget,
   prepareTarget,
   projectAudience,
   type HostedEndpoint,
-} from '@necro/runtime';
-import { Badge, Button, Table, TrafficLight } from '@necro/ui-kit';
+} from '@legacy-bridge/runtime';
+import { Badge, Button, Table, TrafficLight } from '@legacy-bridge/ui-kit';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { JSX } from 'hono/jsx/jsx-runtime';
@@ -68,11 +68,11 @@ export interface ConsoleOptions {
   maxUploadBytes?: number;
   /** Hosts a target base URL may point to. Default localhost only. */
   allowedTargetHosts?: string[];
-  /** Adapter settings merged over necro.config.json when an endpoint starts (tests pass an in-process fetch). */
-  adapterOverrides?: (ir: NecroIR) => Record<string, unknown> | undefined;
+  /** Adapter settings merged over bridge.config.json when an endpoint starts (tests pass an in-process fetch). */
+  adapterOverrides?: (ir: BridgeIR) => Record<string, unknown> | undefined;
   /** Registry of hosted endpoints; pass one to close it on shutdown. Default: a new registry. */
   hosts?: HostRegistry;
-  /** Rate limit per principal and tool of hosted endpoints (default as for `necro haunt`). */
+  /** Rate limit per principal and tool of hosted endpoints (default as for `bridge serve`). */
   rateLimit?: RateLimitOptions | false;
 }
 
@@ -88,10 +88,10 @@ export interface ConsoleDeps {
 
 type Signed = NonNullable<ReturnType<ConsoleDeps['signedIn']>>;
 
-const BRAND = 'Necro-Bridge · Console';
+const BRAND = 'Legacy Bridge · Console';
 const APPROVAL_ID_RE = /^[0-9a-f-]{36}$/;
 const starterGroups = (id: string) => [`${id}-readers`, `${id}-writers`];
-const tokenVar = (id: string) => `NECRO_TOKEN_${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
+const tokenVar = (id: string) => `BRIDGE_TOKEN_${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
 const isApprover = (u: DemoUser) => u.roles.includes('approver');
 const mayUpload = (u: DemoUser) => u.roles.includes('approver') || u.roles.includes('requester');
 
@@ -100,7 +100,7 @@ export function clientConfig(id: string, url: string): string {
   return JSON.stringify(
     {
       mcpServers: {
-        [`necro-${id}`]: { url, headers: { Authorization: `Bearer \${${tokenVar(id)}}` } },
+        [`bridge-${id}`]: { url, headers: { Authorization: `Bearer \${${tokenVar(id)}}` } },
       },
     },
     null,
@@ -146,7 +146,7 @@ export function ProjectsPage(props: { user: DemoUser; csrf: string; projects: Pr
       <h1>Projects</h1>
       <p>
         One project per legacy system. Upload its description, confirm what the generator could not decide, then host a
-        guarded MCP endpoint. Every call passes the Gatekeeper, the PII guard and the Book of the Dead.
+        guarded MCP endpoint. Every call passes the Gatekeeper, the PII guard and the audit log.
       </p>
       {mayUpload(props.user) ? (
         <p>
@@ -244,7 +244,7 @@ export function NewProjectPage(props: { user: DemoUser; csrf: string; maxKiB: nu
           <input id="servicePath" type="text" name="servicePath" autocomplete="off" />
         </div>
         <div class="ui-actions">
-          <Button>Upload and summon</Button>
+          <Button>Upload and generate</Button>
         </div>
       </form>
       <p class="notice">
@@ -328,7 +328,7 @@ export function ProjectPage(props: {
   user: DemoUser;
   csrf: string;
   project: ProjectRecord;
-  ir: NecroIR;
+  ir: BridgeIR;
   rows: ReviewRow[];
   fields: FieldReviewRow[];
   sw: Stopwatch;
@@ -583,7 +583,7 @@ export function ProjectAuditPage(props: {
   return (
     <Layout title={`Audit · ${props.project.name}`} user={props.user} csrf={props.csrf} brand={BRAND}>
       <ProjectNav id={props.project.id} current="audit" />
-      <h1>Book of the Dead: {props.project.name}</h1>
+      <h1>Audit log: {props.project.name}</h1>
       <p>This project's own chain. Read-only.</p>
       <ChainBanner status={props.status} jump={false} />
       {props.cases.length ? (
@@ -619,18 +619,18 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
   const store = new ProjectStore(o.root);
   const max = o.maxUploadBytes ?? DEFAULT_MAX_UPLOAD_BYTES;
   const targetHosts = o.allowedTargetHosts ?? DEFAULT_TARGET_HOSTS;
-  const envs = new Map<string, NecroEnvironment>();
+  const envs = new Map<string, BridgeEnvironment>();
   const origin = (c: Context) => new URL(c.req.url).origin;
   const approvalBase = (c: Context, id: string) => `${origin(c)}/projects/${id}`;
 
   /** The hosted environment while the endpoint runs (same kill switch and approvals), else a cached one. */
-  const envFor = (c: Context, id: string): NecroEnvironment => {
+  const envFor = (c: Context, id: string): BridgeEnvironment => {
     const hosted = d.hosts.get(id);
     if (hosted) return hosted.prepared.env;
     let env = envs.get(id);
     if (!env) {
       const t = loadTarget(store.generatedDir(id));
-      env = NecroEnvironment.open({
+      env = BridgeEnvironment.open({
         home: store.home(id),
         policies: t.policies,
         approvalBaseUrl: approvalBase(c, id),
@@ -641,7 +641,7 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
     return env;
   };
 
-  const sw = (id: string, ir: NecroIR) => stopwatchFor(BookOfTheDead.open(store.bookDir(id), { readOnly: true }), ir);
+  const sw = (id: string, ir: BridgeIR) => stopwatchFor(AuditLog.open(store.bookDir(id), { readOnly: true }), ir);
 
   const notFound = (c: Context, s: Signed, id: string) =>
     d.page(
@@ -842,7 +842,7 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
           confirmedBy: s.user.id,
           acceptNaming: form.naming === 'yes',
         },
-        { book: BookOfTheDead.open(store.bookDir(p.id)), render: (ir) => renderDerived(dir, ir) },
+        { book: AuditLog.open(store.bookDir(p.id)), render: (ir) => renderDerived(dir, ir) },
       );
       return projectPage(c, s, p, { notice: `${str(form.id)}: ${r.message}` });
     } catch (e) {
@@ -875,7 +875,7 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
           ...(sensitivity ? { sensitivity: sensitivity as Sensitivity } : {}),
           confirmedBy: s.user.id,
         },
-        { book: BookOfTheDead.open(store.bookDir(p.id)), render: (ir) => renderDerived(dir, ir) },
+        { book: AuditLog.open(store.bookDir(p.id)), render: (ir) => renderDerived(dir, ir) },
       );
       return projectPage(c, s, p, { notice: `${str(form.path)}: ${r.message}` });
     } catch (e) {
@@ -1046,7 +1046,7 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
         />,
         403,
       );
-    const book = BookOfTheDead.open(store.bookDir(p.id), { readOnly: true });
+    const book = AuditLog.open(store.bookDir(p.id), { readOnly: true });
     const lines = readChain(book);
     const status = chainStatus(book, lines);
     const cases = buildCases(lines, status).sort((a, b) => b.startedAt.localeCompare(a.startedAt));

@@ -1,10 +1,10 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { NecroIRSchema, validateIR, type NecroIR } from '@necro/ir';
+import { BridgeIRSchema, validateIR, type BridgeIR } from '@legacy-bridge/ir';
 import { EchoAdapter, type Adapter } from './adapter.ts';
 
-/** `necro.config.json` written by `necro summon` next to `ir.json`. Secrets are referenced by env var name only. */
-export interface NecroConfig {
+/** `bridge.config.json` written by `bridge generate` next to `ir.json`. Secrets are referenced by env var name only. */
+export interface BridgeConfig {
   /** Adapter-specific settings, e.g. { baseUrl, servicePath, apiKeyEnv }. */
   adapter?: Record<string, unknown>;
   /** Cedar policy files relative to the config. */
@@ -16,14 +16,14 @@ export interface NecroConfig {
 
 export interface LoadedTarget {
   dir: string;
-  ir: NecroIR;
-  config: NecroConfig;
+  ir: BridgeIR;
+  config: BridgeConfig;
   policies: string[];
   policyFiles: string[];
 }
 
 export type AdapterFactory = (
-  ir: NecroIR,
+  ir: BridgeIR,
   config: Record<string, unknown>,
   baseDir: string,
 ) => Adapter | Promise<Adapter>;
@@ -39,7 +39,7 @@ export async function createAdapter(t: LoadedTarget): Promise<Adapter> {
   const f = factories.get(t.ir.system.kind);
   if (!f)
     throw new Error(
-      `No adapter registered for "${t.ir.system.kind}". Import @necro/adapter-${t.ir.system.kind} first.`,
+      `No adapter registered for "${t.ir.system.kind}". Import @legacy-bridge/adapter-${t.ir.system.kind} first.`,
     );
   return f(t.ir, t.config.adapter ?? {}, t.dir);
 }
@@ -48,14 +48,14 @@ export async function createAdapter(t: LoadedTarget): Promise<Adapter> {
 export function loadTarget(pathArg: string, extraPolicyFiles: string[] = []): LoadedTarget {
   const p = resolve(pathArg);
   const irFile = existsSync(p) && statSync(p).isDirectory() ? join(p, 'ir.json') : p;
-  if (!existsSync(irFile)) throw new Error(`No ir.json at ${irFile}. Run \`necro summon <description>\` first.`);
+  if (!existsSync(irFile)) throw new Error(`No ir.json at ${irFile}. Run \`bridge generate <description>\` first.`);
   const dir = dirname(irFile);
   const json = JSON.parse(readFileSync(irFile, 'utf8')) as unknown;
   const v = validateIR(json);
-  if (!v.ok) throw new Error(`${irFile} is not valid Necro-IR:\n${v.problems.map((x) => `  - ${x}`).join('\n')}`);
-  const ir = NecroIRSchema.parse(json);
-  const cfgFile = join(dir, 'necro.config.json');
-  const config: NecroConfig = existsSync(cfgFile) ? (JSON.parse(readFileSync(cfgFile, 'utf8')) as NecroConfig) : {};
+  if (!v.ok) throw new Error(`${irFile} is not valid Bridge IR:\n${v.problems.map((x) => `  - ${x}`).join('\n')}`);
+  const ir = BridgeIRSchema.parse(json);
+  const cfgFile = join(dir, 'bridge.config.json');
+  const config: BridgeConfig = existsSync(cfgFile) ? (JSON.parse(readFileSync(cfgFile, 'utf8')) as BridgeConfig) : {};
   const policyFiles = [
     ...(config.policies ?? []).map((f) => resolve(dir, f)),
     ...(existsSync(join(dir, 'policies'))

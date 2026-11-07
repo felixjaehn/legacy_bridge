@@ -1,8 +1,8 @@
 /**
  * Test server for the Playwright + axe specs (not part of the product). Serves the approval app on 127.0.0.1:4799
- * with a temporary NECRO_HOME and two extra routes that only exist here:
+ * with a temporary BRIDGE_HOME and two extra routes that only exist here:
  *   POST /__e2e/seed    {"newPrice":"14.5","second":true}  -> {"id": "<approval id>"}  (price-condition shaped request)
- *   POST /__e2e/tamper  -> changes one line of the Book of the Dead file, so the chain light must turn red
+ *   POST /__e2e/tamper  -> changes one line of the audit log file, so the chain light must turn red
  * Run by playwright.config.ts (`webServer`); start it by hand with `node --import tsx packages/web/e2e/serve.ts`.
  */
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serve } from '@hono/node-server';
-import { NecroEnvironment } from '@necro/runtime';
+import { BridgeEnvironment } from '@legacy-bridge/runtime';
 import { Hono } from 'hono';
 import { createApprovalApp } from '../src/index.ts';
 
@@ -26,8 +26,8 @@ export const E2E_IBAN = 'DE89370400440532013000';
 
 const sentence = (price: string) => `The new price is ${price} EUR per 100 pieces.`;
 
-export function createE2eServer(home = mkdtempSync(join(tmpdir(), 'necro-e2e-'))) {
-  const env = NecroEnvironment.open({ home, policies: [POLICIES], approvalBaseUrl: `http://localhost:${E2E_PORT}` });
+export function createE2eServer(home = mkdtempSync(join(tmpdir(), 'bridge-e2e-'))) {
+  const env = BridgeEnvironment.open({ home, policies: [POLICIES], approvalBaseUrl: `http://localhost:${E2E_PORT}` });
   const approvals = createApprovalApp({ env, devLogin: true });
   let doc = 4100000000;
   const target = {

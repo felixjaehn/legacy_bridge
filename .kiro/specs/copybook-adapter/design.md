@@ -3,7 +3,7 @@
 ## Overview
 
 ```
-legacy/customer.cpy ──parseCopybook()──▶ Necro-IR (kind "copybook", binding: record, recordLength, keys, layout)
+legacy/customer.cpy ──parseCopybook()──▶ Bridge IR (kind "copybook", binding: record, recordLength, keys, layout)
                                               │
 agent ──tool call──▶ runtime ──Gatekeeper──▶ CopybookFileAdapter.invoke()
                                               │ read adapter.dataFile → split into records (length, separators)
@@ -44,7 +44,7 @@ Registered in `packages/adapters` (`registerAdapter('copybook', …)`, the runti
 - **COMP is big-endian, 2/4/8 bytes** (IBM). COMP-5 (native byte order) is refused. GnuCOBOL's default 1-byte
   binary for 1-2 digits differs; the sample copybook has no such field.
 - **Contract mock without HTTP.** A file system has no endpoint. The generated contract test template accepts mocks
-  that return `{ adapter: {...} }` settings in addition to `{ fetch }`; `@necro/cobol-batch` returns an in-memory
+  that return `{ adapter: {...} }` settings in addition to `{ fetch }`; `@legacy-bridge/cobol-batch` returns an in-memory
   `readFile` with the codec-built file. The committed files are covered by the drift test in the mock.
 
 ## Cobol Batch mock (`mocks/cobol-batch`)
@@ -60,6 +60,6 @@ Registered in `packages/adapters` (`registerAdapter('copybook', …)`, the runti
 
 ## Generated system
 
-`generated/customer-master/necro.config.json` points at `../../mocks/cobol-batch/data/CUSTMAST.EBCDIC.DAT`
-(`encoding: ebcdic`), so `necro haunt generated/customer-master` serves the mainframe-style file. Customer Oracle
-(task 20) reads customer 1000 from here and its shipments from Haunted Post.
+`generated/customer-master/bridge.config.json` points at `../../mocks/cobol-batch/data/CUSTMAST.EBCDIC.DAT`
+(`encoding: ebcdic`), so `bridge serve generated/customer-master` serves the mainframe-style file. Customer Oracle
+(task 20) reads customer 1000 from here and its shipments from Parcel Tracking.

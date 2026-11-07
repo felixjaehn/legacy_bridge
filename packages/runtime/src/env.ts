@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { createRequestStateCodec, type RequestStateCodec } from '@modelcontextprotocol/server';
-import { BookOfTheDead, PiiVault } from '@necro/book-of-the-dead';
+import { AuditLog, PiiVault } from '@legacy-bridge/audit-log';
 import {
   ApprovalStore,
   DEFAULT_RATE_LIMIT,
@@ -11,18 +11,18 @@ import {
   PolicyEngine,
   RateLimiter,
   type RateLimitOptions,
-} from '@necro/gatekeeper';
-import { PiiGuard, VaultMappingStore } from '@necro/pii-guard';
+} from '@legacy-bridge/gatekeeper';
+import { PiiGuard, VaultMappingStore } from '@legacy-bridge/pii-guard';
 
-/** Local state root (`NECRO_HOME`, default `./.necro`). Never committed. */
-export function necroHome(): string {
-  return resolve(process.env.NECRO_HOME ?? join(process.cwd(), '.necro'));
+/** Local state root (`BRIDGE_HOME`, default `./.bridge`). Never committed. */
+export function bridgeHome(): string {
+  return resolve(process.env.BRIDGE_HOME ?? join(process.cwd(), '.bridge'));
 }
 
-export function statePaths(home = necroHome()) {
+export function statePaths(home = bridgeHome()) {
   return {
     home,
-    book: join(home, 'book-of-the-dead'),
+    book: join(home, 'audit-log'),
     approvals: join(home, 'approvals'),
     killSwitch: join(home, 'kill-switch.json'),
     anchorKey: join(home, 'keys', 'anchor.ed25519.pem'),
@@ -54,11 +54,11 @@ export interface EnvironmentOptions {
   rateLimit?: RateLimitOptions | false;
 }
 
-/** Everything a Necro server needs at runtime, wired against one state directory. */
-export class NecroEnvironment {
+/** Everything a Bridge server needs at runtime, wired against one state directory. */
+export class BridgeEnvironment {
   private constructor(
     readonly paths: ReturnType<typeof statePaths>,
-    readonly book: BookOfTheDead,
+    readonly book: AuditLog,
     readonly approvals: ApprovalStore,
     readonly killSwitch: KillSwitch,
     readonly engine: PolicyEngine,
@@ -69,9 +69,9 @@ export class NecroEnvironment {
     readonly piiGuard: PiiGuard,
   ) {}
 
-  static open(o: EnvironmentOptions): NecroEnvironment {
-    const paths = statePaths(o.home ?? necroHome());
-    const book = BookOfTheDead.open(paths.book);
+  static open(o: EnvironmentOptions): BridgeEnvironment {
+    const paths = statePaths(o.home ?? bridgeHome());
+    const book = AuditLog.open(paths.book);
     const piiGuard = new PiiGuard({
       store: new VaultMappingStore(paths.pii, new PiiVault(paths.pii)),
       key: loadOrCreateSecret(paths.piiGuardKey),
@@ -107,6 +107,6 @@ export class NecroEnvironment {
       key: loadOrCreateSecret(paths.requestStateKey),
       ttlSeconds: 24 * 3600,
     });
-    return new NecroEnvironment(paths, book, approvals, killSwitch, engine, gatekeeper, stateCodec, base, piiGuard);
+    return new BridgeEnvironment(paths, book, approvals, killSwitch, engine, gatekeeper, stateCodec, base, piiGuard);
   }
 }

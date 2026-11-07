@@ -1,8 +1,8 @@
-import { canonicalJson } from '@necro/book-of-the-dead';
+import { canonicalJson } from '@legacy-bridge/audit-log';
 import { CATEGORY_LABELS } from './placeholder.ts';
-import type { DataCategory } from '@necro/ir';
+import type { DataCategory } from '@legacy-bridge/ir';
 
-/** How a masked value looks on a screen for humans (the approval screen). Never used for the Book of the Dead. */
+/** How a masked value looks on a screen for humans (the approval screen). Never used for the audit log. */
 export type DisplayKind = 'iban' | 'email' | 'phone' | 'card' | 'amount' | 'secret' | 'generic';
 
 const STARS = '*****';

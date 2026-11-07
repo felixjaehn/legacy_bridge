@@ -55,7 +55,7 @@ export function renderPdf(lines: string[], o: PdfOptions): Buffer {
   objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
   objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`;
   objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-  objects[4] = `<< /Title (${pdfText(o.title)}) /Producer (Necro-Bridge) >>`;
+  objects[4] = `<< /Title (${pdfText(o.title)}) /Producer (Legacy Bridge) >>`;
   pages.forEach((p, i) => {
     const footer = `Page ${i + 1} of ${pages.length}`;
     const body = [

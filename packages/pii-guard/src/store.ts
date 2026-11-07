@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { PiiVault } from '@necro/book-of-the-dead';
+import type { PiiVault } from '@legacy-bridge/audit-log';
 
 /** One placeholder and the clear value it stands for. */
 export interface MappingRecord {

@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PiiVault } from '@necro/book-of-the-dead';
+import { PiiVault } from '@legacy-bridge/audit-log';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { PiiGuard, VaultMappingStore, displayKind, maskForDisplay, parsePlaceholder } from '../src/index.ts';

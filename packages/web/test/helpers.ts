@@ -1,9 +1,9 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { FieldSensitivity } from '@necro/book-of-the-dead';
-import type { GateTarget } from '@necro/gatekeeper';
-import { NecroEnvironment } from '@necro/runtime';
+import type { FieldSensitivity } from '@legacy-bridge/audit-log';
+import type { GateTarget } from '@legacy-bridge/gatekeeper';
+import { BridgeEnvironment } from '@legacy-bridge/runtime';
 import { createApprovalApp, type ApprovalAppOptions } from '../src/index.ts';
 
 export const BASE = 'http://localhost:4747';
@@ -19,7 +19,7 @@ export function setup(
   envOptions: { rateLimit?: false; policies?: string[]; home?: string } = {},
 ) {
   const { policies = [], home = mkdtempSync(join(tmpdir(), 'web-')), ...rest } = envOptions;
-  const env = NecroEnvironment.open({ home, policies: [POLICIES, ...policies], approvalBaseUrl: BASE, ...rest });
+  const env = BridgeEnvironment.open({ home, policies: [POLICIES, ...policies], approvalBaseUrl: BASE, ...rest });
   const app = createApprovalApp({ env, devLogin: true, ...o });
   return { home, env, app };
 }
@@ -45,7 +45,7 @@ export function recordingTarget() {
 }
 
 export async function requestApproval(
-  env: NecroEnvironment,
+  env: BridgeEnvironment,
   target: GateTarget,
   params: Record<string, unknown>,
   extra: {

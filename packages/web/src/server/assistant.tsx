@@ -2,23 +2,23 @@
 /**
  * Generator assistant (/assistant): drop a legacy description, see the IR summary, let a human confirm the
  * classification of every operation, and watch the time-to-MCP stopwatch. There is no LLM in here: proposals come
- * from the Archaeologist agent (enrichment.proposed.json); this screen only shows them and records human decisions.
+ * from the Interface Analyst agent (enrichment.proposed.json); this screen only shows them and records human decisions.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BookOfTheDead } from '@necro/book-of-the-dead';
+import { AuditLog } from '@legacy-bridge/audit-log';
 import {
   confirmOperation,
   readConfirmations,
   readProposal,
   renderDerived,
   reviewRows,
-  summon,
+  generate,
   type ReviewRow,
-} from '@necro/generator';
-import { CLASSIFICATIONS, NecroIRSchema, type Classification, type NecroIR } from '@necro/ir';
-import { timeToMcp } from '@necro/runtime';
-import { Badge, Button, Table } from '@necro/ui-kit';
+} from '@legacy-bridge/generator';
+import { CLASSIFICATIONS, BridgeIRSchema, type Classification, type BridgeIR } from '@legacy-bridge/ir';
+import { timeToMcp } from '@legacy-bridge/runtime';
+import { Badge, Button, Table } from '@legacy-bridge/ui-kit';
 import type { Context, Hono } from 'hono';
 import type { JSX } from 'hono/jsx/jsx-runtime';
 import { Layout } from './pages.tsx';
@@ -26,7 +26,7 @@ import { ASSISTANT_EXTENSIONS, DEFAULT_MAX_UPLOAD_BYTES, validateUpload } from '
 import type { DemoUser } from './users.ts';
 
 export interface AssistantOptions {
-  /** Repository root that holds `legacy/` (drop folder) and `generated/` (summon output). */
+  /** Repository root that holds `legacy/` (drop folder) and `generated/` (generate output). */
   root: string;
   /** Upload limit in bytes. Default 2 MiB. */
   maxUploadBytes?: number;
@@ -50,26 +50,26 @@ export interface Stopwatch {
   firstTool?: string;
 }
 
-/** Time-to-MCP for the current description of a system, from the Book of the Dead. */
-export function stopwatchFor(book: BookOfTheDead, ir: NecroIR): Stopwatch {
+/** Time-to-MCP for the current description of a system, from the audit log. */
+export function stopwatchFor(book: AuditLog, ir: BridgeIR): Stopwatch {
   const hash = ir.system.sourceHash;
-  const summonEvent = book
-    .find((e) => e.kind === 'event' && e.data?.type === 'summon' && e.descriptionHash === hash)
+  const generateEvent = book
+    .find((e) => e.kind === 'event' && e.data?.type === 'generate' && e.descriptionHash === hash)
     .at(-1);
   const done = timeToMcp(book).find((t) => t.descriptionHash === hash);
   return {
-    ...(typeof summonEvent?.data?.droppedAt === 'string' ? { droppedAt: summonEvent.data.droppedAt } : {}),
+    ...(typeof generateEvent?.data?.droppedAt === 'string' ? { droppedAt: generateEvent.data.droppedAt } : {}),
     ...(done ? { seconds: done.seconds, ...(done.tool ? { firstTool: done.tool } : {}) } : {}),
   };
 }
 
-export function listSystems(root: string): NecroIR[] {
+export function listSystems(root: string): BridgeIR[] {
   const gen = join(root, 'generated');
   if (!existsSync(gen)) return [];
   return readdirSync(gen, { withFileTypes: true })
     .filter((d) => d.isDirectory() && SYSTEM_RE.test(d.name) && existsSync(join(gen, d.name, 'ir.json')))
     .flatMap((d) => {
-      const r = NecroIRSchema.safeParse(JSON.parse(readFileSync(join(gen, d.name, 'ir.json'), 'utf8')));
+      const r = BridgeIRSchema.safeParse(JSON.parse(readFileSync(join(gen, d.name, 'ir.json'), 'utf8')));
       return r.success ? [r.data] : [];
     });
 }
@@ -111,32 +111,32 @@ export function StopwatchView(props: { sw: Stopwatch; startHint?: string }) {
         ⏱ Stopwatch running since {sw.droppedAt} (UTC). It stops at the first audited tool call;{' '}
         {props.startHint ?? (
           <>
-            start the server with <code>necro haunt</code>.
+            start the server with <code>bridge serve</code>.
           </>
         )}
       </p>
     );
-  return <p id="stopwatch">⏱ No summon recorded for this description yet.</p>;
+  return <p id="stopwatch">⏱ No generate event recorded for this description yet.</p>;
 }
 
 export function AssistantHomePage(props: {
   user: DemoUser;
   csrf: string;
-  systems: Array<{ ir: NecroIR; sw: Stopwatch; unconfirmed: number }>;
+  systems: Array<{ ir: BridgeIR; sw: Stopwatch; unconfirmed: number }>;
   error?: string;
 }) {
   return (
-    <Layout title="Generator assistant" user={props.user} csrf={props.csrf} brand="Necro-Bridge · Generator assistant">
+    <Layout title="Generator assistant" user={props.user} csrf={props.csrf} brand="Legacy Bridge · Generator assistant">
       <h1>Generator assistant</h1>
       <Message error={props.error} />
-      <form method="post" action="/assistant/summon" enctype="multipart/form-data">
+      <form method="post" action="/assistant/generate" enctype="multipart/form-data">
         <input type="hidden" name="csrf" value={props.csrf} />
         <div class="ui-field">
           <label for="description">Legacy description (OData $metadata, WSDL, RFC signature, COBOL copybook)</label>
           <input id="description" type="file" name="description" required />
         </div>
         <div class="ui-actions">
-          <Button>Summon</Button>
+          <Button>Generate</Button>
         </div>
       </form>
       <p class="notice">
@@ -238,7 +238,7 @@ export function OperationRow(props: { r: ReviewRow; action: string; csrf: string
 }
 
 /** System id, kind, source, description hash and operation counts. */
-export function IrSummary(props: { ir: NecroIR; rows: ReviewRow[] }) {
+export function IrSummary(props: { ir: BridgeIR; rows: ReviewRow[] }) {
   const { ir } = props;
   const counts = Object.fromEntries(
     CLASSIFICATIONS.map((c) => [c, props.rows.filter((r) => r.effective === c).length]),
@@ -266,7 +266,7 @@ export function IrSummary(props: { ir: NecroIR; rows: ReviewRow[] }) {
 export function AssistantSystemPage(props: {
   user: DemoUser;
   csrf: string;
-  ir: NecroIR;
+  ir: BridgeIR;
   rows: ReviewRow[];
   stale: boolean;
   unknownIds: string[];
@@ -281,7 +281,7 @@ export function AssistantSystemPage(props: {
       title={`Assistant · ${ir.system.name}`}
       user={props.user}
       csrf={props.csrf}
-      brand="Necro-Bridge · Generator assistant"
+      brand="Legacy Bridge · Generator assistant"
     >
       {props.sw.seconds === undefined && props.sw.droppedAt ? <meta http-equiv="refresh" content="10" /> : ''}
       <p>
@@ -292,13 +292,14 @@ export function AssistantSystemPage(props: {
       <StopwatchView sw={props.sw} />
       <IrSummary ir={ir} rows={props.rows} />
       {!props.hasProposal ? (
-        <p class="notice">No proposal from the Archaeologist yet. You can still confirm each operation yourself.</p>
+        <p class="notice">No proposal from the Interface Analyst yet. You can still confirm each operation yourself.</p>
       ) : (
         ''
       )}
       {props.stale ? (
         <p class="error" role="alert">
-          The proposal was made for an older description. Its suggestions are not offered; ask the Archaeologist again.
+          The proposal was made for an older description. Its suggestions are not offered; ask the Interface Analyst
+          again.
         </p>
       ) : (
         ''
@@ -325,7 +326,7 @@ export function AssistantSystemPage(props: {
 /** Adds the assistant routes. Approvers may confirm; any signed-in person may view and drop descriptions. */
 export function mountAssistant(app: Hono, o: AssistantOptions, d: AssistantDeps): void {
   const max = o.maxUploadBytes ?? DEFAULT_MAX_UPLOAD_BYTES;
-  const book = () => BookOfTheDead.open(d.bookDir);
+  const book = () => AuditLog.open(d.bookDir);
   const sysDir = (id: string) => join(o.root, 'generated', id);
 
   const home = (
@@ -334,7 +335,7 @@ export function mountAssistant(app: Hono, o: AssistantOptions, d: AssistantDeps)
     error?: string,
     status: 200 | 400 = 200,
   ) => {
-    const b = BookOfTheDead.open(d.bookDir, { readOnly: true });
+    const b = AuditLog.open(d.bookDir, { readOnly: true });
     const systems = listSystems(o.root).map((ir) => ({
       ir,
       sw: stopwatchFor(b, ir),
@@ -357,7 +358,7 @@ export function mountAssistant(app: Hono, o: AssistantOptions, d: AssistantDeps)
     const dir = sysDir(id);
     if (!SYSTEM_RE.test(id) || !existsSync(join(dir, 'ir.json')))
       return home(c, s, `No generated system "${id}". Drop its description first.`, 400);
-    const ir = NecroIRSchema.parse(JSON.parse(readFileSync(join(dir, 'ir.json'), 'utf8')));
+    const ir = BridgeIRSchema.parse(JSON.parse(readFileSync(join(dir, 'ir.json'), 'utf8')));
     let proposal;
     let error = extra.error;
     try {
@@ -377,7 +378,7 @@ export function mountAssistant(app: Hono, o: AssistantOptions, d: AssistantDeps)
         stale={review.stale}
         unknownIds={review.unknownIds}
         hasProposal={Boolean(proposal)}
-        sw={stopwatchFor(BookOfTheDead.open(d.bookDir, { readOnly: true }), ir)}
+        sw={stopwatchFor(AuditLog.open(d.bookDir, { readOnly: true }), ir)}
         {...(error ? { error } : {})}
         {...(extra.notice ? { notice: extra.notice } : {})}
       />,
@@ -391,7 +392,7 @@ export function mountAssistant(app: Hono, o: AssistantOptions, d: AssistantDeps)
     return home(c, s);
   });
 
-  app.post('/assistant/summon', async (c) => {
+  app.post('/assistant/generate', async (c) => {
     const s = d.signedIn(c);
     if (!s) return c.text('Sign in first, then drop the file again.', 401);
     const form = await c.req.parseBody();
@@ -405,10 +406,10 @@ export function mountAssistant(app: Hono, o: AssistantOptions, d: AssistantDeps)
     const target = join(legacy, checked.name);
     writeFileSync(target, Buffer.from(await file.arrayBuffer()));
     try {
-      const r = summon(target, { cwd: o.root, book: book() });
+      const r = generate(target, { cwd: o.root, book: book() });
       return c.redirect(`/assistant/${r.ir.system.id}`, 303);
     } catch (e) {
-      return home(c, s, `Summon failed: ${(e as Error).message}`, 400);
+      return home(c, s, `Generate failed: ${(e as Error).message}`, 400);
     }
   });
 

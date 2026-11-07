@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 
-export const SESSION_COOKIE = 'necro_approval_session';
+export const SESSION_COOKIE = 'bridge_approval_session';
 
 export interface Session {
   userId: string;

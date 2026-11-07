@@ -3,8 +3,8 @@
 ## Introduction
 
 The approval screen is where a second human decides on a write the agent proposed. It runs locally at
-`http://localhost:4747` (`NECRO_APPROVAL_URL`), reads the same file-based `ApprovalStore` as the MCP server and records
-every decision in the Book of the Dead through that store.
+`http://localhost:4747` (`BRIDGE_APPROVAL_URL`), reads the same file-based `ApprovalStore` as the MCP server and records
+every decision in the audit log through that store.
 
 ## Requirement 1 – Show concrete parameters, never instructions
 
@@ -27,7 +27,7 @@ every decision in the Book of the Dead through that store.
 3. IF the user has no `approver` role THEN THE decision SHALL be refused with HTTP 403.
 4. IF the verdict is reject and no reason is given THEN THE decision SHALL be refused with HTTP 400.
 5. WHEN the first approver changes values THE store SHALL record each change as `{field, proposed, approved}` and the
-   Book of the Dead entry SHALL read "agent proposed X, human set Y" (sensitive values redacted).
+   Audit log entry SHALL read "agent proposed X, human set Y" (sensitive values redacted).
 6. Corrections to unknown parameters and wrongly typed form values SHALL be refused with HTTP 400. A correction of a
    sensitive parameter SHALL be stored as a placeholder (pii-guard spec, Requirement 15).
 7. WHERE four eyes are required THE second approver SHALL differ from requester and first approver and SHALL NOT
@@ -45,17 +45,17 @@ every decision in the Book of the Dead through that store.
 
 ## Requirement 4 – Executed value equals approved value
 
-1. WHEN the agent retries with `necro_approval_id` THE Gatekeeper SHALL hand exactly `approvedParams` to the adapter,
+1. WHEN the agent retries with `bridge_approval_id` THE Gatekeeper SHALL hand exactly `approvedParams` to the adapter,
    whatever parameters the retry carries (PBT).
 
 ## Requirement 5 – Operation
 
-1. `necro web` (and `pnpm web`) SHALL serve the screen on the port of `NECRO_APPROVAL_URL` (default 4747), `--port`
+1. `bridge web` (and `pnpm web`) SHALL serve the screen on the port of `BRIDGE_APPROVAL_URL` (default 4747), `--port`
    overriding it; `--no-dev-login` SHALL require passwords.
 
 ## Requirement 6 – Full approval screen and design system (task 11)
 
-1. WHEN the approval carries `evidence.summary` (computed by the app, e.g. Price Ghost from the target system) THE
+1. WHEN the approval carries `evidence.summary` (computed by the app, e.g. Procurement app from the target system) THE
    screen SHALL show one row with the columns Position (supplier, material, plant, info record), Old / New,
    Deviation, Valid from, Source, Checks and Action.
 2. WHEN the deviation is above the threshold THE Deviation cell SHALL be coloured and SHALL say "above the N %
@@ -71,5 +71,5 @@ every decision in the Book of the Dead through that store.
    decision SHALL be refused with HTTP 400 and the user told to reject and ask for a new request.
 8. EVERY interactive element SHALL be a native, labelled control in DOM tab order, without positive `tabindex`, with
    a visible `:focus-visible` outline; all token text colours SHALL reach WCAG AA (4.5:1).
-9. THE static accessibility checker (`@necro/ui-kit` `checkHtml`) SHALL report zero findings on every screen; the
+9. THE static accessibility checker (`@legacy-bridge/ui-kit` `checkHtml`) SHALL report zero findings on every screen; the
    Playwright + axe specs in `packages/web/e2e` SHALL report no critical or serious violation.

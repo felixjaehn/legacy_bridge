@@ -70,7 +70,7 @@ export function decodeText(bytes: Uint8Array, enc: Encoding): string {
     if (enc === 'ascii') {
       if (b > 0x7f)
         throw new CodecError(
-          `Byte 0x${hex(b)} is not ASCII. If the file comes from a mainframe, set adapter.encoding to "ebcdic" in necro.config.json.`,
+          `Byte 0x${hex(b)} is not ASCII. If the file comes from a mainframe, set adapter.encoding to "ebcdic" in bridge.config.json.`,
         );
       s += String.fromCharCode(b);
     } else s += String.fromCharCode(CP037_TO_UNICODE[b]!);

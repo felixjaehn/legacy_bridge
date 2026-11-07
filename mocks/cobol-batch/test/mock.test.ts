@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decodeRecord } from '@necro/adapter-copybook';
+import { decodeRecord } from '@legacy-bridge/adapter-copybook';
 import { describe, expect, it } from 'vitest';
 import {
   ASCII_FILE,
@@ -26,7 +26,7 @@ describe('Cobol Batch mock', () => {
   it('has invented customers including 1000 with fake bank data only', () => {
     expect(CUSTOMERS.map((c) => c.customerId)).toEqual([1000, 1001, 1002, 1003, 1004]);
     for (const c of CUSTOMERS) {
-      expect(c.bankDetails.bankIban).toMatch(/^XX\d{2}GHOST/); // XX is no ISO country: never a real IBAN
+      expect(c.bankDetails.bankIban).toMatch(/^XX\d{2}TESTB/); // XX is no ISO country: never a real IBAN
       expect(c.contactEmail).toMatch(/\.example$/);
       expect(c.contactPhone).toMatch(/^\+99 /);
     }
@@ -56,7 +56,7 @@ describe('Cobol Batch mock', () => {
     expect(src).toContain('       COPY CUSTOMER.');
     expect(src).toContain('RECORD CONTAINS 340 CHARACTERS.');
     for (const c of CUSTOMERS) expect(src).toContain(`PERFORM CUSTOMER-${c.customerId}`);
-    expect(src).toContain("MOVE 'Crypt & Keys Locksmiths'");
+    expect(src).toContain("MOVE 'Lock & Key Locksmiths'");
     expect(src).toContain('MOVE -45.20 TO OPEN-BALANCE');
   });
 

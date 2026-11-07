@@ -4,7 +4,7 @@
   xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
   xmlns:sap="http://www.sap.com/Protocols/SAPData">
   <edmx:DataServices m:DataServiceVersion="2.0">
-    <Schema Namespace="ZGHOST_CONTACTS_SRV" xml:lang="en" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+    <Schema Namespace="ZDEMO_CONTACTS_SRV" xml:lang="en" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
       <EntityType Name="Contact" sap:label="Contact person">
         <Key>
           <PropertyRef Name="ContactId"/>
@@ -21,8 +21,8 @@
         <Property Name="Volume" Type="Edm.Decimal" Precision="13" Scale="3" sap:unit="VolumeUnit" sap:label="Order volume"/>
         <Property Name="VolumeUnit" Type="Edm.String" MaxLength="3" sap:label="Volume unit" sap:semantics="unit-of-measure"/>
       </EntityType>
-      <EntityContainer Name="ZGHOST_CONTACTS_SRV_Entities" m:IsDefaultEntityContainer="true">
-        <EntitySet Name="Contacts" EntityType="ZGHOST_CONTACTS_SRV.Contact" sap:creatable="false" sap:updatable="false" sap:deletable="false"/>
+      <EntityContainer Name="ZDEMO_CONTACTS_SRV_Entities" m:IsDefaultEntityContainer="true">
+        <EntitySet Name="Contacts" EntityType="ZDEMO_CONTACTS_SRV.Contact" sap:creatable="false" sap:updatable="false" sap:deletable="false"/>
       </EntityContainer>
     </Schema>
   </edmx:DataServices>

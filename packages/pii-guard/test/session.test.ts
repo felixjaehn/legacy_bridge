@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PiiVault } from '@necro/book-of-the-dead';
+import { PiiVault } from '@legacy-bridge/audit-log';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -41,8 +41,8 @@ describe('placeholders', () => {
     const iban = makeIban('DE', '370400440532013000');
     const { data, replaced } = s.pseudonymise(
       [
-        { id: '1', name: 'Mortimer Grave', iban, email: 'm.grave@crypt.example', salary: 52000 },
-        { id: '2', name: 'Mortimer Grave', iban: 'XX00 1234', email: '', salary: null },
+        { id: '1', name: 'John Miller', iban, email: 'j.miller@example.com', salary: 52000 },
+        { id: '2', name: 'John Miller', iban: 'XX00 1234', email: '', salary: null },
       ],
       INFO,
     );
@@ -85,12 +85,12 @@ describe('placeholders', () => {
   it('pseudonymises birth-date fields and registered known values (whole and inside text)', () => {
     const guard = new PiiGuard({ key: KEY });
     guard.registerKnownValues('customer-1000', [
-      { value: 'Ravenmoor Lantern Works', category: 'person-name' },
+      { value: 'Riverside Lamp Works', category: 'person-name' },
       { value: 4711, category: 'person-identifier' },
     ]);
     const s = guard.openSession();
     const r = s.pseudonymise(
-      { dob: '1970-01-31', company: 'Ravenmoor Lantern Works', text: 'Ask Ravenmoor Lantern Works Ltd', no: 4711 },
+      { dob: '1970-01-31', company: 'Riverside Lamp Works', text: 'Ask Riverside Lamp Works Ltd', no: 4711 },
       { categories: { dob: 'birth-date' } },
     );
     const out = r.data as unknown as Record<string, string>;
@@ -177,12 +177,12 @@ describe('resolve', () => {
     expect(fingerprintPii(`pay ${iban}`, { fingerprint: g.fingerprint })).toBe(`pay [redacted IBAN ${f}]`);
   });
 
-  it('the book filter still catches the longest value first after many mints', () => {
+  it('the audit log filter still catches the longest value first after many mints', () => {
     const g = new PiiGuard({ key: KEY });
     const s = g.session('alice');
     for (let i = 0; i < 2000; i++) s.pseudonymiseValue(`Customer ${i}`, 'PERSON');
-    s.pseudonymiseValue('Customer 1999 Ravenmoor', 'PERSON');
-    expect(g.scrubClear('to Customer 1999 Ravenmoor and Customer 7')).toBe(
+    s.pseudonymiseValue('Customer 1999 Riverside', 'PERSON');
+    expect(g.scrubClear('to Customer 1999 Riverside and Customer 7')).toBe(
       'to [pii PERSON removed] and [pii PERSON removed]',
     );
   });
@@ -210,9 +210,9 @@ describe('encrypted mapping in the PII vault', () => {
     const a = persistent();
     const s = a.guard.session('alice');
     const iban = makeIban('DE', '120300001234567890');
-    const p = s.pseudonymise({ name: 'Mortimer Grave', iban }, INFO).data as Record<string, string>;
+    const p = s.pseudonymise({ name: 'John Miller', iban }, INFO).data as Record<string, string>;
     const disk = filesText(a.dir);
-    expect(disk).not.toContain('Mortimer');
+    expect(disk).not.toContain('Miller');
     expect(disk).not.toContain(iban);
     expect(disk).toContain(p.name);
     const other = persistent(a.dir).guard;
@@ -223,42 +223,42 @@ describe('encrypted mapping in the PII vault', () => {
   it('shredding a subject makes its placeholders unresolvable, other subjects keep working', () => {
     for (const make of [() => persistent().guard, () => new PiiGuard({ key: KEY })]) {
       const guard = make();
-      guard.registerKnownValues('customer-1000', [{ value: 'Ravenmoor Lantern Works', category: 'person-name' }]);
+      guard.registerKnownValues('customer-1000', [{ value: 'Riverside Lamp Works', category: 'person-name' }]);
       const s = guard.session('alice');
       const p = s.pseudonymise(
-        { company: 'Ravenmoor Lantern Works', other: 'Mortimer Grave' },
+        { company: 'Riverside Lamp Works', other: 'John Miller' },
         {
           sensitivity: { other: 'personal' },
         },
       ).data as Record<string, string>;
       guard.shred('customer-1000');
       expect(() => s.resolve(p.company)).toThrow(/erased \(crypto-shredded\)/);
-      expect(s.resolve(p.other).data).toBe('Mortimer Grave');
+      expect(s.resolve(p.other).data).toBe('John Miller');
       // The value is forgotten as a known value; seen again it gets a new placeholder of the session subject.
-      expect(s.pseudonymise({ c: 'Ravenmoor Lantern Works' }, { sensitivity: { c: 'personal' } }).data.c).not.toBe(
+      expect(s.pseudonymise({ c: 'Riverside Lamp Works' }, { sensitivity: { c: 'personal' } }).data.c).not.toBe(
         p.company,
       );
     }
   });
 });
 
-describe('Book of the Dead filter', () => {
+describe('Audit log filter', () => {
   it('replaces known and pseudonymised clear values in free-form entry parts only', () => {
     const guard = new PiiGuard({ key: KEY });
-    guard.registerKnownValues('customer-1000', [{ value: 'Ravenmoor Lantern Works', category: 'person-name' }]);
+    guard.registerKnownValues('customer-1000', [{ value: 'Riverside Lamp Works', category: 'person-name' }]);
     guard
       .openSession()
       .pseudonymise(
-        { name: 'Mortimer Grave' },
+        { name: 'John Miller' },
         { sensitivity: { name: 'personal' }, categories: { name: 'person-name' } },
       );
     const e = guard.bookFilter({
       kind: 'intent',
       correlationId: 'c',
       principal: 'alice',
-      intent: 'Update Mortimer Grave and Ravenmoor Lantern Works Ltd',
-      params: { who: 'Mortimer Grave', n: 3 },
-      result: { status: 'error', message: 'No Mortimer Grave', responseHash: 'abc' },
+      intent: 'Update John Miller and Riverside Lamp Works Ltd',
+      params: { who: 'John Miller', n: 3 },
+      result: { status: 'error', message: 'No John Miller', responseHash: 'abc' },
     });
     expect(e.intent).toBe('Update [pii PERSON removed] and [pii PERSON removed] Ltd');
     expect(e.params).toEqual({ who: '[pii PERSON removed]', n: 3 });

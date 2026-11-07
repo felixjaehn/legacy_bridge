@@ -5,7 +5,7 @@
     "kind": "copybook",
     "name": "Customer Master",
     "description": "Fixed-length CUSTOMER-RECORD records described by the COBOL copybook customer.cpy.",
-    "sourceHash": "18aad1e55190d27d53977f3c882e5ab67873eb71853c04a0f3f634b95528c13f",
+    "sourceHash": "8a728e69ed3fdbf8f7e2a1b19ec20b83fef2f81e1403397ef17454a5649c04d9",
     "sourceFile": "legacy/customer.cpy"
   },
   "types": {

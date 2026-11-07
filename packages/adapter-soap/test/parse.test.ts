@@ -1,43 +1,43 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { effectiveClassification, toToolInputSchema, validateIR, type NecroIR, type TypeRef } from '@necro/ir';
+import { effectiveClassification, toToolInputSchema, validateIR, type BridgeIR, type TypeRef } from '@legacy-bridge/ir';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { classify, deriveSystemId, parseWsdl } from '../src/index.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const wsdl = readFileSync(join(here, '../../../legacy/haunted-post.wsdl'), 'utf8');
-const ir = parseWsdl(wsdl, { systemId: 'haunted-post', sourceFile: 'legacy/haunted-post.wsdl' });
-const op = (ir: NecroIR, id: string) => {
+const wsdl = readFileSync(join(here, '../../../legacy/parcel-tracking.wsdl'), 'utf8');
+const ir = parseWsdl(wsdl, { systemId: 'parcel-tracking', sourceFile: 'legacy/parcel-tracking.wsdl' });
+const op = (ir: BridgeIR, id: string) => {
   const o = ir.operations.find((x) => x.id === id);
   if (!o) throw new Error(`no operation ${id}; have ${ir.operations.map((x) => x.id).join(', ')}`);
   return o;
 };
 const fieldsOf = (t: TypeRef | undefined) => (t?.kind === 'object' ? t.fields : []);
 
-describe('WSDL 1.1 – Haunted Post (golden, Req 1)', () => {
-  // Regenerate after an intentional change: NECRO_UPDATE_GOLDEN=1 pnpm vitest run packages/adapter-soap
-  it('matches the golden IR (test/fixtures/haunted-post.ir.json)', () => {
-    const golden = join(here, 'fixtures/haunted-post.ir.json');
-    if (process.env.NECRO_UPDATE_GOLDEN) writeFileSync(golden, `${JSON.stringify(ir, null, 2)}\n`);
+describe('WSDL 1.1 – Parcel Tracking (golden, Req 1)', () => {
+  // Regenerate after an intentional change: BRIDGE_UPDATE_GOLDEN=1 pnpm vitest run packages/adapter-soap
+  it('matches the golden IR (test/fixtures/parcel-tracking.ir.json)', () => {
+    const golden = join(here, 'fixtures/parcel-tracking.ir.json');
+    if (process.env.BRIDGE_UPDATE_GOLDEN) writeFileSync(golden, `${JSON.stringify(ir, null, 2)}\n`);
     expect(ir).toEqual(JSON.parse(readFileSync(golden, 'utf8')));
   });
 
   it('produces a valid IR with system info and a JSON schema per tool', () => {
     expect(validateIR(ir)).toMatchObject({ ok: true });
-    expect(ir.system).toMatchObject({ id: 'haunted-post', kind: 'soap', name: 'HauntedPost' });
+    expect(ir.system).toMatchObject({ id: 'parcel-tracking', kind: 'soap', name: 'ParcelTracking' });
     expect(ir.system.sourceHash).toMatch(/^[0-9a-f]{64}$/);
     for (const o of ir.operations) expect(toToolInputSchema(ir, o)).toHaveProperty('type', 'object');
   });
 
   it('names tools <system>_<verb>_<object> and classifies by verb; unknown verbs stay critical (Req 1.4)', () => {
     expect(ir.operations.map((o) => `${o.toolName}:${effectiveClassification(o)}:${o.classificationSource}`)).toEqual([
-      'haunted_post_track_shipment:read:inferred',
-      'haunted_post_list_shipments_by_customer:read:inferred',
-      'haunted_post_request_redelivery:write:inferred',
+      'parcel_tracking_track_shipment:read:inferred',
+      'parcel_tracking_list_shipments_by_customer:read:inferred',
+      'parcel_tracking_request_redelivery:write:inferred',
     ]);
-    expect(classify('ExorciseParcel')).toEqual({ classification: 'critical', source: 'unknown' });
+    expect(classify('ScrapParcel')).toEqual({ classification: 'critical', source: 'unknown' });
     expect(classify('CancelShipment')).toEqual({ classification: 'critical', source: 'inferred' });
   });
 
@@ -45,7 +45,7 @@ describe('WSDL 1.1 – Haunted Post (golden, Req 1)', () => {
     const shipment = fieldsOf(ir.types.Shipment);
     const byName = Object.fromEntries(shipment.map((f) => [f.name, f]));
     expect(byName.trackingNumber).toMatchObject({ required: true, type: { kind: 'string', maxLength: 12 } });
-    expect(byName.trackingNumber!.description).toContain('pattern HP[0-9]{10}');
+    expect(byName.trackingNumber!.description).toContain('pattern PT[0-9]{10}');
     expect(byName.orderReference).toMatchObject({ required: false, type: { kind: 'string' } });
     expect(byName.status!.description).toContain('one of: CREATED, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, RETURNED');
     expect(byName.pieces!.type).toEqual({ kind: 'integer', min: -2147483648, max: 2147483647 });
@@ -93,9 +93,9 @@ describe('WSDL 1.1 – Haunted Post (golden, Req 1)', () => {
     expect(list.binding).toMatchObject({
       protocol: 'soap',
       soapVersion: '1.1',
-      soapAction: 'urn:necro:haunted-post:tracking:1#ListShipmentsByCustomer',
-      endpoint: 'http://localhost:4720/haunted-post/TrackingService',
-      namespace: 'urn:necro:haunted-post:tracking:1',
+      soapAction: 'urn:legacy-bridge:parcel-tracking:1#ListShipmentsByCustomer',
+      endpoint: 'http://localhost:4720/parcel-tracking/TrackingService',
+      namespace: 'urn:legacy-bridge:parcel-tracking:1',
       requestElement: 'ListShipmentsByCustomerRequest',
       responseElement: 'ListShipmentsByCustomerResponse',
       qualified: true,
@@ -106,7 +106,7 @@ describe('WSDL 1.1 – Haunted Post (golden, Req 1)', () => {
   });
 
   it('derives a system id from the WSDL name', () => {
-    expect(parseWsdl(wsdl).system.id).toBe('haunted_post');
+    expect(parseWsdl(wsdl).system.id).toBe('parcel_tracking');
     expect(deriveSystemId('TrackingService')).toBe('tracking');
   });
 });

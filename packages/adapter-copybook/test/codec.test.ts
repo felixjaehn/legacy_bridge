@@ -129,8 +129,8 @@ describe('plain-English errors (Req 2.3)', () => {
     expect(() => put('12,5')).toThrow(/is not a number/);
     expect(() => put(1e21)).toThrow(/Pass it as a decimal string/);
     const x = parseCopybookLayout('01 R.\n   05 NAME PIC X(3).\n')[0]!;
-    expect(() => encodeRecord(x, { name: 'Ghost' }, 'ascii')).toThrow(
-      'NAME (name): "Ghost" has 5 characters, but PIC X(3) holds 3.',
+    expect(() => encodeRecord(x, { name: 'Hello' }, 'ascii')).toThrow(
+      'NAME (name): "Hello" has 5 characters, but PIC X(3) holds 3.',
     );
     expect(() => encodeRecord(x, { nmae: 'G' }, 'ascii')).toThrow('record has no field "nmae". Known fields: name.');
   });

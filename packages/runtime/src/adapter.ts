@@ -1,5 +1,5 @@
-import type { NecroIR, Operation } from '@necro/ir';
-import type { KnownValueSet } from '@necro/pii-guard';
+import type { BridgeIR, Operation } from '@legacy-bridge/ir';
+import type { KnownValueSet } from '@legacy-bridge/pii-guard';
 
 export interface InvokeContext {
   /** Pseudonymous principal on whose behalf the agent acts. Adapters must use their own credentials. */
@@ -7,7 +7,7 @@ export interface InvokeContext {
   correlationId?: string;
   /**
    * Set by the Gatekeeper only for writes whose approval by a different person exists and was consumed (the intent
-   * entry is already in the Book of the Dead). Adapters that commit (RFC BAPI_TRANSACTION_COMMIT) refuse without it.
+   * entry is already in the audit log). Adapters that commit (RFC BAPI_TRANSACTION_COMMIT) refuse without it.
    */
   approval?: { id: string; approver: string; secondApprover?: string };
 }
@@ -22,10 +22,10 @@ export interface InvokeResult {
 
 /**
  * The adapter contract – the whole skeleton in three functions.
- * Adapters never talk to the Gatekeeper or the Book of the Dead; the runtime wraps every call.
+ * Adapters never talk to the Gatekeeper or the audit log; the runtime wraps every call.
  */
 export interface Adapter {
-  describe(): NecroIR | Promise<NecroIR>;
+  describe(): BridgeIR | Promise<BridgeIR>;
   invoke(op: Operation, input: Record<string, unknown>, ctx: InvokeContext): Promise<InvokeResult>;
   dryRun?(op: Operation, input: Record<string, unknown>, ctx: InvokeContext): Promise<unknown>;
   /**
@@ -39,9 +39,9 @@ export interface Adapter {
 export class EchoAdapter implements Adapter {
   readonly stored: unknown[] = [];
 
-  constructor(private readonly ir: NecroIR) {}
+  constructor(private readonly ir: BridgeIR) {}
 
-  describe(): NecroIR {
+  describe(): BridgeIR {
     return this.ir;
   }
 

@@ -11,8 +11,8 @@ test-results/
 # Agent planning state (not part of the submission)
 .agents/
 
-# Local runtime state (Book of the Dead, approvals, mock databases, keys)
-.necro/
+# Local runtime state (audit log, approvals, mock databases, keys)
+.bridge/
 *.sqlite
 *.sqlite-journal
 
@@ -28,8 +28,8 @@ nwrfcsdk/
 # Local RFC transport modules for a real SAP system (see .kiro/specs/rfc-adapter/design.md)
 generated/*/local-rfc.*
 
-# Private planning document (German concept, not part of the submission)
-Chalk Ghost*.pdf
+# Private planning documents (not part of the submission)
+/*.pdf
 
 # Output of the GnuCOBOL batch in Docker (mocks/cobol-batch/scripts/regenerate.sh)
 mocks/cobol-batch/.out/

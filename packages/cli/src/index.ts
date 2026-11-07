@@ -1,27 +1,27 @@
 /**
- * The `necro` command. Each command is a function returning an exit code so it can be tested in-process.
+ * The `bridge` command. Each command is a function returning an exit code so it can be tested in-process.
  */
 import { readFileSync } from 'node:fs';
-import { summarize, validateIR } from '@necro/ir';
-import { BookOfTheDead, loadOrCreateAnchorKey } from '@necro/book-of-the-dead';
+import { summarize, validateIR } from '@legacy-bridge/ir';
+import { AuditLog, loadOrCreateAnchorKey } from '@legacy-bridge/audit-log';
 import { paths } from './state.ts';
 
 import { commands, register, stdIo, type Io } from './registry.ts';
 import './data-map.ts';
 import './enrich.ts';
 import './gate.ts';
-import './haunt.ts';
+import './serve.ts';
 import './new-app.ts';
-import './summon.ts';
+import './generate.ts';
 import './web.ts';
 
 export { commands, register, stdIo, type Io };
-export { prepareHaunt } from './haunt.ts';
+export { prepareServe } from './serve.ts';
 
-register('ir validate', 'Validate a Necro-IR JSON file', (args, io) => {
+register('ir validate', 'Validate a Bridge IR JSON file', (args, io) => {
   const file = args[0];
   if (!file) {
-    io.err('Usage: necro ir validate <file.ir.json>');
+    io.err('Usage: bridge ir validate <file.ir.json>');
     return 2;
   }
   let json: unknown;
@@ -33,7 +33,7 @@ register('ir validate', 'Validate a Necro-IR JSON file', (args, io) => {
   }
   const r = validateIR(json);
   if (!r.ok) {
-    io.err(`✖ ${file} is not valid Necro-IR (${r.problems.length} problem${r.problems.length === 1 ? '' : 's'}):`);
+    io.err(`✖ ${file} is not valid Bridge IR (${r.problems.length} problem${r.problems.length === 1 ? '' : 's'}):`);
     for (const p of r.problems) io.err(`  - ${p}`);
     return 1;
   }
@@ -43,18 +43,18 @@ register('ir validate', 'Validate a Necro-IR JSON file', (args, io) => {
   return 0;
 });
 
-register('verify', 'Recompute the Book of the Dead hash chain and check signed anchors', (_args, io) => {
-  const book = BookOfTheDead.open(paths.book(), { readOnly: true });
+register('verify', 'Recompute the audit log hash chain and check signed anchors', (_args, io) => {
+  const book = AuditLog.open(paths.book(), { readOnly: true });
   const { publicKey } = loadOrCreateAnchorKey(paths.anchorKey());
   const r = book.verify({ publicKey });
   if (!r.ok) {
     const b = r.firstBreak!;
-    io.err(`✖ Book of the Dead BROKEN at entry ${b.seq}${b.line ? ` (line ${b.line})` : ''}: ${b.reason}`);
+    io.err(`✖ Audit log BROKEN at entry ${b.seq}${b.line ? ` (line ${b.line})` : ''}: ${b.reason}`);
     io.err(`  ${r.count} entries before the break are intact. File: ${book.file}`);
     return 1;
   }
   io.out(
-    `✔ Book of the Dead intact: ${r.count} entries, head ${r.head.hash.slice(0, 12)}…, ${r.anchorsChecked} anchor(s) valid`,
+    `✔ Audit log intact: ${r.count} entries, head ${r.head.hash.slice(0, 12)}…, ${r.anchorsChecked} anchor(s) valid`,
   );
   if (r.openCorrelations.length) {
     io.out(
@@ -65,7 +65,7 @@ register('verify', 'Recompute the Book of the Dead hash chain and check signed a
 });
 
 register('anchor', 'Sign the current chain head (daily anchor)', (_args, io) => {
-  const book = BookOfTheDead.open(paths.book());
+  const book = AuditLog.open(paths.book());
   const { privateKey } = loadOrCreateAnchorKey(paths.anchorKey());
   const a = book.anchor(privateKey);
   io.out(`⚓ anchored entry ${a.seq} (${a.hash.slice(0, 12)}…) for ${a.date}, key ${a.keyId}`);
@@ -79,8 +79,8 @@ export async function main(argv: string[], io: Io = stdIo): Promise<number> {
     const cmd = commands[name];
     if (cmd) return cmd.run(argv.slice(n), io);
   }
-  io.err('necro – any legacy interface, one command, every call on the record\n');
+  io.err('bridge – any legacy interface, one command, every call on the record\n');
   io.err('Commands:');
-  for (const [name, c] of Object.entries(commands)) io.err(`  necro ${name.padEnd(16)} ${c.summary}`);
+  for (const [name, c] of Object.entries(commands)) io.err(`  bridge ${name.padEnd(16)} ${c.summary}`);
   return argv.length ? 2 : 0;
 }

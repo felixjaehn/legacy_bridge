@@ -1,6 +1,6 @@
 # Tasks: Auditability suite
 
-- [x] 1. Harness: temp `NECRO_HOME`, invented ledger IR and adapter, traced Book of the Dead with injectable failures,
+- [x] 1. Harness: temp `BRIDGE_HOME`, invented ledger IR and adapter, traced Audit log with injectable failures,
       `assertAudited`
   - _Requirements: 1.1, 2.1, 2.2, 3.1_
 - [x] 2. Call path cases A1–A5 (MCP in memory, MCP HTTP with audience token, runner, known-values failure, write

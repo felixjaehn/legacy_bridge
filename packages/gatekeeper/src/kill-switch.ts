@@ -6,7 +6,7 @@ export interface KillSwitchState {
   tools: string[];
 }
 
-/** File-backed kill switch, re-read on every call so `necro exorcise` acts without a restart. */
+/** File-backed kill switch, re-read on every call so `bridge block` acts without a restart. */
 export class KillSwitch {
   constructor(readonly file: string) {}
 
@@ -25,7 +25,7 @@ export class KillSwitch {
     return this.state().tools.includes(tool);
   }
 
-  exorcise(tool: string): void {
+  block(tool: string): void {
     const s = this.state();
     if (!s.tools.includes(tool)) s.tools.push(tool);
     this.save(s);

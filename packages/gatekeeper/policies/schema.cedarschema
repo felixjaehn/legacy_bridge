@@ -1,4 +1,4 @@
-// Cedar schema for Necro-Bridge. Every request carries the full context so forbid policies can never error.
+// Cedar schema for Legacy Bridge. Every request carries the full context so forbid policies can never error.
 
 entity Group in [Group];
 entity User in [Group] {
@@ -26,7 +26,7 @@ type GateContext = {
 // readSensitive: may this principal receive clear personal/secret values instead of PII guard pseudonyms
 // (placeholders like [[IBAN_20c2]])? Default deny.
 // revealSensitive: may this person reveal one masked value of a request on the approval screen (each reveal is
-// recorded in the Book of the Dead)? Asked with the tool of the request as resource. Default deny.
+// recorded in the audit log)? Asked with the tool of the request as resource. Default deny.
 action read, write, critical, readSensitive, revealSensitive appliesTo {
   principal: [User],
   resource: [Tool],

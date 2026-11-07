@@ -4,16 +4,16 @@
  */
 import {
   inferredSemantics,
-  NecroIRSchema,
+  BridgeIRSchema,
   SENSITIVITIES,
   sha256,
   TOOL_NAME_RE,
   type Classification,
   type Field,
-  type NecroIR,
+  type BridgeIR,
   type Operation,
   type TypeRef,
-} from '@necro/ir';
+} from '@legacy-bridge/ir';
 import * as z from 'zod/v4';
 import { ELEMENTARY, IMPLIED_LENGTH, toIrType, type AbapType, type Elementary } from './abap.ts';
 
@@ -233,7 +233,7 @@ export function readSignature(text: string): RfcSignature {
   const parsed = RfcSignatureSchema.safeParse(parseJson(text));
   if (!parsed.success)
     throw new Error(
-      `The RFC signature has problems:\n${parsed.error.issues.map((i) => `  - ${i.path.join('.') || '(root)'}: ${i.message}`).join('\n')}\nFix them and run summon again.`,
+      `The RFC signature has problems:\n${parsed.error.issues.map((i) => `  - ${i.path.join('.') || '(root)'}: ${i.message}`).join('\n')}\nFix them and run bridge generate again.`,
     );
   return parsed.data;
 }
@@ -246,8 +246,8 @@ export function deriveSystemId(name: string): string {
   return (/^[a-z]/.test(id) ? id : `rfc-${id}`).slice(0, 40).replace(/-+$/, '') || 'rfc';
 }
 
-/** Parses an RFC signature file into Necro-IR. */
-export function parseRfcSignature(text: string, opts: ParseOptions = {}): NecroIR {
+/** Parses an RFC signature file into Bridge IR. */
+export function parseRfcSignature(text: string, opts: ParseOptions = {}): BridgeIR {
   const sig = readSignature(text);
   const systemId = opts.systemId ?? sig.system.id ?? deriveSystemId(sig.system.name);
   const prefix = systemId.replace(/-/g, '_');
@@ -356,7 +356,7 @@ export function parseRfcSignature(text: string, opts: ParseOptions = {}): NecroI
     });
   }
 
-  return NecroIRSchema.parse({
+  return BridgeIRSchema.parse({
     irVersion: '1',
     system: {
       id: systemId,

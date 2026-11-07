@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BookOfTheDead } from '@necro/book-of-the-dead';
+import { AuditLog } from '@legacy-bridge/audit-log';
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import { ApprovalStore, Gatekeeper, KillSwitch, PolicyEngine, type GateCall, type GateTarget } from '../src/index.ts';
@@ -16,7 +16,7 @@ permit (principal in Group::"procurement", action == Action::"write", resource i
 
 function setup(policies = PROCUREMENT) {
   const dir = mkdtempSync(join(tmpdir(), 'gate-'));
-  const book = BookOfTheDead.open(join(dir, 'book'));
+  const book = AuditLog.open(join(dir, 'book'));
   const approvals = new ApprovalStore(join(dir, 'approvals'), book);
   const killSwitch = new KillSwitch(join(dir, 'kill-switch.json'));
   const engine = PolicyEngine.load({ appPolicies: [policies] });
@@ -306,7 +306,7 @@ describe('Gatekeeper.execute', () => {
     const { gate, book, approvals } = setup();
     const append = book.append.bind(book);
     vi.spyOn(book, 'append').mockImplementation((e) => {
-      if (e.kind === 'approval') throw new Error('Book of the Dead: disk full');
+      if (e.kind === 'approval') throw new Error('Audit log: disk full');
       return append(e);
     });
     const r = await gate.execute(writeCall(), target());
@@ -330,7 +330,7 @@ describe('Gatekeeper.execute', () => {
     expect(t.invoke).not.toHaveBeenCalled();
   });
 
-  it('fails closed when the Book of the Dead cannot be written (Req 3.2)', async () => {
+  it('fails closed when the audit log cannot be written (Req 3.2)', async () => {
     const { gate, book } = setup();
     const t = target();
     await gate.execute({ ...writeCall(), classification: 'read' }, t); // creates the file
@@ -348,7 +348,7 @@ describe('Gatekeeper.execute', () => {
   it('honours the kill switch for one tool and for all writes (Req 4)', async () => {
     const { gate, killSwitch } = setup();
     const t = target();
-    killSwitch.exorcise('inforecord_read');
+    killSwitch.block('inforecord_read');
     expect((await gate.execute({ ...writeCall(), classification: 'read', tool: 'inforecord_read' }, t)).status).toBe(
       'blocked',
     );

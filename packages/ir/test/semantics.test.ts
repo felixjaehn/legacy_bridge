@@ -6,14 +6,14 @@ import { describe, expect, it } from 'vitest';
 import {
   CONFIDENCE_THRESHOLD,
   DATA_CATEGORIES,
-  NecroIRSchema,
+  BridgeIRSchema,
   SENSITIVITIES,
   effectiveSensitivity,
   guessSensitivity,
   inferField,
   operationFields,
   type Field,
-  type NecroIR,
+  type BridgeIR,
   type Sensitivity,
 } from '../src/index.ts';
 
@@ -216,7 +216,7 @@ describe('backwards compatibility', () => {
       } catch {
         continue;
       }
-      expect(NecroIRSchema.safeParse(JSON.parse(raw)).success, d).toBe(true);
+      expect(BridgeIRSchema.safeParse(JSON.parse(raw)).success, d).toBe(true);
     }
     const old = {
       irVersion: '1',
@@ -234,7 +234,7 @@ describe('backwards compatibility', () => {
         },
       ],
     };
-    const parsed = NecroIRSchema.parse(old);
+    const parsed = BridgeIRSchema.parse(old);
     expect(parsed.operations[0]!.input[0]).toEqual({
       name: 'Iban',
       type: str,
@@ -260,9 +260,9 @@ describe('backwards compatibility', () => {
         },
       ],
     });
-    expect(NecroIRSchema.safeParse(f({ category: 'gossip' })).success).toBe(false);
-    expect(NecroIRSchema.safeParse(f({ confidence: 1.5 })).success).toBe(false);
-    expect(NecroIRSchema.safeParse(f({ semantics: { currencyField: 'Waers' }, category: 'amount' })).success).toBe(
+    expect(BridgeIRSchema.safeParse(f({ category: 'gossip' })).success).toBe(false);
+    expect(BridgeIRSchema.safeParse(f({ confidence: 1.5 })).success).toBe(false);
+    expect(BridgeIRSchema.safeParse(f({ semantics: { currencyField: 'Waers' }, category: 'amount' })).success).toBe(
       true,
     );
   });
@@ -270,7 +270,7 @@ describe('backwards compatibility', () => {
 
 describe('operationFields', () => {
   it('lists input and output fields with paths, following refs and arrays without looping', () => {
-    const ir: NecroIR = NecroIRSchema.parse({
+    const ir: BridgeIR = BridgeIRSchema.parse({
       irVersion: '1',
       system: { id: 's', kind: 'echo', name: 'S', sourceHash: 'd'.repeat(64) },
       types: {

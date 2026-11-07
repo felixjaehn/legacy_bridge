@@ -1,5 +1,5 @@
 {
-  "name": "@necro/ir",
+  "name": "@legacy-bridge/ir",
   "version": "0.1.0",
   "private": true,
   "type": "module",

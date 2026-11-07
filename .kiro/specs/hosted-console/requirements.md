@@ -2,15 +2,15 @@
 
 The skeleton becomes usable from a browser: a signed-in person uploads a legacy description, reviews what the
 generator understood (operations, data categories, unconfirmed fields), confirms what needs a human, and starts a
-hosted MCP endpoint with one click. The endpoint is the same guarded runtime as `necro haunt` (Gatekeeper, Book of
+hosted MCP endpoint with one click. The endpoint is the same guarded runtime as `bridge serve` (Gatekeeper, Book of
 the Dead, PII guard always on). This version runs locally on 127.0.0.1 only; nothing is deployed or published. A
 hosted SaaS offering is a roadmap item (see `design.md`, "Local now, hosted later").
 
 ## Requirement 1 – Projects
 
-1. THE console SHALL keep one project per summoned system under `<console root>/projects/<id>/`, where `<id>` is the
+1. THE console SHALL keep one project per generated system under `<console root>/projects/<id>/`, where `<id>` is the
    system id of the IR (`/^[a-z][a-z0-9_-]{0,63}$/`).
-2. EACH project SHALL have its own state directory (`projects/<id>/home`, used as NECRO_HOME): Book of the Dead,
+2. EACH project SHALL have its own state directory (`projects/<id>/home`, used as BRIDGE_HOME): Audit log,
    approvals, PII vault, tokens and kill switch are never shared between projects.
 3. THE console SHALL list projects at `/projects` with kind, number of operations, unconfirmed operations and
    fields, endpoint status and time-to-MCP.
@@ -24,17 +24,17 @@ hosted SaaS offering is a roadmap item (see `design.md`, "Local now, hosted late
 3. THE uploaded content SHALL be treated as data: it is only parsed by the description parsers, never executed,
    never used as a path, and agent or description text is shown as untrusted text.
 4. WHEN a target base URL is given THE console SHALL accept only `http`/`https` URLs whose host is in the allow list
-   (default `localhost`, `127.0.0.1`, `[::1]`) and store it in `necro.config.json`; secrets are never accepted in the
+   (default `localhost`, `127.0.0.1`, `[::1]`) and store it in `bridge.config.json`; secrets are never accepted in the
    form.
 5. WHEN an upload replaces the description of a project whose endpoint is running THE console SHALL refuse it and
    ask to stop the endpoint first.
-6. EVERY accepted upload SHALL be recorded in the project's Book of the Dead (`description-uploaded`: who, file
-   name, size, SHA-256) before the summon writes anything.
+6. EVERY accepted upload SHALL be recorded in the project's Audit log (`description-uploaded`: who, file
+   name, size, SHA-256) before the generate writes anything.
 
-## Requirement 3 – Summon and review
+## Requirement 3 – Generate and review
 
-1. THE console SHALL summon in process through the generator API (`summon`) into `projects/<id>/generated/<id>/`
-   and record the `summon` event in the project's book (starts the time-to-MCP stopwatch).
+1. THE console SHALL generate in process through the generator API (`generate`) into `projects/<id>/generated/<id>/`
+   and record the `generate` event in the project's book (starts the time-to-MCP stopwatch).
 2. THE project page SHALL show the IR summary, each operation with its effective classification, and every field
    that needs a human (inferred and sensitive or uncertain) with its category and sensitivity.
 3. WHEN an approver confirms an operation or a field THE console SHALL use `confirmOperation` / `confirmField`
@@ -45,11 +45,11 @@ hosted SaaS offering is a roadmap item (see `design.md`, "Local now, hosted late
 ## Requirement 4 – Hosted endpoint
 
 1. WHEN an approver starts the endpoint THE console SHALL serve the project at `/mcp/<id>` on the console's own
-   listener (bound to 127.0.0.1) using `createNecroServerFactory` with the project's IR, policies, adapter settings
-   and state directory. Gatekeeper, Book of the Dead and PII guard SHALL always be on; there is no option to turn
+   listener (bound to 127.0.0.1) using `createBridgeServerFactory` with the project's IR, policies, adapter settings
+   and state directory. Gatekeeper, Audit log and PII guard SHALL always be on; there is no option to turn
    them off.
-2. THE endpoint SHALL accept only bearer tokens issued for its own audience `necro:project:<id>` from the project's
-   token registry; every other token (other project, `necro haunt --http` audience, missing) SHALL be refused with
+2. THE endpoint SHALL accept only bearer tokens issued for its own audience `bridge:project:<id>` from the project's
+   token registry; every other token (other project, `bridge serve --http` audience, missing) SHALL be refused with
    401 and a plain-English description. Tokens SHALL never be forwarded to the target system.
 3. THE endpoint SHALL validate Host and Origin (DNS-rebinding protection) before any other check.
 4. WHEN the endpoint is stopped THE console SHALL refuse further calls with a plain-English message and the same
@@ -84,5 +84,5 @@ hosted SaaS offering is a roadmap item (see `design.md`, "Local now, hosted late
 ## Requirement 7 – Web security
 
 1. EVERY POST SHALL require a signed-in session, the same origin and the session's CSRF token.
-2. THE console SHALL listen on 127.0.0.1 only; `necro web` SHALL not offer an option to bind other addresses.
+2. THE console SHALL listen on 127.0.0.1 only; `bridge web` SHALL not offer an option to bind other addresses.
 3. EVERY new page SHALL pass the static accessibility checker (`checkHtml`) without findings.

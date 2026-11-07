@@ -1,5 +1,5 @@
-import { redact, type FieldSensitivity, type Fingerprint } from '@necro/book-of-the-dead';
-import { recordableParams, type Approval } from '@necro/gatekeeper';
+import { redact, type FieldSensitivity, type Fingerprint } from '@legacy-bridge/audit-log';
+import { recordableParams, type Approval } from '@legacy-bridge/gatekeeper';
 import {
   Masker,
   approvalRefs,
@@ -221,7 +221,7 @@ export const hiddenFingerprint: Fingerprint = () => 'value hidden';
  * What the approval screen and the JSON API show. Sensitive values are masked (placeholders are looked up through
  * `lookup` and shown as e.g. `DE89 **** **** **** 3000`); clear values are never part of the view. The agent's words
  * are labelled data. Clear sensitive values that are not placeholders appear only as `fingerprint` (pass
- * `PiiGuard.fingerprint`, the keyed one that also appears in the Book of the Dead; never an unkeyed hash).
+ * `PiiGuard.fingerprint`, the keyed one that also appears in the audit log; never an unkeyed hash).
  */
 export function approvalView(
   a: Approval,

@@ -5,8 +5,8 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildCustomerMaster, CUSTOMERS } from '@necro/cobol-batch';
-import { effectiveClassification, toZodInput } from '@necro/ir';
+import { buildCustomerMaster, CUSTOMERS } from '@legacy-bridge/cobol-batch';
+import { effectiveClassification, toZodInput } from '@legacy-bridge/ir';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -47,11 +47,11 @@ function setup() {
   return { dir, file: join(dir, 'CUSTCHG.DAT'), adapter };
 }
 
-const bank = (customerId: number, iban = 'XX13GHOST00000009999') => ({
+const bank = (customerId: number, iban = 'XX13TESTB00000009999') => ({
   changeType: 'B',
   customerId,
   effectiveDate: 20261201,
-  bankChange: { newAccountHolder: 'Invented Holder Ltd', newIban: iban, newBic: 'GHOSXXR1XXX' },
+  bankChange: { newAccountHolder: 'Invented Holder Ltd', newIban: iban, newBic: 'TESTXXR1XXX' },
   changeReason: 'BANK',
 });
 const limit = (customerId: number, newCreditLimit: string) => ({
@@ -138,7 +138,7 @@ describe('batch-input dry run', () => {
       records: [
         bank(4711),
         { ...bank(1000), changeType: 'Q' },
-        bank(1000, 'XX13GHOST0000000999912345678901234567890'),
+        bank(1000, 'XX13TESTB0000000999912345678901234567890'),
         { ...limit(1000, '1.00'), approvalRef: 'self-approved' },
       ],
     })) as { valid: boolean; problems: string[]; message: string };
@@ -149,7 +149,7 @@ describe('batch-input dry run', () => {
       expect.stringMatching(/^Record 3: NEW-IBAN \(bankChange\.newIban\): the value has 40 characters/),
       'Record 4: approvalRef is filled by the adapter at execution. Leave it out.',
     ]);
-    expect(r.message).not.toContain('XX13GHOST0000000999912345678901234567890');
+    expect(r.message).not.toContain('XX13TESTB0000000999912345678901234567890');
     expect(r.message).toMatch(/Fix the records and request the change again\.$/);
   });
 

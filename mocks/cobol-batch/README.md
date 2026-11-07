@@ -11,7 +11,7 @@ start with `+99`.
 | `data/CUSTMAST.EBCDIC.DAT` | EBCDIC code page 037, as a binary mainframe transfer delivers it (used by `generated/customer-master`) |
 | `cobol/CUSTMAST.cbl`       | GnuCOBOL program, rendered from `src/customers.ts` by `src/master.ts`                                  |
 
-Both data files are produced by the TypeScript codec (`@necro/adapter-copybook`), so the repo works without GnuCOBOL:
+Both data files are produced by the TypeScript codec (`@legacy-bridge/adapter-copybook`), so the repo works without GnuCOBOL:
 
 ```bash
 node --import tsx mocks/cobol-batch/src/write-sample.ts          # rewrite data files and CUSTMAST.cbl
@@ -27,6 +27,6 @@ compares its output byte for byte with `data/CUSTMAST.DAT`:
 sh mocks/cobol-batch/scripts/regenerate.sh
 ```
 
-Status: this path was written but **not run** while building Necro-Bridge (no Docker daemon and no `cobc` in the
+Status: this path was written but **not run** while building Legacy Bridge (no Docker daemon and no `cobc` in the
 build environment). If the bytes differ, `cmp -l .out/CUSTMAST.DAT data/CUSTMAST.DAT` shows where; the most likely
 cause is a GnuCOBOL dialect setting (binary size or sign nibbles), see `.kiro/specs/copybook-adapter/design.md`.

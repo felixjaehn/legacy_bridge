@@ -1,16 +1,16 @@
 /**
  * Secrets come from environment variables or the macOS keychain, never from files in the repo (security rule 6).
- * Every value read here is registered, so the Book of the Dead, tool results and log lines scrub it.
+ * Every value read here is registered, so the audit log, tool results and log lines scrub it.
  */
 import { execFileSync } from 'node:child_process';
-import { rememberSecret, scrubText } from '@necro/book-of-the-dead';
+import { rememberSecret, scrubText } from '@legacy-bridge/audit-log';
 
-export const KEYCHAIN_SERVICE = 'necro-bridge';
+export const KEYCHAIN_SERVICE = 'legacy-bridge';
 const NAME_RE = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 export type KeychainReader = (service: string, account: string) => string | undefined;
 
-/** `security find-generic-password -s necro-bridge -a <name> -w` (macOS only; argument list, no shell). */
+/** `security find-generic-password -s legacy-bridge -a <name> -w` (macOS only; argument list, no shell). */
 export const macKeychain: KeychainReader = (service, account) => {
   try {
     const out = execFileSync('security', ['find-generic-password', '-s', service, '-a', account, '-w'], {
@@ -26,7 +26,7 @@ export const macKeychain: KeychainReader = (service, account) => {
 
 export interface SecretOptions {
   env?: NodeJS.ProcessEnv;
-  /** Defaults to the macOS keychain on darwin unless NECRO_KEYCHAIN=off. */
+  /** Defaults to the macOS keychain on darwin unless BRIDGE_KEYCHAIN=off. */
   keychain?: KeychainReader | false;
 }
 
@@ -40,7 +40,7 @@ export function getSecret(name: string, o: SecretOptions = {}): string {
     const keychain =
       o.keychain === false
         ? undefined
-        : (o.keychain ?? (process.platform === 'darwin' && env.NECRO_KEYCHAIN !== 'off' ? macKeychain : undefined));
+        : (o.keychain ?? (process.platform === 'darwin' && env.BRIDGE_KEYCHAIN !== 'off' ? macKeychain : undefined));
     value = keychain?.(KEYCHAIN_SERVICE, name);
   }
   if (!value)

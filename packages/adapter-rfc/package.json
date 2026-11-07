@@ -1,5 +1,5 @@
 {
-  "name": "@necro/adapter-rfc",
+  "name": "@legacy-bridge/adapter-rfc",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,11 +8,11 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@necro/ir": "workspace:*",
+    "@legacy-bridge/ir": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@necro/ghost-sap": "workspace:*",
-    "@necro/runtime": "workspace:*"
+    "@legacy-bridge/sap-mock": "workspace:*",
+    "@legacy-bridge/runtime": "workspace:*"
   }
 }

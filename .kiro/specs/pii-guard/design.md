@@ -2,7 +2,7 @@
 
 ## Package
 
-`packages/pii-guard` (`@necro/pii-guard`, depends on `@necro/book-of-the-dead` and `@necro/ir`):
+`packages/pii-guard` (`@legacy-bridge/pii-guard`, depends on `@legacy-bridge/audit-log` and `@legacy-bridge/ir`):
 
 | Module           | Content                                                                                                                                                                                                                     |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -31,11 +31,11 @@ values and stores the pseudonymised dry run; the approval keeps the agent's para
 
 ## Runtime
 
-`NecroEnvironment.open` creates the guard (`VaultMappingStore` under `NECRO_HOME/pii`, master key
-`NECRO_HOME/keys/pii-guard.key`, mode 0600) and installs `book.addFilter(guard.bookFilter)`. `createOperationRunner`
+`BridgeEnvironment.open` creates the guard (`VaultMappingStore` under `BRIDGE_HOME/pii`, master key
+`BRIDGE_HOME/keys/pii-guard.key`, mode 0600) and installs `book.addFilter(guard.bookFilter)`. `createOperationRunner`
 passes `env.piiGuard.session(principal)` plus input/output categories (`field.category` or `inferField`). The server
 factory registers `ServerOptions.knownValues` and `Adapter.knownValues()` before the first call (fail-closed), adds
-`PLACEHOLDER_NOTE` to every tool description and pseudonymises corrections in `necro_approval_status`.
+`PLACEHOLDER_NOTE` to every tool description and pseudonymises corrections in `bridge_approval_status`.
 
 Sessions are per principal and process rather than per `McpServer`, because the HTTP handler may build a server per
 request; a read and the later write of the same principal must share the mapping.

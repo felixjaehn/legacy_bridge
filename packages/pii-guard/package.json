@@ -1,5 +1,5 @@
 {
-  "name": "@necro/pii-guard",
+  "name": "@legacy-bridge/pii-guard",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@necro/book-of-the-dead": "workspace:*",
-    "@necro/ir": "workspace:*"
+    "@legacy-bridge/audit-log": "workspace:*",
+    "@legacy-bridge/ir": "workspace:*"
   }
 }

@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { effectiveClassification, toToolInputSchema, validateIR, type TypeRef } from '@necro/ir';
+import { effectiveClassification, toToolInputSchema, validateIR, type TypeRef } from '@legacy-bridge/ir';
 import { describe, expect, it } from 'vitest';
 import { classify, deriveTool, parseRfcSignature, type RfcBinding } from '../src/index.ts';
 
@@ -19,10 +19,10 @@ const minimal = (fm: Record<string, unknown>, extra: Record<string, unknown> = {
   });
 
 describe('RFC signature – purchasing (golden, Req 1)', () => {
-  // Regenerate after an intentional change: NECRO_UPDATE_GOLDEN=1 pnpm vitest run packages/adapter-rfc
+  // Regenerate after an intentional change: BRIDGE_UPDATE_GOLDEN=1 pnpm vitest run packages/adapter-rfc
   it('matches the golden IR (test/fixtures/purchasing.ir.json)', () => {
     const golden = join(here, 'fixtures/purchasing.ir.json');
-    if (process.env.NECRO_UPDATE_GOLDEN) {
+    if (process.env.BRIDGE_UPDATE_GOLDEN) {
       mkdirSync(dirname(golden), { recursive: true });
       writeFileSync(golden, `${JSON.stringify(ir, null, 2)}\n`);
     }
@@ -41,7 +41,7 @@ describe('RFC signature – purchasing (golden, Req 1)', () => {
       'purchasing_get_purchase_order:read:false',
       'purchasing_create_purchase_order:write:true',
     ]);
-    expect(classify('BAPI_GHOST_HAUNT')).toEqual({ classification: 'critical', source: 'unknown' });
+    expect(classify('BAPI_DEMO_UNKNOWN')).toEqual({ classification: 'critical', source: 'unknown' });
     expect(classify('BAPI_PO_DELETE')).toEqual({ classification: 'critical', source: 'inferred' });
     expect(deriveTool('BAPI_PO_CREATE1')).toBe('create_po');
     expect(deriveTool('BAPI_INFORECORD_GETLIST')).toBe('list_inforecord');

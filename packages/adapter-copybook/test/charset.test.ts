@@ -58,7 +58,7 @@ describe('EBCDIC code page 037', () => {
 
   it('refuses characters the code page cannot hold, in plain English', () => {
     expect(() => encodeText('Grüße', 'ascii')).toThrow(/cannot be written in ASCII/);
-    expect(() => encodeText('Ghost 👻', 'ebcdic')).toThrow(CodecError);
+    expect(() => encodeText('Check ✓', 'ebcdic')).toThrow(CodecError);
     expect(() => encodeText('€', 'ebcdic')).toThrow(/code page 037/);
     expect(() => decodeText(Uint8Array.of(0xc1), 'ascii')).toThrow(/set adapter.encoding to "ebcdic"/);
   });

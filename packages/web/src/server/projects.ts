@@ -1,14 +1,14 @@
 /**
- * Console projects: one folder per summoned system under `<root>/projects/<id>/` with the uploaded description,
- * the generated server and the project's own state directory (NECRO_HOME). Nothing is shared between projects.
+ * Console projects: one folder per generated system under `<root>/projects/<id>/` with the uploaded description,
+ * the generated server and the project's own state directory (BRIDGE_HOME). Nothing is shared between projects.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BookOfTheDead } from '@necro/book-of-the-dead';
-import { describeFile, summon, type SummonResult } from '@necro/generator';
-import { NecroIRSchema, type NecroIR } from '@necro/ir';
-import { PROJECT_ID_RE, statePaths } from '@necro/runtime';
+import { AuditLog } from '@legacy-bridge/audit-log';
+import { describeFile, generate, type GenerateResult } from '@legacy-bridge/generator';
+import { BridgeIRSchema, type BridgeIR } from '@legacy-bridge/ir';
+import { PROJECT_ID_RE, statePaths } from '@legacy-bridge/runtime';
 
 /** Ids that would collide with console routes (/projects/new). */
 const RESERVED_IDS = ['new'];
@@ -41,7 +41,7 @@ export interface ImportInput {
   by: string;
   /** Project (system) id chosen by the person; default: derived from the description. */
   systemId?: string;
-  /** Adapter settings for a new necro.config.json (validated, no secrets). */
+  /** Adapter settings for a new bridge.config.json (validated, no secrets). */
   adapter?: Record<string, string>;
 }
 
@@ -61,7 +61,7 @@ export class ProjectStore {
     return join(this.dir(id), 'generated', id);
   }
 
-  /** NECRO_HOME of the project: Book of the Dead, approvals, PII vault, tokens, kill switch. */
+  /** BRIDGE_HOME of the project: Audit log, approvals, PII vault, tokens, kill switch. */
   home(id: string): string {
     return join(this.dir(id), 'home');
   }
@@ -87,23 +87,23 @@ export class ProjectStore {
       .sort((a, b) => a.id.localeCompare(b.id));
   }
 
-  readIr(id: string): NecroIR {
+  readIr(id: string): BridgeIR {
     const file = join(this.generatedDir(id), 'ir.json');
     if (!existsSync(file))
       throw new ConsoleError(`Project ${id} has no generated server yet. Upload its description.`, 404);
-    return NecroIRSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+    return BridgeIRSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
   }
 
   /**
-   * Parses the upload in a staging folder to learn the system id, records the upload in the project's Book of the
-   * Dead (fail-closed), then stores the file in the project and summons it in process.
+   * Parses the upload in a staging folder to learn the system id, records the upload in the project's audit
+   * log (fail-closed), then stores the file in the project and generates it in process.
    */
   importDescription(
     input: ImportInput,
     o: { isRunning: (id: string) => boolean },
   ): {
     project: ProjectRecord;
-    result: SummonResult;
+    result: GenerateResult;
   } {
     if (input.systemId !== undefined && !PROJECT_ID_RE.test(input.systemId))
       throw new ConsoleError('The project id must start with a letter and use only a-z, 0-9, "_" or "-".', 400);
@@ -137,7 +137,7 @@ export class ProjectStore {
 
     const dir = this.dir(id);
     const previous = this.get(id);
-    const book = BookOfTheDead.open(this.bookDir(id));
+    const book = AuditLog.open(this.bookDir(id));
     // No log entry, no action: the upload is on the record before anything is written into the project.
     book.append({
       kind: 'event',
@@ -156,9 +156,9 @@ export class ProjectStore {
     mkdirSync(join(dir, 'legacy'), { recursive: true });
     const file = join(dir, 'legacy', input.name);
     writeFileSync(file, input.bytes);
-    let result: SummonResult;
+    let result: GenerateResult;
     try {
-      result = summon(file, {
+      result = generate(file, {
         cwd: dir,
         outDir: join(dir, 'generated'),
         systemId: id,
@@ -166,7 +166,7 @@ export class ProjectStore {
         ...(input.adapter && Object.keys(input.adapter).length ? { adapter: input.adapter } : {}),
       });
     } catch (e) {
-      throw new ConsoleError(`Summon failed: ${(e as Error).message}`, 400);
+      throw new ConsoleError(`Generate failed: ${(e as Error).message}`, 400);
     }
     const now = new Date().toISOString();
     const project: ProjectRecord = {

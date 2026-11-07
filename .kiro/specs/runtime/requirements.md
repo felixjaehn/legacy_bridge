@@ -1,16 +1,16 @@
-# Requirements: MCP runtime (`necro haunt`)
+# Requirements: MCP runtime (`bridge serve`)
 
 ## Introduction
 
-The runtime turns a Necro-IR document plus an adapter into an MCP server. The Gatekeeper and the Book of the Dead are
+The runtime turns a Bridge IR document plus an adapter into an MCP server. The Gatekeeper and the audit log are
 built in and cannot be switched off.
 
 ## Requirement 1 – Tools from IR
 
 1. THE runtime SHALL register one MCP tool per IR operation with the operation's tool name, title, description and an
    input schema derived from the IR.
-2. EVERY tool SHALL accept an optional `necro_intent` (why the agent calls it, recorded in the audit log); write and
-   critical tools SHALL also accept an optional `necro_approval_id`.
+2. EVERY tool SHALL accept an optional `bridge_intent` (why the agent calls it, recorded in the audit log); write and
+   critical tools SHALL also accept an optional `bridge_approval_id`.
 3. THE runtime SHALL set `readOnlyHint`/`destructiveHint` annotations from the classification as UI hints only.
 4. WHERE an operation supports paging THE result SHALL contain `nextCursor` when more data exists, and results SHALL be
    capped at `maxResults` items.
@@ -29,13 +29,13 @@ built in and cannot be switched off.
 2. WHEN the client retries with that state THE runtime SHALL execute the write if the approval is approved, or report
    that it is still pending / rejected.
 3. WHEN the client did not declare URL elicitation THE runtime SHALL return the approval URL and id as text and the
-   agent SHALL retry with `necro_approval_id`.
-4. THE runtime SHALL offer `necro_approval_status` and `necro_whoami` helper tools; their calls are recorded as events.
+   agent SHALL retry with `bridge_approval_id`.
+4. THE runtime SHALL offer `bridge_approval_status` and `bridge_whoami` helper tools; their calls are recorded as events.
 
 ## Requirement 4 – Transports and identity
 
-1. THE runtime SHALL serve stdio (principal from `NECRO_PRINCIPAL` / `NECRO_GROUPS`) and Streamable HTTP.
-2. ON HTTP THE runtime SHALL require a bearer token issued by `necro token issue` for this server's audience and
+1. THE runtime SHALL serve stdio (principal from `BRIDGE_PRINCIPAL` / `BRIDGE_GROUPS`) and Streamable HTTP.
+2. ON HTTP THE runtime SHALL require a bearer token issued by `bridge token issue` for this server's audience and
    SHALL reject tokens for other audiences (no token passthrough).
 3. ON HTTP THE runtime SHALL validate Host and Origin headers against localhost unless configured otherwise.
 
@@ -48,4 +48,4 @@ built in and cannot be switched off.
 3. WHEN a principal exceeds the token bucket for a tool THE Gatekeeper SHALL record the attempt, block it with a
    plain-English message that says how long to wait, and SHALL NOT open an approval request.
 4. THE runtime SHALL read secrets only through `getSecret(name)` (environment, then macOS keychain) and SHALL
-   remove every loaded secret from Book of the Dead entries, tool results, dry runs, errors and stderr logs.
+   remove every loaded secret from Audit log entries, tool results, dry runs, errors and stderr logs.

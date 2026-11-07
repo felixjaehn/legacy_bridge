@@ -16,5 +16,5 @@
       Dockerfile and regenerate script (Docker path not run here: no daemon), drift test
   - _Requirements: 4.1, 4.2_
 - [x] 7. Register in `packages/adapters` and the generator; contract template accepts `{ adapter }` mocks;
-      `necro summon` → `generated/customer-master`; runtime test (masking of bank and contact data, default deny)
+      `bridge generate` → `generated/customer-master`; runtime test (masking of bank and contact data, default deny)
   - _Requirements: 3.5, 4.3_

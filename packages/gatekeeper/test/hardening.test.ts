@@ -1,8 +1,8 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BookOfTheDead } from '@necro/book-of-the-dead';
-import { PiiGuard } from '@necro/pii-guard';
+import { AuditLog } from '@legacy-bridge/audit-log';
+import { PiiGuard } from '@legacy-bridge/pii-guard';
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -22,7 +22,7 @@ const POLICIES = `
 
 function setup(o: { policies?: string; limiter?: RateLimiter } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'harden-'));
-  const book = BookOfTheDead.open(join(dir, 'book'));
+  const book = AuditLog.open(join(dir, 'book'));
   const approvals = new ApprovalStore(join(dir, 'approvals'), book);
   const gate = new Gatekeeper({
     engine: PolicyEngine.load({ appPolicies: [o.policies ?? POLICIES] }),

@@ -1,5 +1,5 @@
 /**
- * COBOL copybook → record layout → Necro-IR.
+ * COBOL copybook → record layout → Bridge IR.
  * Supports levels 01–49 (77 as 01), 88 condition names, PIC X/A/9/S/V and edited pictures, USAGE DISPLAY,
  * COMP-3 / PACKED-DECIMAL, COMP / COMP-4 / BINARY, OCCURS n, REDEFINES and FILLER; fixed and free source format.
  * See .kiro/specs/copybook-adapter/requirements.md (Requirement 1).
@@ -7,15 +7,15 @@
 import { basename } from 'node:path';
 import {
   inferredSemantics,
-  NecroIRSchema,
+  BridgeIRSchema,
   sha256,
   SENSITIVITIES,
   type Field,
-  type NecroIR,
+  type BridgeIR,
   type Operation,
   type Sensitivity,
   type TypeRef,
-} from '@necro/ir';
+} from '@legacy-bridge/ir';
 import { CodecError } from './charset.ts';
 import { isIntegerItem, type ItemKind, type LayoutItem, type RecordLayout } from './codec.ts';
 import { parsePicture } from './picture.ts';
@@ -541,8 +541,8 @@ const pascal = (s: string) =>
     .map((p) => p[0]!.toUpperCase() + p.slice(1))
     .join('');
 
-/** Parses a COBOL copybook into Necro-IR with read-only list/get tools over a fixed-length file. */
-export function parseCopybook(text: string, o: CopybookParseOptions = {}): NecroIR {
+/** Parses a COBOL copybook into Bridge IR with read-only list/get tools over a fixed-length file. */
+export function parseCopybook(text: string, o: CopybookParseOptions = {}): BridgeIR {
   let records;
   try {
     records = parseRecords(text, o);
@@ -552,7 +552,7 @@ export function parseCopybook(text: string, o: CopybookParseOptions = {}): Necro
   }
   if (records.length > 1)
     throw new CopybookError(
-      `The copybook has ${records.length} 01-level records (${records.map((r) => r.layout.name).join(', ')}). Necro-Bridge reads one record layout per file; put each layout in its own copybook.`,
+      `The copybook has ${records.length} 01-level records (${records.map((r) => r.layout.name).join(', ')}). Legacy Bridge reads one record layout per file; put each layout in its own copybook.`,
     );
   const { entry, layout } = records[0]!;
   const systemId = o.systemId ?? deriveSystemId(o.sourceFile);
@@ -613,7 +613,7 @@ export function parseCopybook(text: string, o: CopybookParseOptions = {}): Necro
     Object.assign(types, batch.types);
     operations.push(...batch.operations);
   }
-  return NecroIRSchema.parse({
+  return BridgeIRSchema.parse({
     irVersion: '1',
     system: {
       id: systemId,

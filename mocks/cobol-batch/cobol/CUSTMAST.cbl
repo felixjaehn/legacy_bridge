@@ -1,6 +1,6 @@
       *================================================================
       * CUSTMAST - writes the customer master file CUSTMAST.DAT.
-      * Invented test data for Necro-Bridge (mocks/cobol-batch).
+      * Invented test data for Legacy Bridge (mocks/cobol-batch).
       * Rendered by src/master.ts (cobolProgram) - do not edit by hand,
       * run: node --import tsx src/write-sample.ts
       * Build: cobc -x -I cobol -o custmast cobol/CUSTMAST.cbl
@@ -42,26 +42,26 @@
            MOVE SPACES TO CUSTOMER-RECORD
            INITIALIZE CUSTOMER-RECORD
            MOVE 1000 TO CUSTOMER-ID
-           MOVE 'Ravenmoor Lantern Works Ltd'
+           MOVE 'Riverside Lamp Works Ltd'
                TO CUSTOMER-NAME
            SET CUSTOMER-IS-COMPANY TO TRUE
            SET STATUS-ACTIVE TO TRUE
            MOVE 20190315 TO CUSTOMER-SINCE
-           MOVE '13 Lantern Row'
+           MOVE '13 Mill Row'
                TO STREET
            MOVE '66613' TO POSTAL-CODE
-           MOVE 'Ravenmoor'
+           MOVE 'Riverside'
                TO CITY
            MOVE 'GB' TO COUNTRY-CODE
-           MOVE 'morticia.vale@lantern-works.example'
+           MOVE 'anna.schmidt@lamp-works.example'
                TO CONTACT-EMAIL
            MOVE '+99 555 0100 13'
                TO CONTACT-PHONE
-           MOVE 'Ravenmoor Lantern Works Ltd'
+           MOVE 'Riverside Lamp Works Ltd'
                TO BANK-ACCOUNT-HOLDER
-           MOVE 'XX13GHOST00000001000'
+           MOVE 'XX13TESTB00000001000'
                TO BANK-IBAN
-           MOVE 'GHOSXXR1XXX' TO BANK-BIC
+           MOVE 'TESTXXR1XXX' TO BANK-BIC
            MOVE 25000.00 TO CREDIT-LIMIT
            MOVE 1312.50 TO OPEN-BALANCE
            MOVE 30 TO PAYMENT-TERMS-DAYS
@@ -78,7 +78,7 @@
            MOVE SPACES TO CUSTOMER-RECORD
            INITIALIZE CUSTOMER-RECORD
            MOVE 1001 TO CUSTOMER-ID
-           MOVE 'Hollowgate Candle Guild'
+           MOVE 'Northgate Candle Supply'
                TO CUSTOMER-NAME
            SET CUSTOMER-IS-COMPANY TO TRUE
            SET STATUS-ACTIVE TO TRUE
@@ -86,16 +86,16 @@
            MOVE '7 Wick Street'
                TO STREET
            MOVE '66620' TO POSTAL-CODE
-           MOVE 'Hollowgate'
+           MOVE 'Northgate'
                TO CITY
            MOVE 'GB' TO COUNTRY-CODE
            MOVE 'orders@candle-guild.example'
                TO CONTACT-EMAIL
            MOVE '+99 555 0101 07'
                TO CONTACT-PHONE
-           MOVE 'Hollowgate Candle Guild'
+           MOVE 'Northgate Candle Supply'
                TO BANK-ACCOUNT-HOLDER
-           MOVE 'XX27GHOST00000001001'
+           MOVE 'XX27TESTB00000001001'
                TO BANK-IBAN
            MOVE 'GHOSXXH2XXX' TO BANK-BIC
            MOVE 10000.00 TO CREDIT-LIMIT
@@ -114,7 +114,7 @@
            MOVE SPACES TO CUSTOMER-RECORD
            INITIALIZE CUSTOMER-RECORD
            MOVE 1002 TO CUSTOMER-ID
-           MOVE 'Crypt & Keys Locksmiths'
+           MOVE 'Lock & Key Locksmiths'
                TO CUSTOMER-NAME
            SET CUSTOMER-IS-COMPANY TO TRUE
            SET STATUS-BLOCKED TO TRUE
@@ -122,18 +122,18 @@
            MOVE '1 Iron Gate'
                TO STREET
            MOVE '66601' TO POSTAL-CODE
-           MOVE 'Ravenmoor'
+           MOVE 'Riverside'
                TO CITY
            MOVE 'GB' TO COUNTRY-CODE
-           MOVE 'office@crypt-keys.example'
+           MOVE 'office@lock-key.example'
                TO CONTACT-EMAIL
            MOVE '+99 555 0102 01'
                TO CONTACT-PHONE
-           MOVE 'Crypt and Keys Locksmiths'
+           MOVE 'Lock and Key Locksmiths'
                TO BANK-ACCOUNT-HOLDER
-           MOVE 'XX41GHOST00000001002'
+           MOVE 'XX41TESTB00000001002'
                TO BANK-IBAN
-           MOVE 'GHOSXXR1XXX' TO BANK-BIC
+           MOVE 'TESTXXR1XXX' TO BANK-BIC
            MOVE 5000.00 TO CREDIT-LIMIT
            MOVE -45.20 TO OPEN-BALANCE
            MOVE 30 TO PAYMENT-TERMS-DAYS
@@ -150,24 +150,24 @@
            MOVE SPACES TO CUSTOMER-RECORD
            INITIALIZE CUSTOMER-RECORD
            MOVE 1003 TO CUSTOMER-ID
-           MOVE 'Wraithwood Timber Co.'
+           MOVE 'Oakwood Timber Co.'
                TO CUSTOMER-NAME
            SET CUSTOMER-IS-COMPANY TO TRUE
            SET STATUS-ACTIVE TO TRUE
            MOVE 20230228 TO CUSTOMER-SINCE
-           MOVE '400 Fog Lane'
+           MOVE '400 Park Lane'
                TO STREET
            MOVE '66650' TO POSTAL-CODE
-           MOVE 'Wraithwood'
+           MOVE 'Oakwood'
                TO CITY
            MOVE 'IE' TO COUNTRY-CODE
-           MOVE 'accounts@wraithwood-timber.example'
+           MOVE 'accounts@oakwood-timber.example'
                TO CONTACT-EMAIL
            MOVE '+99 555 0103 40'
                TO CONTACT-PHONE
-           MOVE 'Wraithwood Timber Co.'
+           MOVE 'Oakwood Timber Co.'
                TO BANK-ACCOUNT-HOLDER
-           MOVE 'XX55GHOST00000001003'
+           MOVE 'XX55TESTB00000001003'
                TO BANK-IBAN
            MOVE 'GHOSXXW3XXX' TO BANK-BIC
            MOVE 75000.00 TO CREDIT-LIMIT
@@ -186,7 +186,7 @@
            MOVE SPACES TO CUSTOMER-RECORD
            INITIALIZE CUSTOMER-RECORD
            MOVE 1004 TO CUSTOMER-ID
-           MOVE 'Banshee Acoustics Ltd'
+           MOVE 'Bright Acoustics Ltd'
                TO CUSTOMER-NAME
            SET CUSTOMER-IS-COMPANY TO TRUE
            SET STATUS-ARCHIVED TO TRUE
@@ -194,16 +194,16 @@
            MOVE '9 Echo Hill'
                TO STREET
            MOVE '66677' TO POSTAL-CODE
-           MOVE 'Hollowgate'
+           MOVE 'Northgate'
                TO CITY
            MOVE 'GB' TO COUNTRY-CODE
-           MOVE 'hello@banshee-acoustics.example'
+           MOVE 'hello@bright-acoustics.example'
                TO CONTACT-EMAIL
            MOVE '+99 555 0104 09'
                TO CONTACT-PHONE
-           MOVE 'Banshee Acoustics Ltd'
+           MOVE 'Bright Acoustics Ltd'
                TO BANK-ACCOUNT-HOLDER
-           MOVE 'XX69GHOST00000001004'
+           MOVE 'XX69TESTB00000001004'
                TO BANK-IBAN
            MOVE 'GHOSXXH2XXX' TO BANK-BIC
            MOVE 0.00 TO CREDIT-LIMIT

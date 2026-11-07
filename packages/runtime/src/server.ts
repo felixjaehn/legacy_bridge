@@ -8,8 +8,8 @@ import {
   type InputRequiredResult,
   type ServerContext,
 } from '@modelcontextprotocol/server';
-import { scrubSecrets, scrubText, type FieldSensitivity } from '@necro/book-of-the-dead';
-import type { GateResult, GateTarget, Principal } from '@necro/gatekeeper';
+import { scrubSecrets, scrubText, type FieldSensitivity } from '@legacy-bridge/audit-log';
+import type { GateResult, GateTarget, Principal } from '@legacy-bridge/gatekeeper';
 import {
   effectiveClassification,
   effectiveSensitivity,
@@ -18,13 +18,13 @@ import {
   stricterSensitivity,
   toZodInput,
   type Field,
-  type NecroIR,
+  type BridgeIR,
   type Operation,
-} from '@necro/ir';
-import type { KnownValueSet, PseudonymSession } from '@necro/pii-guard';
+} from '@legacy-bridge/ir';
+import type { KnownValueSet, PseudonymSession } from '@legacy-bridge/pii-guard';
 import * as z from 'zod/v4';
 import type { Adapter, InvokeContext } from './adapter.ts';
-import type { NecroEnvironment } from './env.ts';
+import type { BridgeEnvironment } from './env.ts';
 import { log } from './secrets.ts';
 import { recordFirstSuccess } from './stopwatch.ts';
 
@@ -33,9 +33,9 @@ export interface Identity {
 }
 
 export interface ServerOptions {
-  ir: NecroIR;
+  ir: BridgeIR;
   adapter: Adapter;
-  env: NecroEnvironment;
+  env: BridgeEnvironment;
   /** Cap for list results (default 200). */
   maxResults?: number;
   /** App hook: does this write need a second approver (four-eyes threshold)? */
@@ -47,7 +47,7 @@ export interface ServerOptions {
   serverName?: string;
 }
 
-const AUDIT_PARAMS = ['necro_intent', 'necro_approval_id'] as const;
+const AUDIT_PARAMS = ['bridge_intent', 'bridge_approval_id'] as const;
 
 /** Told to the agent in every tool description, so it passes placeholders back instead of guessing values. */
 export const PLACEHOLDER_NOTE =
@@ -97,9 +97,9 @@ export interface OperationCall {
  * the adapter, so every call keeps the policy check, the approval, the two audit entries and the PII guard.
  */
 export function createOperationRunner(o: {
-  ir: NecroIR;
+  ir: BridgeIR;
   adapter: Adapter;
-  env: NecroEnvironment;
+  env: BridgeEnvironment;
 }): (call: OperationCall) => Promise<GateResult> {
   const { ir, adapter, env } = o;
   return (call) => {
@@ -148,7 +148,7 @@ function sensitivityOf(op: Operation): Record<string, FieldSensitivity> {
  * Effective sensitivity of every field name in the operation's output type (refs and arrays followed). Strictest
  * wins; unconfirmed low-confidence fields count as personal (see effectiveSensitivity).
  */
-export function outputSensitivity(ir: NecroIR, op: Operation): Record<string, FieldSensitivity> {
+export function outputSensitivity(ir: BridgeIR, op: Operation): Record<string, FieldSensitivity> {
   const out: Record<string, FieldSensitivity> = {};
   for (const { field } of operationFields(ir, { input: [], output: op.output })) {
     const s = effectiveSensitivity(field);
@@ -165,7 +165,7 @@ function categoriesOf(fields: readonly Field[]): Record<string, string> {
 }
 
 /** Data category of every field name in the output type (first specific category wins); drives placeholder labels. */
-export function outputCategories(ir: NecroIR, op: Operation): Record<string, string> {
+export function outputCategories(ir: BridgeIR, op: Operation): Record<string, string> {
   const out: Record<string, string> = {};
   for (const { field } of operationFields(ir, { input: [], output: op.output })) {
     const c = categoryOf(field);
@@ -196,7 +196,7 @@ export function clientOf(server: McpServer, ctx: ServerContext): { info: string;
 }
 
 /** Builds a fresh McpServer for one identity. Use with `serveStdio` or `createMcpHandler`. */
-export function createNecroServerFactory(o: ServerOptions): (identity: Identity) => McpServer {
+export function createBridgeServerFactory(o: ServerOptions): (identity: Identity) => McpServer {
   const { ir, adapter, env } = o;
   const maxResults = o.maxResults ?? 200;
   const run = createOperationRunner({ ir, adapter, env });
@@ -205,11 +205,11 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
     for (const set of o.knownValues ?? []) env.piiGuard.registerKnownValues(set.subject, set.values);
     for (const set of (await adapter.knownValues?.()) ?? []) env.piiGuard.registerKnownValues(set.subject, set.values);
   })();
-  knownValuesReady.catch((e: unknown) => log(`necro: known values could not be registered: ${(e as Error).message}`));
+  knownValuesReady.catch((e: unknown) => log(`bridge: known values could not be registered: ${(e as Error).message}`));
 
   return (identity: Identity) => {
     const server = new McpServer(
-      { name: o.serverName ?? `necro-${ir.system.id}`, version: '0.1.0' },
+      { name: o.serverName ?? `bridge-${ir.system.id}`, version: '0.1.0' },
       { requestState: { verify: env.stateCodec.verify } },
     );
 
@@ -217,7 +217,7 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
       const classification = effectiveClassification(op);
       const isWrite = classification !== 'read';
       let schema = toZodInput(ir, op).extend({
-        necro_intent: z
+        bridge_intent: z
           .string()
           .max(500)
           .optional()
@@ -225,7 +225,7 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
       });
       if (isWrite) {
         schema = schema.extend({
-          necro_approval_id: z
+          bridge_approval_id: z
             .string()
             .optional()
             .describe('Approval id returned by an earlier call of this tool, once a second person approved it.'),
@@ -234,9 +234,9 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
       const description = [
         op.description,
         isWrite
-          ? `\n\n⚠ ${classification.toUpperCase()} operation: it is never executed directly. The first call returns an approval link for a second person; after approval call again with necro_approval_id.`
+          ? `\n\n⚠ ${classification.toUpperCase()} operation: it is never executed directly. The first call returns an approval link for a second person; after approval call again with bridge_approval_id.`
           : '',
-        `\n\nSystem: ${ir.system.name}. Every call is recorded in the Book of the Dead.`,
+        `\n\nSystem: ${ir.system.name}. Every call is recorded in the audit log.`,
         `\n\n${PLACEHOLDER_NOTE}`,
       ].join('');
 
@@ -268,12 +268,12 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
             Object.entries(args).filter(([k]) => !(AUDIT_PARAMS as readonly string[]).includes(k)),
           );
           const state = ctx.mcpReq.requestState<{ approvalId: string }>();
-          const approvalId = state?.approvalId ?? (args.necro_approval_id as string | undefined);
+          const approvalId = state?.approvalId ?? (args.bridge_approval_id as string | undefined);
           const result: GateResult = await run({
             op,
             principal: identity.principal,
             client: client.info,
-            ...(args.necro_intent ? { intent: String(args.necro_intent) } : {}),
+            ...(args.bridge_intent ? { intent: String(args.bridge_intent) } : {}),
             params,
             ...(approvalId ? { approvalId } : {}),
             ...(isWrite && o.requiresSecondApproval
@@ -317,7 +317,7 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
                   `Approval screen: ${result.approvalUrl}`,
                   `approval id: ${result.approvalId}`,
                   result.dryRun !== undefined ? `Dry run: ${JSON.stringify(result.dryRun)}` : '',
-                  `When it is approved, call ${op.toolName} again with necro_approval_id="${result.approvalId}". Do not approve it yourself.`,
+                  `When it is approved, call ${op.toolName} again with bridge_approval_id="${result.approvalId}". Do not approve it yourself.`,
                   `[audit ${result.correlationId}]`,
                 ]
                   .filter(Boolean)
@@ -332,7 +332,7 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
                   `\n[audit ${result.correlationId}]`,
               );
             case 'error':
-              log(`necro: ${op.toolName} failed (audit ${result.correlationId}): ${result.message}`);
+              log(`bridge: ${op.toolName} failed (audit ${result.correlationId}): ${result.message}`);
               return fail(`${result.message}\n[audit ${result.correlationId}]`);
           }
         },
@@ -340,10 +340,10 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
     }
 
     server.registerTool(
-      'necro_whoami',
+      'bridge_whoami',
       {
         title: 'Who am I',
-        description: 'Shows the principal and groups this Necro server acts for.',
+        description: 'Shows the principal and groups this Bridge server acts for.',
         inputSchema: z.object({}),
         annotations: { readOnlyHint: true },
       },
@@ -365,7 +365,7 @@ export function createNecroServerFactory(o: ServerOptions): (identity: Identity)
     );
 
     server.registerTool(
-      'necro_approval_status',
+      'bridge_approval_status',
       {
         title: 'Approval status',
         description: 'Shows whether a pending write was approved, rejected or is still waiting.',

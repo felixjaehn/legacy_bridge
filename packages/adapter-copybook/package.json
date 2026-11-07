@@ -1,5 +1,5 @@
 {
-  "name": "@necro/adapter-copybook",
+  "name": "@legacy-bridge/adapter-copybook",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,10 +8,10 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@necro/ir": "workspace:*"
+    "@legacy-bridge/ir": "workspace:*"
   },
   "devDependencies": {
-    "@necro/cobol-batch": "workspace:*",
-    "@necro/runtime": "workspace:*"
+    "@legacy-bridge/cobol-batch": "workspace:*",
+    "@legacy-bridge/runtime": "workspace:*"
   }
 }

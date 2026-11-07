@@ -55,5 +55,5 @@ jobs:
         if: env.KIRO_API_KEY != ''
         run: >-
           kiro-cli chat --v3 --no-interactive --agent auditor --trust-tools=read_file,grep_search
-          "Review the generated/**/ir.json, necro.config.json and *.cedar files changed in this pull request for
+          "Review the generated/**/ir.json, bridge.config.json and *.cedar files changed in this pull request for
           security and audit gaps. Report findings only; do not edit files."

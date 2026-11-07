@@ -6,7 +6,7 @@ export type Role = 'requester' | 'approver' | 'auditor';
 
 const ROLES: readonly Role[] = ['requester', 'approver', 'auditor'];
 
-/** A local demo user. `id` is the pseudonymous principal id that also appears in the Book of the Dead. */
+/** A local demo user. `id` is the pseudonymous principal id that also appears in the audit log. */
 export interface DemoUser {
   id: string;
   displayName: string;

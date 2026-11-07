@@ -1,13 +1,13 @@
 /**
- * The copybook adapter behind the runtime: Gatekeeper, Book of the Dead and masking apply as for every adapter.
+ * The copybook adapter behind the runtime: Gatekeeper, audit log and masking apply as for every adapter.
  */
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildCustomerMaster } from '@necro/cobol-batch';
-import { effectiveClassification } from '@necro/ir';
-import { createOperationRunner, NecroEnvironment } from '@necro/runtime';
+import { buildCustomerMaster } from '@legacy-bridge/cobol-batch';
+import { effectiveClassification } from '@legacy-bridge/ir';
+import { createOperationRunner, BridgeEnvironment } from '@legacy-bridge/runtime';
 import { describe, expect, it } from 'vitest';
 import { CopybookFileAdapter, parseCopybook } from '../src/index.ts';
 
@@ -18,7 +18,7 @@ const policies = [readFileSync(join(root, 'generated/customer-master/policies/cu
 const op = (kind: string) => ir.operations.find((o) => o.binding.kind === kind)!;
 
 function setup() {
-  const env = NecroEnvironment.open({
+  const env = BridgeEnvironment.open({
     home: mkdtempSync(join(tmpdir(), 'copybook-guarded-')),
     policies,
     approvalBaseUrl: 'http://localhost:4747',
@@ -33,7 +33,7 @@ describe('copybook adapter behind the Gatekeeper', () => {
     expect(ir.operations.map((o) => effectiveClassification(o))).toEqual(['read', 'read']);
   });
 
-  it('pseudonymises bank details and contact data of customer 1000 and keeps them out of the Book of the Dead', async () => {
+  it('pseudonymises bank details and contact data of customer 1000 and keeps them out of the audit log', async () => {
     const { env, run } = setup();
     const r = await run({
       op: op('get'),
@@ -45,16 +45,16 @@ describe('copybook adapter behind the Gatekeeper', () => {
     const json = JSON.stringify(r);
     expect(json).toContain('25000.00');
     for (const secret of [
-      'Ravenmoor Lantern Works Ltd',
-      'XX13GHOST00000001000',
-      'GHOSXXR1XXX',
-      'morticia.vale@',
+      'Riverside Lamp Works Ltd',
+      'XX13TESTB00000001000',
+      'TESTXXR1XXX',
+      'anna.schmidt@',
       '+99 555 0100 13',
     ])
       expect(json, secret).not.toContain(secret);
     expect(json).toMatch(/\[\[(PERSON|IBAN|BANK|EMAIL|PHONE|CONTACT|PII)_[0-9a-f]{4,8}\]\]/);
     expect(env.book.entries().map((e) => e.kind)).toEqual(['intent', 'outcome']);
-    expect(JSON.stringify(env.book.entries())).not.toContain('XX13GHOST');
+    expect(JSON.stringify(env.book.entries())).not.toContain('XX13TESTB');
   });
 
   it('denies principals without a policy (default deny) and still audits the attempt', async () => {

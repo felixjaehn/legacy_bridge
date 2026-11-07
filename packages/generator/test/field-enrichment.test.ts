@@ -2,8 +2,8 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BookOfTheDead } from '@necro/book-of-the-dead';
-import { effectiveSensitivity, type Field, type NecroIR } from '@necro/ir';
+import { AuditLog } from '@legacy-bridge/audit-log';
+import { effectiveSensitivity, type Field, type BridgeIR } from '@legacy-bridge/ir';
 import { describe, expect, it } from 'vitest';
 import {
   CONFIRMED_FILE,
@@ -14,7 +14,7 @@ import {
   findField,
   operationFingerprint,
   parseProposal,
-  summon,
+  generate,
 } from '../src/index.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -25,32 +25,32 @@ function workspace() {
   const root = mkdtempSync(join(tmpdir(), 'fields-'));
   const file = join(root, 'contacts.edmx');
   cpSync(contacts, file);
-  const book = BookOfTheDead.open(join(root, '.necro', 'book-of-the-dead'));
-  const r = summon(file, { cwd: root, outDir: join(root, 'generated'), systemId: 'contacts', book });
+  const book = AuditLog.open(join(root, '.bridge', 'audit-log'));
+  const r = generate(file, { cwd: root, outDir: join(root, 'generated'), systemId: 'contacts', book });
   return { root, file, book, dir: r.dir, ir: r.ir };
 }
 
-const readIr = (dir: string) => JSON.parse(readFileSync(join(dir, 'ir.json'), 'utf8')) as NecroIR;
-const field = (ir: NecroIR, path: string): Field =>
+const readIr = (dir: string) => JSON.parse(readFileSync(join(dir, 'ir.json'), 'utf8')) as BridgeIR;
+const field = (ir: BridgeIR, path: string): Field =>
   findField(
     ir,
     ir.operations.find((o) => o.id === GET)!,
     path,
   )!;
 
-function propose(dir: string, ir: NecroIR, fields: Array<Record<string, unknown>>) {
+function propose(dir: string, ir: BridgeIR, fields: Array<Record<string, unknown>>) {
   writeFileSync(
     join(dir, PROPOSAL_FILE),
     JSON.stringify({
       system: ir.system.id,
       sourceHash: ir.system.sourceHash,
-      proposedBy: 'archaeologist',
+      proposedBy: 'interface-analyst',
       operations: [{ id: GET, fields }],
     }),
   );
 }
 
-describe('field semantics (Archaeologist proposes, a human confirms)', () => {
+describe('field semantics (Interface Analyst proposes, a human confirms)', () => {
   it('accepts field proposals but rejects unknown keys and bad paths', () => {
     const { ir } = workspace();
     const base = { system: ir.system.id, sourceHash: ir.system.sourceHash };
@@ -145,11 +145,11 @@ describe('field semantics (Archaeologist proposes, a human confirms)', () => {
     );
   });
 
-  it('field confirmations survive a re-summon, keep operation confirmations valid, and go stale when the field changes', () => {
+  it('field confirmations survive a regenerate, keep operation confirmations valid, and go stale when the field changes', () => {
     const { dir, root, file, book } = workspace();
     confirmOperation(dir, { id: GET, classification: 'read', confirmedBy: 'carol' });
     confirmField(dir, { operation: GET, path: 'output.Remark', sensitivity: 'internal', confirmedBy: 'carol' });
-    const again = summon(file, { cwd: root, outDir: join(root, 'generated'), systemId: 'contacts', book });
+    const again = generate(file, { cwd: root, outDir: join(root, 'generated'), systemId: 'contacts', book });
     expect(field(again.ir, 'output.Remark').sensitivitySource).toBe('confirmed');
     expect(again.ir.operations.find((o) => o.id === GET)!.classificationSource).toBe('confirmed');
     // the field semantics are not part of what an operation *does*

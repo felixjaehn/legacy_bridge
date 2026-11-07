@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "bridge-parcel-tracking": {
+      "command": "npx",
+      "args": ["tsx", "packages/cli/src/bin.ts", "serve", "generated/parcel-tracking"],
+      "env": {
+        "BRIDGE_PRINCIPAL": "alice",
+        "BRIDGE_GROUPS": "parcel-tracking-writers",
+        "BRIDGE_APPROVAL_URL": "http://localhost:4747"
+      },
+      "disabled": false
+    }
+  }
+}

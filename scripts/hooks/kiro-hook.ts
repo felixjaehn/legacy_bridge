@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describeFile } from '../../packages/generator/src/index.ts';
 import { repoRoot, runGuard } from '../guard-lib.ts';
-import { AUDIT_RE, LEGACY_RE, auditorReviewStep, kiroCli, legacySummonSteps } from './legacy-summon.ts';
+import { AUDIT_RE, LEGACY_RE, auditorReviewStep, kiroCli, legacyGenerateSteps } from './legacy-generate.ts';
 
 type HookPayload = Record<string, unknown>;
 
@@ -48,28 +48,28 @@ switch (name) {
     const { failures } = runGuard(root);
     const blocking = failures.filter((f) => /secret|\.kiro|SDK|SAP original|logo/i.test(f));
     if (blocking.length) {
-      console.error('Commit blocked by necro pre-commit guard:\n' + blocking.map((f) => ` - ${f}`).join('\n'));
+      console.error('Commit blocked by bridge pre-commit guard:\n' + blocking.map((f) => ` - ${f}`).join('\n'));
       process.exit(2);
     }
     process.exit(0);
     break;
   }
-  case 'book-of-the-dead-tests':
-    process.exit(run('pnpm', ['vitest', 'run', 'packages/book-of-the-dead']));
+  case 'audit-log-tests':
+    process.exit(run('pnpm', ['vitest', 'run', 'packages/audit-log']));
     break;
   case 'cedar-tests':
     process.exit(run('pnpm', ['vitest', 'run', 'packages/gatekeeper', 'apps']));
     break;
-  case 'legacy-summon': {
+  case 'legacy-generate': {
     const file = findString(payload, /path|file/i);
     if (!file || !LEGACY_RE.test(file)) process.exit(0);
     let systemId: string | undefined;
     try {
       systemId = describeFile(file, { cwd: root }).ir.system.id;
     } catch {
-      systemId = undefined; // summon prints the plain-English reason
+      systemId = undefined; // generate prints the plain-English reason
     }
-    const steps = legacySummonSteps(file, kiroCli(), systemId);
+    const steps = legacyGenerateSteps(file, kiroCli(), systemId);
     for (const s of steps) {
       if (s.skip) {
         console.error(s.skip);

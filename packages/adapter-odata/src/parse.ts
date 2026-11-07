@@ -1,18 +1,18 @@
 /**
- * OData V2 / V4 $metadata → Necro-IR.
+ * OData V2 / V4 $metadata → Bridge IR.
  * See .kiro/specs/odata-adapter/requirements.md.
  */
 import { XMLParser } from 'fast-xml-parser';
 import {
   guessSensitivity,
   inferField,
-  NecroIRSchema,
+  BridgeIRSchema,
   sha256,
   type Field,
-  type NecroIR,
+  type BridgeIR,
   type Operation,
   type TypeRef,
-} from '@necro/ir';
+} from '@legacy-bridge/ir';
 
 type Xml = Record<string, unknown>;
 
@@ -80,7 +80,7 @@ export function deriveSystemId(serviceName: string): string {
   return (/^[a-z]/.test(id) ? id : `s_${id}`).slice(0, 40);
 }
 
-// The heuristic is shared by every adapter, so it lives in @necro/ir; re-exported for existing imports.
+// The heuristic is shared by every adapter, so it lives in @legacy-bridge/ir; re-exported for existing imports.
 export { guessSensitivity };
 
 interface Ctx {
@@ -242,7 +242,7 @@ function v4Capability(set: Xml, term: string, prop: string): boolean {
   return true;
 }
 
-export function parseODataMetadata(xml: string, opts: ParseOptions = {}): NecroIR {
+export function parseODataMetadata(xml: string, opts: ParseOptions = {}): BridgeIR {
   const doc = parser.parse(xml) as Xml;
   const edmx = doc.Edmx as Xml | undefined;
   const ds = edmx?.DataServices as Xml | undefined;
@@ -492,7 +492,7 @@ export function parseODataMetadata(xml: string, opts: ParseOptions = {}): NecroI
     }
   }
 
-  return NecroIRSchema.parse({
+  return BridgeIRSchema.parse({
     irVersion: '1',
     system: {
       id: systemId,

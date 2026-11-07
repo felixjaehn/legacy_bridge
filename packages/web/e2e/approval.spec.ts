@@ -81,7 +81,7 @@ test.describe('approval screen', () => {
     await reveal.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByText('DE89370400440532013000').first()).toBeVisible();
-    await expect(page.getByRole('status')).toContainText('recorded in the Book of the Dead');
+    await expect(page.getByRole('status')).toContainText('recorded in the audit log');
     await expectNoAxeViolations(page);
   });
 });

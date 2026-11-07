@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto';
-import { canonicalJson, type EntryInput } from '@necro/book-of-the-dead';
+import { canonicalJson, type EntryInput } from '@legacy-bridge/audit-log';
 import { wholeValueLabel, type DetectorOptions } from './detectors.ts';
 import { findPlaceholders, labelFor } from './placeholder.ts';
 import {
@@ -13,7 +13,7 @@ import {
 import { MemoryMappingStore, SESSION_ID_RE, SUBJECT_RE, type MappingLookup, type MappingStore } from './store.ts';
 
 export interface PiiGuardOptions {
-  /** Default: process memory only. The runtime uses a VaultMappingStore under NECRO_HOME. */
+  /** Default: process memory only. The runtime uses a VaultMappingStore under BRIDGE_HOME. */
   store?: MappingStore;
   /** 32-byte master key; session keys are derived from it. Default: random per process. */
   key?: Uint8Array;
@@ -24,7 +24,7 @@ const typed = (v: unknown) => `${typeof v}:${String(v)}`;
 
 /**
  * The PII guard of one process: hands out one PseudonymSession per principal, keeps the registry of known values
- * and filters the Book of the Dead so no clear value it has seen is ever written to the chain.
+ * and filters the audit log so no clear value it has seen is ever written to the chain.
  */
 export class PiiGuard {
   readonly store: MappingStore;
@@ -34,7 +34,7 @@ export class PiiGuard {
   private readonly allSessions: PseudonymSession[] = [];
   private readonly known = new Map<string, KnownEntry>();
   private knownLong: KnownEntry[] = [];
-  /** Clear values this process pseudonymised (typed key → entry), for the Book of the Dead filter. */
+  /** Clear values this process pseudonymised (typed key → entry), for the audit log filter. */
   private readonly clear = new Map<string, KnownEntry>();
   private clearLong: KnownEntry[] | undefined;
   private readonly ctx: SessionContext;
@@ -44,7 +44,7 @@ export class PiiGuard {
     this.store = o.store ?? new MemoryMappingStore();
     this.key = o.key ?? new Uint8Array(randomBytes(32));
     if (this.key.length < 32) throw new Error('The PII guard key must have at least 32 bytes.');
-    this.fingerprintKey = createHmac('sha256', this.key).update('necro-pii-fingerprint').digest();
+    this.fingerprintKey = createHmac('sha256', this.key).update('bridge-pii-fingerprint').digest();
     this.detectors = o.detectors ?? {};
     this.ctx = {
       store: this.store,
@@ -52,7 +52,7 @@ export class PiiGuard {
       knownExact: (v) => this.known.get(typed(v)),
       knownSubstrings: () => this.knownLong,
       noteClear: (value, label, subject) => this.noteClear(value, label, subject),
-      sessionKey: (id) => new Uint8Array(createHmac('sha256', this.key).update(`necro-pii-session:${id}`).digest()),
+      sessionKey: (id) => new Uint8Array(createHmac('sha256', this.key).update(`bridge-pii-session:${id}`).digest()),
     };
   }
 
@@ -64,7 +64,7 @@ export class PiiGuard {
   session(principal: string): PseudonymSession {
     let s = this.sessions.get(principal);
     if (!s) {
-      const id = createHmac('sha256', this.key).update(`necro-pii-principal:${principal}`).digest('hex').slice(0, 16);
+      const id = createHmac('sha256', this.key).update(`bridge-pii-principal:${principal}`).digest('hex').slice(0, 16);
       s = this.allSessions.find((x) => x.id === id) ?? this.openSession(id);
       this.sessions.set(principal, s);
     }
@@ -78,7 +78,7 @@ export class PiiGuard {
   }
 
   /**
-   * Keyed fingerprint (`hmac-sha256:<12 hex>`) for values that must be referenced in the Book of the Dead without
+   * Keyed fingerprint (`hmac-sha256:<12 hex>`) for values that must be referenced in the audit log without
    * being stored. Without the master key a reader of the chain cannot test guesses (phone numbers, dates, IBANs).
    */
   readonly fingerprint = (value: unknown): string =>
@@ -167,7 +167,7 @@ export class PiiGuard {
   }
 
   /**
-   * Book of the Dead filter: replaces every known or pseudonymised clear value in the free-form parts of an entry
+   * Audit log filter: replaces every known or pseudonymised clear value in the free-form parts of an entry
    * (intent, params, dry run, corrections, reason, decision reason, result message, data) with `[pii <LABEL> removed]`. Hashes, ids
    * and names of tools are left alone. Last line of defence; the Gatekeeper already records placeholders.
    */
@@ -228,7 +228,7 @@ export class PiiGuard {
   private noteClear(value: unknown, label: string, subject: string): void {
     if (typeof value !== 'string' && typeof value !== 'number') return;
     this.clear.set(typed(value), { value, label, subject });
-    // Sorted lazily on the next Book of the Dead write, not on every mint.
+    // Sorted lazily on the next audit log write, not on every mint.
     this.clearLong = undefined;
   }
 }

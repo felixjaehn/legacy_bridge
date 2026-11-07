@@ -9,9 +9,9 @@ call path against the audit rules.
 
 ## Harness
 
-- `harness()` opens a `NecroEnvironment` under a temp `NECRO_HOME` with an invented ledger IR (one read, one failing
+- `harness()` opens a `BridgeEnvironment` under a temp `BRIDGE_HOME` with an invented ledger IR (one read, one failing
   read, one write with dry run) and `LedgerAdapter`. It wraps `env.book.append` (shared with the `ApprovalStore`):
-  every attempt goes into an ordered `trace`, `failAppend(n, entry)` makes one throw a `BookOfTheDeadError`, and
+  every attempt goes into an ordered `trace`, `failAppend(n, entry)` makes one throw a `AuditLogError`, and
   `swallow` turns a failure into a silent no-op (the mutation).
 - The adapter pushes `{ type: 'invoke', correlationId }` into the same trace, so "entry before action" is a check on
   the order of one list.
@@ -54,6 +54,6 @@ line. A second valid chain from another environment replaces the file wholesale 
 - A token for another audience: 401 before the MCP handler, nothing recorded (no authenticated principal).
 - Known values that cannot be registered: the tool refuses before the Gatekeeper; nothing runs, nothing is recorded.
 - Malformed arguments are rejected by the MCP SDK schema check before the tool handler.
-- `necro_whoami` and `necro_approval_status` read local state only (no legacy system) and are not recorded.
+- `bridge_whoami` and `bridge_approval_status` read local state only (no legacy system) and are not recorded.
 - Refused decisions on the approval screen (self-approval, not an approver, already decided) change nothing and are
   not recorded; a refused reveal is recorded (`pii-reveal-denied`).

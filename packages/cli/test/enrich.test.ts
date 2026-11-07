@@ -2,9 +2,9 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BookOfTheDead } from '@necro/book-of-the-dead';
-import { summon } from '@necro/generator';
-import type { NecroIR } from '@necro/ir';
+import { AuditLog } from '@legacy-bridge/audit-log';
+import { generate } from '@legacy-bridge/generator';
+import type { BridgeIR } from '@legacy-bridge/ir';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main, type Io } from '../src/index.ts';
 
@@ -19,18 +19,18 @@ function capture(): Io & { lines: string[] } {
 let prevHome: string | undefined;
 let root: string;
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'necro-enrich-'));
-  prevHome = process.env.NECRO_HOME;
-  process.env.NECRO_HOME = join(root, '.necro');
+  root = mkdtempSync(join(tmpdir(), 'bridge-enrich-'));
+  prevHome = process.env.BRIDGE_HOME;
+  process.env.BRIDGE_HOME = join(root, '.bridge');
 });
 afterEach(() => {
-  if (prevHome === undefined) delete process.env.NECRO_HOME;
-  else process.env.NECRO_HOME = prevHome;
+  if (prevHome === undefined) delete process.env.BRIDGE_HOME;
+  else process.env.BRIDGE_HOME = prevHome;
 });
 
 function generated() {
   cpSync(fixture, join(root, 'complaints.edmx'));
-  const r = summon(join(root, 'complaints.edmx'), {
+  const r = generate(join(root, 'complaints.edmx'), {
     cwd: root,
     outDir: join(root, 'generated'),
     systemId: 'complaints',
@@ -47,7 +47,7 @@ function generated() {
   return { dir: r.dir, unknown };
 }
 
-describe('necro enrich', () => {
+describe('bridge enrich', () => {
   it('show lists the proposal next to the effective class without changing anything', async () => {
     const { dir, unknown } = generated();
     const before = readFileSync(join(dir, 'ir.json'), 'utf8');
@@ -58,26 +58,26 @@ describe('necro enrich', () => {
     expect(readFileSync(join(dir, 'ir.json'), 'utf8')).toBe(before);
   });
 
-  it('apply needs a person and explicit operations, and records the confirmation in the Book of the Dead', async () => {
+  it('apply needs a person and explicit operations, and records the confirmation in the audit log', async () => {
     const { dir, unknown } = generated();
     const io = capture();
     expect(await main(['enrich', 'apply', dir, '--op', unknown.id], io)).toBe(2);
-    expect(await main(['enrich', 'apply', dir, '--by', 'archaeologist', '--op', unknown.id], io)).toBe(1);
+    expect(await main(['enrich', 'apply', dir, '--by', 'interface-analyst', '--op', unknown.id], io)).toBe(1);
     expect(io.lines.join('\n')).toMatch(/is an agent/);
     expect(await main(['enrich', 'apply', dir, '--by', 'bob', '--op', `${unknown.id}=critical`], io)).toBe(0);
     expect(io.lines.join('\n')).toMatch(/agent proposed write, bob set critical/);
-    const ir = JSON.parse(readFileSync(join(dir, 'ir.json'), 'utf8')) as NecroIR;
+    const ir = JSON.parse(readFileSync(join(dir, 'ir.json'), 'utf8')) as BridgeIR;
     expect(ir.operations.find((o) => o.id === unknown.id)).toMatchObject({
       classification: 'critical',
       classificationSource: 'confirmed',
     });
-    const book = BookOfTheDead.open(join(root, '.necro', 'book-of-the-dead'), { readOnly: true });
+    const book = AuditLog.open(join(root, '.bridge', 'audit-log'), { readOnly: true });
     expect(book.find((e) => e.data?.type === 'classification-confirmed')).toHaveLength(1);
   });
 
   it('field confirms a field as a human, refuses agents and bad values, and audits it', async () => {
     const { dir } = generated();
-    const ir = JSON.parse(readFileSync(join(dir, 'ir.json'), 'utf8')) as NecroIR;
+    const ir = JSON.parse(readFileSync(join(dir, 'ir.json'), 'utf8')) as BridgeIR;
     const get = ir.operations.find((o) => o.binding.kind === 'get')!;
     const io = capture();
     expect(await main(['enrich', 'field', dir, '--by', 'bob', '--op', get.id], io)).toBe(2);
@@ -117,10 +117,10 @@ describe('necro enrich', () => {
       ),
     ).toBe(0);
     expect(io.lines.join('\n')).toMatch(/no agent proposal, bob set identifier\/internal/);
-    const book = BookOfTheDead.open(join(root, '.necro', 'book-of-the-dead'), { readOnly: true });
+    const book = AuditLog.open(join(root, '.bridge', 'audit-log'), { readOnly: true });
     expect(book.find((e) => e.data?.type === 'field-semantics-confirmed')).toHaveLength(1);
     const show = capture();
     expect(await main(['enrich', 'show', dir], show)).toBe(0);
-    expect(show.lines.join('\n')).toMatch(/necro enrich field/);
+    expect(show.lines.join('\n')).toMatch(/bridge enrich field/);
   });
 });

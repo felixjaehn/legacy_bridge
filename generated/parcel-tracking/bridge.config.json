@@ -1,0 +1,11 @@
+{
+  "adapter": {},
+  "maxResults": 200,
+  "contract": {
+    "mock": "@legacy-bridge/parcel-tracking",
+    "samples": {
+      "parcel_tracking_track_shipment": { "trackingNumber": "PT0000000001" },
+      "parcel_tracking_list_shipments_by_customer": { "customerId": "1000", "maxResults": 10 }
+    }
+  }
+}

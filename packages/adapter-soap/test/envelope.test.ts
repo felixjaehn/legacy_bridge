@@ -15,19 +15,19 @@ import {
 } from '../src/index.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const ir = parseWsdl(readFileSync(join(here, '../../../legacy/haunted-post.wsdl'), 'utf8'), {
-  systemId: 'haunted-post',
+const ir = parseWsdl(readFileSync(join(here, '../../../legacy/parcel-tracking.wsdl'), 'utf8'), {
+  systemId: 'parcel-tracking',
 });
 const op = (id: string) => ir.operations.find((o) => o.id === id)!;
 const adapter = new SoapAdapter(ir);
 
 describe('SOAP 1.1 request envelope (Req 3.1)', () => {
   it('matches the golden envelope for TrackShipment', () => {
-    expect(adapter.envelope(op('TrackShipment'), { trackingNumber: 'HP0000000001' })).toBe(
+    expect(adapter.envelope(op('TrackShipment'), { trackingNumber: 'PT0000000001' })).toBe(
       '<?xml version="1.0" encoding="UTF-8"?>' +
-        '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tns="urn:necro:haunted-post:tracking:1">' +
+        '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tns="urn:legacy-bridge:parcel-tracking:1">' +
         '<soapenv:Header/>' +
-        '<soapenv:Body><tns:TrackShipmentRequest><tns:trackingNumber>HP0000000001</tns:trackingNumber></tns:TrackShipmentRequest></soapenv:Body>' +
+        '<soapenv:Body><tns:TrackShipmentRequest><tns:trackingNumber>PT0000000001</tns:trackingNumber></tns:TrackShipmentRequest></soapenv:Body>' +
         '</soapenv:Envelope>',
     );
   });
@@ -76,22 +76,25 @@ describe('SOAP faults in plain English (Req 3.3)', () => {
     const p = parseEnvelope(
       fault(
         'Client',
-        'Shipment HP0000000999 is unknown',
+        'Shipment PT0000000999 is unknown',
         '<detail><x:E xmlns:x="urn:x"><x:code>NOT_FOUND</x:code></x:E></detail>',
       ),
     );
-    expect(p.fault).toEqual({ code: 'Client', message: 'Shipment HP0000000999 is unknown', detailCode: 'NOT_FOUND' });
+    expect(p.fault).toEqual({ code: 'Client', message: 'Shipment PT0000000999 is unknown', detailCode: 'NOT_FOUND' });
   });
 
   it.each([
     ['Client', 'rejected TrackShipment [X]: boom. Check the input values'],
     ['Client.Authentication', 'rejected TrackShipment [X]: boom. Check the input values'],
-    ['Server', 'could not process TrackShipment [X]: boom. The problem is on the Haunted Post side; try again later'],
+    [
+      'Server',
+      'could not process TrackShipment [X]: boom. The problem is on the Parcel Tracking side; try again later',
+    ],
     ['VersionMismatch', 'does not accept SOAP 1.1 envelopes (boom). Check that the endpoint'],
-    ['MustUnderstand', 'requires a SOAP header that Necro-Bridge did not send (boom)'],
+    ['MustUnderstand', 'requires a SOAP header that Legacy Bridge did not send (boom)'],
     ['Weird', 'returned SOAP fault Weird [X] for TrackShipment: boom.'],
   ])('maps %s faults to an actionable message', (code, expected) => {
-    expect(faultMessage({ code, message: 'boom', detailCode: 'X' }, 'Haunted Post', 'TrackShipment')).toContain(
+    expect(faultMessage({ code, message: 'boom', detailCode: 'X' }, 'Parcel Tracking', 'TrackShipment')).toContain(
       expected,
     );
   });

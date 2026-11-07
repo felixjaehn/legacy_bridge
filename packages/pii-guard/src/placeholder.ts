@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
-import { canonicalJson, type FieldSensitivity } from '@necro/book-of-the-dead';
-import type { DataCategory } from '@necro/ir';
+import { canonicalJson, type FieldSensitivity } from '@legacy-bridge/audit-log';
+import type { DataCategory } from '@legacy-bridge/ir';
 
 /** Placeholder prefix per IR data category, e.g. person-name → [[PERSON_7f3a]]. */
 export const CATEGORY_LABELS: Record<DataCategory, string> = {

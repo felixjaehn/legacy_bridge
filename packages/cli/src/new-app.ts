@@ -1,5 +1,5 @@
 /**
- * `necro new app <name>`: scaffolds apps/<name>/ – the minimal app template of docs/skeleton.md. The app plugs into
+ * `bridge new app <name>`: scaffolds apps/<name>/ – the minimal app template of docs/skeleton.md. The app plugs into
  * the skeleton through public package APIs only and starts with default deny (its policy file has no permit).
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -10,13 +10,13 @@ const NAME_RE = /^[a-z][a-z0-9-]{1,38}[a-z0-9]$/;
 
 function files(name: string): Record<string, string> {
   const pkg = {
-    name: `@necro/${name}`,
+    name: `@legacy-bridge/${name}`,
     version: '0.1.0',
     private: true,
     type: 'module',
     license: 'Apache-2.0',
     exports: { '.': './src/index.ts' },
-    dependencies: { '@necro/adapters': 'workspace:*', '@necro/runtime': 'workspace:*' },
+    dependencies: { '@legacy-bridge/adapters': 'workspace:*', '@legacy-bridge/runtime': 'workspace:*' },
   };
   const policy = [
     `// Policies of ${name}. Default deny: nothing is allowed until a permit below says so.`,
@@ -30,35 +30,35 @@ function files(name: string): Record<string, string> {
     '',
   ].join('\n');
   const src = `/**
- * ${name} – a Necro-Bridge app. It uses public package APIs only (see docs/skeleton.md): the Gatekeeper, the
- * Book of the Dead and the PII guard wrap every call; the app adds policies and, if needed, hooks.
+ * ${name} – a Legacy Bridge app. It uses public package APIs only (see docs/skeleton.md): the Gatekeeper, the
+ * Audit log and the PII guard wrap every call; the app adds policies and, if needed, hooks.
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import '@necro/adapters';
+import '@legacy-bridge/adapters';
 import {
-  NecroEnvironment,
+  BridgeEnvironment,
   createAdapter,
-  createNecroServerFactory,
+  createBridgeServerFactory,
   loadTarget,
   type ServerOptions,
-} from '@necro/runtime';
+} from '@legacy-bridge/runtime';
 
 export const APP_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
 export const APP_POLICY_FILES = [join(APP_DIR, 'policies', '${name}.cedar')];
 
 export type AppHooks = Pick<ServerOptions, 'requiresSecondApproval' | 'evidence' | 'knownValues'>;
 
-/** Serves a generated system (\`necro summon\` output) with this app's policies and hooks. */
+/** Serves a generated system (\`bridge generate\` output) with this app's policies and hooks. */
 export async function createApp(generatedDir: string, o: { home?: string; hooks?: AppHooks } = {}) {
   const target = loadTarget(generatedDir, APP_POLICY_FILES);
-  const env = NecroEnvironment.open({
+  const env = BridgeEnvironment.open({
     policies: target.policies,
-    approvalBaseUrl: process.env.NECRO_APPROVAL_URL ?? 'http://localhost:4747',
+    approvalBaseUrl: process.env.BRIDGE_APPROVAL_URL ?? 'http://localhost:4747',
     ...(o.home ? { home: o.home } : {}),
   });
   const adapter = await createAdapter(target);
-  const factory = createNecroServerFactory({ ir: target.ir, adapter, env, ...o.hooks });
+  const factory = createBridgeServerFactory({ ir: target.ir, adapter, env, ...o.hooks });
   return { target, env, adapter, factory };
 }
 `;
@@ -75,9 +75,9 @@ describe('${name}', () => {
 `;
   const readme = `# ${name}
 
-A Necro-Bridge app, scaffolded by \`necro new app ${name}\`. Extension points: [docs/skeleton.md](../../docs/skeleton.md).
+A Legacy Bridge app, scaffolded by \`bridge new app ${name}\`. Extension points: [docs/skeleton.md](../../docs/skeleton.md).
 
-1. \`necro summon legacy/<description> --system <id>\` writes \`generated/<id>/\`.
+1. \`bridge generate legacy/<description> --system <id>\` writes \`generated/<id>/\`.
 2. Add permits to \`policies/${name}.cedar\` (default deny until you do).
 3. \`createApp('generated/<id>')\` in \`src/index.ts\` serves it; add hooks (\`requiresSecondApproval\`, \`evidence\`,
    \`knownValues\`) or own tools via \`createOperationRunner\`.
@@ -95,7 +95,7 @@ A Necro-Bridge app, scaffolded by \`necro new app ${name}\`. Extension points: [
 export function newApp(root: string, name: string): string[] {
   if (!NAME_RE.test(name))
     throw new Error(
-      `"${name}" is not a valid app name. Use 3 to 40 lower-case letters, digits and dashes, starting with a letter (e.g. payroll-phantom).`,
+      `"${name}" is not a valid app name. Use 3 to 40 lower-case letters, digits and dashes, starting with a letter (e.g. payroll).`,
     );
   const dir = join(resolve(root), 'apps', name);
   if (existsSync(dir)) throw new Error(`apps/${name} already exists. Pick another name or edit the existing app.`);
@@ -111,7 +111,7 @@ export function newApp(root: string, name: string): string[] {
 register('new app', 'Scaffold apps/<name>/ from the minimal app template (default deny)', (args, io) => {
   const name = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--root');
   if (!name) {
-    io.err('Usage: necro new app <name> [--root <repo root>]');
+    io.err('Usage: bridge new app <name> [--root <repo root>]');
     return 2;
   }
   const i = args.indexOf('--root');

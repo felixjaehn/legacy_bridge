@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
-import type { BookOfTheDead, Entry, VerifyResult } from '@necro/book-of-the-dead';
-import type { Approval, ApprovalStore } from '@necro/gatekeeper';
+import type { AuditLog, Entry, VerifyResult } from '@legacy-bridge/audit-log';
+import type { Approval, ApprovalStore } from '@legacy-bridge/gatekeeper';
 
 /** One line of the chain file. Lines that are not JSON keep their raw text so the auditor can see the damage. */
 export interface ChainLine {
@@ -9,8 +9,8 @@ export interface ChainLine {
   entry?: Entry;
 }
 
-/** Reads the chain tolerantly (unlike `BookOfTheDead.entries()`, a broken line does not hide the rest). */
-export function readChain(book: Pick<BookOfTheDead, 'file'>): ChainLine[] {
+/** Reads the chain tolerantly (unlike `AuditLog.entries()`, a broken line does not hide the rest). */
+export function readChain(book: Pick<AuditLog, 'file'>): ChainLine[] {
   if (!existsSync(book.file)) return [];
   return readFileSync(book.file, 'utf8')
     .split('\n')
@@ -36,7 +36,7 @@ export interface ChainStatus {
   message: string;
 }
 
-export function chainStatus(book: BookOfTheDead, lines: ChainLine[]): ChainStatus {
+export function chainStatus(book: AuditLog, lines: ChainLine[]): ChainStatus {
   const verify = book.verify();
   if (!verify.ok && verify.firstBreak) {
     const b = verify.firstBreak;
@@ -276,7 +276,7 @@ export function reportLines(o: { cases: AuditCase[]; status: ChainStatus; filter
     .map(([k, v]) => `${k}=${v}`)
     .join(', ');
   const out = [
-    `Generated ${o.generatedAt} (UTC) from the Book of the Dead. Read-only export.`,
+    `Generated ${o.generatedAt} (UTC) from the audit log. Read-only export.`,
     `Chain: ${o.status.light.toUpperCase()} - ${o.status.message}`,
     `Filters: ${f || 'none'} - ${o.cases.length} case(s)`,
     '',

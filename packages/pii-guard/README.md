@@ -1,6 +1,6 @@
-# @necro/pii-guard
+# @legacy-bridge/pii-guard
 
-Reversible pseudonymisation for every Necro server. Personal data in tool results is replaced with placeholders
+Reversible pseudonymisation for every Bridge server. Personal data in tool results is replaced with placeholders
 like `[[PERSON_7f3a]]` or `[[IBAN_20c2]]` before it reaches the MCP client. The agent passes placeholders back
 unchanged; the Gatekeeper resolves them to the real values only right before the adapter call (for writes after
 the approval by a second person was consumed).
@@ -26,10 +26,10 @@ birthday).
 ## API
 
 ```ts
-import { PiiGuard, VaultMappingStore } from '@necro/pii-guard';
+import { PiiGuard, VaultMappingStore } from '@legacy-bridge/pii-guard';
 
 const guard = new PiiGuard({ store: new VaultMappingStore(dir, vault), key }); // the runtime does this
-guard.registerKnownValues('customer-1000', [{ value: 'Ravenmoor Lantern Works', category: 'person-name' }]);
+guard.registerKnownValues('customer-1000', [{ value: 'Riverside Lamp Works', category: 'person-name' }]);
 const session = guard.session('alice'); // one per principal and process
 const { data, replaced } = session.pseudonymise(result, { sensitivity, categories });
 session.resolve(params); // throws PlaceholderError for unknown/foreign/shredded ones
@@ -40,10 +40,10 @@ guard.shred('customer-1000'); // crypto-shredding: placeholders become unresolva
 ```
 
 Placeholders are `[[<LABEL>_<4–8 hex>]]`, derived with HMAC-SHA-256 under a per-session key (derived from
-`NECRO_HOME/keys/pii-guard.key`), stable per value within a session; a collision lengthens the hex part. The
+`BRIDGE_HOME/keys/pii-guard.key`), stable per value within a session; a collision lengthens the hex part. The
 mapping is stored with `PiiVault` (AES-256-GCM, one key per data subject; subject = known value's subject, otherwise
-`session-<id>`); a per-session index under `NECRO_HOME/pii/sessions/` holds placeholder, label, subject and vault
-reference, never a clear value. `bookFilter` is installed on the Book of the Dead by `NecroEnvironment` and removes
+`session-<id>`); a per-session index under `BRIDGE_HOME/pii/sessions/` holds placeholder, label, subject and vault
+reference, never a clear value. `bookFilter` is installed on the audit log by `BridgeEnvironment` and removes
 any clear value the guard has seen from intents, params, dry runs, corrections, messages and data before hashing.
 
 ## Limits

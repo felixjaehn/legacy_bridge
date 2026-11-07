@@ -1,6 +1,6 @@
 /**
- * Necro-IR – the single intermediate model every legacy format is translated into.
- * See .kiro/specs/necro-ir for requirements.
+ * Bridge IR – the single intermediate model every legacy format is translated into.
+ * See .kiro/specs/bridge-ir for requirements.
  */
 import { createHash } from 'node:crypto';
 import * as z from 'zod/v4';
@@ -152,13 +152,13 @@ export const SystemSchema = z.object({
 });
 export type SystemInfo = z.infer<typeof SystemSchema>;
 
-export const NecroIRSchema = z.object({
+export const BridgeIRSchema = z.object({
   irVersion: z.literal('1'),
   system: SystemSchema,
   types: z.record(z.string(), TypeRefSchema).default({}),
   operations: z.array(OperationSchema),
 });
-export type NecroIR = z.infer<typeof NecroIRSchema>;
+export type BridgeIR = z.infer<typeof BridgeIRSchema>;
 
 /** Unknown classification source always means critical (Req 2.2). */
 export function effectiveClassification(
@@ -401,7 +401,10 @@ export interface OperationField {
 }
 
 /** Every field an operation reads or returns, with its path. Refs are followed once per operation (cycle-safe). */
-export function operationFields(ir: Pick<NecroIR, 'types'>, op: Pick<Operation, 'input' | 'output'>): OperationField[] {
+export function operationFields(
+  ir: Pick<BridgeIR, 'types'>,
+  op: Pick<Operation, 'input' | 'output'>,
+): OperationField[] {
   const out: OperationField[] = [];
   const seen = new Set<string>();
   const walkType = (t: TypeRef | undefined, prefix: string, direction: 'input' | 'output'): void => {
@@ -430,7 +433,7 @@ export function sha256(data: string | Uint8Array): string {
 
 const MAX_REF_DEPTH = 4;
 
-function typeToZod(ir: NecroIR, t: TypeRef, depth = 0): z.ZodType {
+function typeToZod(ir: BridgeIR, t: TypeRef, depth = 0): z.ZodType {
   switch (t.kind) {
     case 'string': {
       let s = z.string();
@@ -463,7 +466,7 @@ function typeToZod(ir: NecroIR, t: TypeRef, depth = 0): z.ZodType {
   }
 }
 
-function fieldsToZod(ir: NecroIR, fields: Field[], depth: number): z.ZodObject {
+function fieldsToZod(ir: BridgeIR, fields: Field[], depth: number): z.ZodObject {
   const shape: Record<string, z.ZodType> = {};
   for (const f of fields) {
     let s = typeToZod(ir, f.type, depth);
@@ -475,7 +478,7 @@ function fieldsToZod(ir: NecroIR, fields: Field[], depth: number): z.ZodObject {
 }
 
 /** Zod input schema for an operation, including paging parameters (Req 3.1, 3.3). */
-export function toZodInput(ir: NecroIR, op: Operation): z.ZodObject {
+export function toZodInput(ir: BridgeIR, op: Operation): z.ZodObject {
   let schema = fieldsToZod(ir, op.input, 0);
   if (op.paging) {
     schema = schema.extend({
@@ -487,16 +490,16 @@ export function toZodInput(ir: NecroIR, op: Operation): z.ZodObject {
 }
 
 /** JSON Schema for an operation's tool input (Req 3.1, 3.2). */
-export function toToolInputSchema(ir: NecroIR, op: Operation): Record<string, unknown> {
+export function toToolInputSchema(ir: BridgeIR, op: Operation): Record<string, unknown> {
   return z.toJSONSchema(toZodInput(ir, op)) as Record<string, unknown>;
 }
 
 /** JSON Schema of the IR document itself. */
 export function irJsonSchema(): Record<string, unknown> {
-  return z.toJSONSchema(NecroIRSchema, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>;
+  return z.toJSONSchema(BridgeIRSchema, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>;
 }
 
-export type ValidationResult = { ok: true; ir: NecroIR } | { ok: false; problems: string[] };
+export type ValidationResult = { ok: true; ir: BridgeIR } | { ok: false; problems: string[] };
 
 function collectRefs(t: TypeRef, out: string[]): void {
   if (t.kind === 'ref') out.push(t.name);
@@ -518,7 +521,7 @@ function duplicateToolNames(names: string[]): string[] {
 
 /** Validates an IR document and returns path-prefixed problems in plain English (Req 4.2, 4.3). */
 export function validateIR(input: unknown): ValidationResult {
-  const parsed = NecroIRSchema.safeParse(input);
+  const parsed = BridgeIRSchema.safeParse(input);
   if (!parsed.success) {
     const problems = parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`);
     const ops = (input as { operations?: Array<{ toolName?: unknown }> } | null)?.operations;
@@ -542,7 +545,7 @@ export function validateIR(input: unknown): ValidationResult {
 }
 
 /** Counts operations per effective classification – used for CLI summaries. */
-export function summarize(ir: NecroIR): Record<Classification, number> {
+export function summarize(ir: BridgeIR): Record<Classification, number> {
   const out: Record<Classification, number> = { read: 0, write: 0, critical: 0 };
   for (const op of ir.operations) out[effectiveClassification(op)]++;
   return out;

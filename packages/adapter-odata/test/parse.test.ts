@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { effectiveClassification, validateIR, type NecroIR } from '@necro/ir';
+import { effectiveClassification, validateIR, type BridgeIR } from '@legacy-bridge/ir';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { parseODataMetadata } from '../src/index.ts';
@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const v2 = readFileSync(join(here, '../../../legacy/inforecord.edmx'), 'utf8');
 const v4 = readFileSync(join(here, 'fixtures/complaints-v4.edmx'), 'utf8');
 
-const op = (ir: NecroIR, name: string) => {
+const op = (ir: BridgeIR, name: string) => {
   const o = ir.operations.find((x) => x.toolName === name);
   if (!o) throw new Error(`no tool ${name}; have ${ir.operations.map((x) => x.toolName).join(', ')}`);
   return o;

@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx */
-import { Button, Field, Table, TrafficLight } from '@necro/ui-kit';
+import { Button, Field, Table, TrafficLight } from '@legacy-bridge/ui-kit';
 import {
   filterQuery,
   type AuditCase,
@@ -12,7 +12,7 @@ import {
 import { Layout } from './pages.tsx';
 import type { DemoUser } from './users.ts';
 
-const BRAND = 'Necro-Bridge · Audit';
+const BRAND = 'Legacy Bridge · Audit';
 const short = (id: string) => (id.length > 13 ? `${id.slice(0, 8)}…` : id);
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
@@ -75,7 +75,7 @@ export function AuditHomePage(props: {
   const q = filterQuery(props.filter);
   return (
     <Layout title="Audit" brand={BRAND} user={props.user} csrf={props.csrf}>
-      <h1>Audit: Book of the Dead</h1>
+      <h1>Audit: Audit log</h1>
       <p class="meta">Read-only view of the hash-chained audit log. Nothing on these pages changes any data.</p>
       <ChainBanner status={props.status} />
 

@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Parcel tracking service of an invented carrier (self-authored for Legacy Bridge, no real data).
+  WSDL 1.1, SOAP 1.1, document/literal. Served by mocks/parcel-tracking at
+  http://localhost:4720/parcel-tracking/TrackingService?wsdl
+-->
+<wsdl:definitions name="ParcelTracking"
+    targetNamespace="urn:legacy-bridge:parcel-tracking:1"
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:tns="urn:legacy-bridge:parcel-tracking:1">
+
+  <wsdl:documentation>Parcel tracking: track one shipment, list the shipments of a customer, request a redelivery.</wsdl:documentation>
+
+  <wsdl:types>
+    <xs:schema targetNamespace="urn:legacy-bridge:parcel-tracking:1" elementFormDefault="qualified"
+        xmlns:bridge="urn:legacy-bridge:annotations:1">
+
+      <xs:simpleType name="TrackingNumber">
+        <xs:annotation><xs:documentation>Tracking number, e.g. PT0000000001</xs:documentation></xs:annotation>
+        <xs:restriction base="xs:string">
+          <xs:maxLength value="12"/>
+          <xs:pattern value="PT[0-9]{10}"/>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:simpleType name="CustomerId">
+        <xs:restriction base="xs:string">
+          <xs:maxLength value="10"/>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:simpleType name="ShipmentStatus">
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="CREATED"/>
+          <xs:enumeration value="IN_TRANSIT"/>
+          <xs:enumeration value="OUT_FOR_DELIVERY"/>
+          <xs:enumeration value="DELIVERED"/>
+          <xs:enumeration value="RETURNED"/>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:simpleType name="Weight">
+        <xs:restriction base="xs:decimal">
+          <xs:totalDigits value="7"/>
+          <xs:fractionDigits value="3"/>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:complexType name="Address">
+        <xs:sequence>
+          <xs:element name="street" type="xs:string"/>
+          <xs:element name="postalCode" type="xs:string"/>
+          <xs:element name="city" type="xs:string"/>
+          <xs:element name="country" type="xs:string">
+            <xs:annotation><xs:documentation>ISO 3166-1 alpha-2 country code</xs:documentation></xs:annotation>
+          </xs:element>
+        </xs:sequence>
+      </xs:complexType>
+
+      <xs:complexType name="TrackingEvent">
+        <xs:sequence>
+          <xs:element name="timestamp" type="xs:dateTime"/>
+          <xs:element name="location" type="xs:string"/>
+          <xs:element name="status" type="tns:ShipmentStatus"/>
+          <xs:element name="description" type="xs:string" minOccurs="0"/>
+        </xs:sequence>
+      </xs:complexType>
+
+      <xs:complexType name="Shipment">
+        <xs:sequence>
+          <xs:element name="trackingNumber" type="tns:TrackingNumber"/>
+          <xs:element name="customerId" type="tns:CustomerId"/>
+          <xs:element name="orderReference" type="xs:string" minOccurs="0"/>
+          <xs:element name="status" type="tns:ShipmentStatus"/>
+          <xs:element name="pieces" type="xs:int"/>
+          <xs:element name="weightKg" type="tns:Weight"/>
+          <xs:element name="insured" type="xs:boolean"/>
+          <xs:element name="shippedOn" type="xs:date"/>
+          <xs:element name="estimatedDelivery" type="xs:date" minOccurs="0"/>
+          <xs:element name="recipientName" type="xs:string">
+            <xs:annotation>
+              <xs:documentation>Name of the recipient</xs:documentation>
+              <xs:appinfo><bridge:sensitivity>personal</bridge:sensitivity></xs:appinfo>
+            </xs:annotation>
+          </xs:element>
+          <xs:element name="deliveryAddress" type="tns:Address">
+            <xs:annotation><xs:appinfo><bridge:sensitivity>personal</bridge:sensitivity></xs:appinfo></xs:annotation>
+          </xs:element>
+          <xs:element name="event" type="tns:TrackingEvent" minOccurs="0" maxOccurs="unbounded"/>
+        </xs:sequence>
+      </xs:complexType>
+
+      <xs:element name="TrackShipmentRequest">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="trackingNumber" type="tns:TrackingNumber"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="TrackShipmentResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="shipment" type="tns:Shipment"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+
+      <xs:element name="ListShipmentsByCustomerRequest">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="customerId" type="tns:CustomerId"/>
+            <xs:element name="status" type="tns:ShipmentStatus" minOccurs="0"/>
+            <xs:element name="maxResults" minOccurs="0">
+              <xs:simpleType>
+                <xs:restriction base="xs:int">
+                  <xs:minInclusive value="1"/>
+                  <xs:maxInclusive value="100"/>
+                </xs:restriction>
+              </xs:simpleType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="ListShipmentsByCustomerResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="shipment" type="tns:Shipment" minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+
+      <xs:element name="RequestRedeliveryRequest">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="trackingNumber" type="tns:TrackingNumber"/>
+            <xs:element name="preferredDate" type="xs:date"/>
+            <xs:element name="note" type="xs:string" minOccurs="0"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="RequestRedeliveryResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="confirmationNumber" type="xs:string"/>
+            <xs:element name="accepted" type="xs:boolean"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+
+      <xs:element name="TrackingFault">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="code" type="xs:string"/>
+            <xs:element name="message" type="xs:string"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </wsdl:types>
+
+  <wsdl:message name="TrackShipmentInput"><wsdl:part name="body" element="tns:TrackShipmentRequest"/></wsdl:message>
+  <wsdl:message name="TrackShipmentOutput"><wsdl:part name="body" element="tns:TrackShipmentResponse"/></wsdl:message>
+  <wsdl:message name="ListShipmentsByCustomerInput"><wsdl:part name="body" element="tns:ListShipmentsByCustomerRequest"/></wsdl:message>
+  <wsdl:message name="ListShipmentsByCustomerOutput"><wsdl:part name="body" element="tns:ListShipmentsByCustomerResponse"/></wsdl:message>
+  <wsdl:message name="RequestRedeliveryInput"><wsdl:part name="body" element="tns:RequestRedeliveryRequest"/></wsdl:message>
+  <wsdl:message name="RequestRedeliveryOutput"><wsdl:part name="body" element="tns:RequestRedeliveryResponse"/></wsdl:message>
+  <wsdl:message name="TrackingFaultMessage"><wsdl:part name="fault" element="tns:TrackingFault"/></wsdl:message>
+
+  <wsdl:portType name="TrackingPortType">
+    <wsdl:operation name="TrackShipment">
+      <wsdl:documentation>Returns the current status and the tracking events of one shipment.</wsdl:documentation>
+      <wsdl:input message="tns:TrackShipmentInput"/>
+      <wsdl:output message="tns:TrackShipmentOutput"/>
+      <wsdl:fault name="TrackingFault" message="tns:TrackingFaultMessage"/>
+    </wsdl:operation>
+    <wsdl:operation name="ListShipmentsByCustomer">
+      <wsdl:documentation>Lists the shipments of one customer, newest first, optionally filtered by status.</wsdl:documentation>
+      <wsdl:input message="tns:ListShipmentsByCustomerInput"/>
+      <wsdl:output message="tns:ListShipmentsByCustomerOutput"/>
+      <wsdl:fault name="TrackingFault" message="tns:TrackingFaultMessage"/>
+    </wsdl:operation>
+    <wsdl:operation name="RequestRedelivery">
+      <wsdl:documentation>Asks the carrier to deliver a shipment again on a preferred date.</wsdl:documentation>
+      <wsdl:input message="tns:RequestRedeliveryInput"/>
+      <wsdl:output message="tns:RequestRedeliveryOutput"/>
+      <wsdl:fault name="TrackingFault" message="tns:TrackingFaultMessage"/>
+    </wsdl:operation>
+  </wsdl:portType>
+
+  <wsdl:binding name="TrackingSoapBinding" type="tns:TrackingPortType">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="TrackShipment">
+      <soap:operation soapAction="urn:legacy-bridge:parcel-tracking:1#TrackShipment"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+      <wsdl:fault name="TrackingFault"><soap:fault name="TrackingFault" use="literal"/></wsdl:fault>
+    </wsdl:operation>
+    <wsdl:operation name="ListShipmentsByCustomer">
+      <soap:operation soapAction="urn:legacy-bridge:parcel-tracking:1#ListShipmentsByCustomer"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+      <wsdl:fault name="TrackingFault"><soap:fault name="TrackingFault" use="literal"/></wsdl:fault>
+    </wsdl:operation>
+    <wsdl:operation name="RequestRedelivery">
+      <soap:operation soapAction="urn:legacy-bridge:parcel-tracking:1#RequestRedelivery"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+      <wsdl:fault name="TrackingFault"><soap:fault name="TrackingFault" use="literal"/></wsdl:fault>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:service name="TrackingService">
+    <wsdl:port name="TrackingPort" binding="tns:TrackingSoapBinding">
+      <soap:address location="http://localhost:4720/parcel-tracking/TrackingService"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

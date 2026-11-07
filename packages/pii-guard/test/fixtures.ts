@@ -47,7 +47,7 @@ export const personArb = fc.record({
   iban: ibanArb,
   email: fc
     .tuple(fc.stringMatching(/^[a-z]{3,8}$/), fc.stringMatching(/^[a-z]{3,8}$/))
-    .map(([a, b]) => `${a}.${b}@crypt.example`),
+    .map(([a, b]) => `${a}.${b}@example.com`),
   salary: fc.integer({ min: 30_000, max: 250_000 }),
 });
 

@@ -7,15 +7,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { forgetSecrets } from '@necro/book-of-the-dead';
-import { NecroIRSchema, type NecroIR, type Operation } from '@necro/ir';
+import { forgetSecrets } from '@legacy-bridge/audit-log';
+import { BridgeIRSchema, type BridgeIR, type Operation } from '@legacy-bridge/ir';
 import fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  NecroEnvironment,
+  BridgeEnvironment,
   TokenRegistry,
   createHttpFetch,
-  createNecroServerFactory,
+  createBridgeServerFactory,
   getSecret,
   outputSensitivity,
   type Adapter,
@@ -32,7 +32,7 @@ const field = (name: string, sensitivity = 'internal') => ({
   sensitivity,
 });
 
-const ir: NecroIR = NecroIRSchema.parse({
+const ir: BridgeIR = BridgeIRSchema.parse({
   irVersion: '1',
   system: { id: 'crm', kind: 'echo', name: 'Invented CRM', sourceHash: 'a'.repeat(64) },
   types: {
@@ -153,14 +153,19 @@ function setup(
   } = {},
 ) {
   const home = mkdtempSync(join(tmpdir(), 'threats-'));
-  const env = NecroEnvironment.open({
+  const env = BridgeEnvironment.open({
     home,
     policies: o.policies ?? [POLICIES],
     approvalBaseUrl: 'http://localhost:4747',
     ...(o.rateLimit !== undefined ? { rateLimit: o.rateLimit } : {}),
   });
   const adapter = new LeakyAdapter(o.secret ?? (() => 'no-secret-configured'));
-  const factory = createNecroServerFactory({ ir, adapter, env, ...(o.maxResults ? { maxResults: o.maxResults } : {}) });
+  const factory = createBridgeServerFactory({
+    ir,
+    adapter,
+    env,
+    ...(o.maxResults ? { maxResults: o.maxResults } : {}),
+  });
   return { home, env, adapter, factory };
 }
 
@@ -203,14 +208,14 @@ describe('threat: plaintext secrets', () => {
     expect(getSecret('CRM_API_KEY', { env: { CRM_API_KEY: 'from-env-123' }, keychain: false })).toBe('from-env-123');
     const keychain = vi.fn(() => 'from-keychain-456');
     expect(getSecret('CRM_API_KEY', { env: {}, keychain })).toBe('from-keychain-456');
-    expect(keychain).toHaveBeenCalledWith('necro-bridge', 'CRM_API_KEY');
+    expect(keychain).toHaveBeenCalledWith('legacy-bridge', 'CRM_API_KEY');
     expect(() => getSecret('CRM_API_KEY', { env: {}, keychain: false })).toThrow(
-      /Secret CRM_API_KEY is not set\. Export CRM_API_KEY .* security add-generic-password -s necro-bridge -a CRM_API_KEY -w/,
+      /Secret CRM_API_KEY is not set\. Export CRM_API_KEY .* security add-generic-password -s legacy-bridge -a CRM_API_KEY -w/,
     );
     expect(() => getSecret('crm key; rm -rf /', { env: {}, keychain: false })).toThrow(/not a valid secret name/);
   });
 
-  it('PBT: no Book of the Dead line, state file, stderr log or tool result contains a loaded secret', async () => {
+  it('PBT: no audit log line, state file, stderr log or tool result contains a loaded secret', async () => {
     await fc.assert(
       fc.asyncProperty(fc.stringMatching(/^[A-Za-z0-9]{16,40}$/), async (secret) => {
         const env = { CRM_API_KEY: secret };
@@ -224,7 +229,7 @@ describe('threat: plaintext secrets', () => {
         const results = [
           await client.callTool({
             name: 'crm_list_customers',
-            arguments: { city: 'Gloomhaven', necro_intent: 'list' },
+            arguments: { city: 'Gloomhaven', bridge_intent: 'list' },
           }),
           await client.callTool({ name: 'crm_read_failing', arguments: {} }),
           await client.callTool({ name: 'crm_store_note', arguments: { note: 'hello' } }),
@@ -313,7 +318,10 @@ describe('threat: fake tool hints', () => {
     const purge = tools.find((t) => t.name === 'crm_purge_customers')!;
     expect(purge.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     // A client that ignores the hints and simply calls it gets an approval link, not an execution.
-    const r = await client.callTool({ name: 'crm_purge_customers', arguments: { necro_intent: 'It says read-only.' } });
+    const r = await client.callTool({
+      name: 'crm_purge_customers',
+      arguments: { bridge_intent: 'It says read-only.' },
+    });
     expect(text(r)).toMatch(/CRITICAL|second person/);
     expect(adapter.purged).toBe(0);
   });
@@ -323,8 +331,8 @@ describe('threat: confused deputy / token passthrough', () => {
   it("the agent's bearer token never reaches the adapter; the adapter only gets a pseudonymous principal", async () => {
     const { factory, home, adapter } = setup();
     const tokens = new TokenRegistry(join(home, 'tokens.json'));
-    const token = tokens.issue({ audience: 'necro:crm', principal: 'alice', groups: ['crm-agents'], label: 'test' });
-    const fetchImpl = createHttpFetch({ factory, tokens, audience: 'necro:crm' });
+    const token = tokens.issue({ audience: 'bridge:crm', principal: 'alice', groups: ['crm-agents'], label: 'test' });
+    const fetchImpl = createHttpFetch({ factory, tokens, audience: 'bridge:crm' });
     closers.push(() => fetchImpl.close());
     const client = await connect((r) => {
       r.headers.set('authorization', `Bearer ${token}`);

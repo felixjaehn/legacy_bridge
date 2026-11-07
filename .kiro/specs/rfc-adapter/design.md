@@ -3,11 +3,11 @@
 ## Overview
 
 ```
-legacy/purchasing.rfc.json ──parseRfcSignature()──▶ Necro-IR (kind "rfc", binding: functionModule, params, testRun,
+legacy/purchasing.rfc.json ──parseRfcSignature()──▶ Bridge IR (kind "rfc", binding: functionModule, params, testRun,
                                                      documentNumber, commit, commitFunction, rollbackFunction)
 agent ──tool call──▶ runtime ──Gatekeeper──▶ RfcAdapter
    first call (write):  dryRun → TESTRUN = 'X' → ROLLBACK      → approval request with the TESTRUN messages
-   after approval:      consume approval (Book of the Dead entry) → invoke(ctx.approval)
+   after approval:      consume approval (Audit log entry) → invoke(ctx.approval)
                         → BAPI → RETURN ok? → BAPI_TRANSACTION_COMMIT → documentNumber → outcome entry
 ```
 
@@ -28,7 +28,7 @@ generator parser table (`packages/generator/src/describe.ts`).
 - **JSON instead of SE37 screenshots or SDK metadata.** A signature file can be written from SE37 by hand or
   exported once; it needs no SAP library and is reviewed like any other legacy description.
 - **Commit gate in two places.** The Gatekeeper is the enforcement point: it consumes the approval (which writes the
-  approval entry to the Book of the Dead, fail-closed) and only then passes `{ correlationId, approval }` to the
+  approval entry to the audit log, fail-closed) and only then passes `{ correlationId, approval }` to the
   target. `makeTarget()` in the runtime forwards it as `ctx.approval`. The adapter refuses writes without it, or
   when the approver equals the principal, before anything is sent. Reads never receive an approval.
 - **One session per call.** The BAPI and `BAPI_TRANSACTION_COMMIT` run in the same RFC session, as SAP requires.
@@ -38,7 +38,7 @@ generator parser table (`packages/generator/src/describe.ts`).
   parameter is hidden from the tool schema, so an agent cannot turn a test run into a real one or the other way.
 - **RETURN is the contract.** Messages of type E, A or X stop the call: writes are rolled back, the message text is
   quoted in a plain-English error and lands in the failed outcome entry.
-- **No new dependency.** Ghost SAP's RFC mock is plain TypeScript and matches the transport interface structurally,
+- **No new dependency.** SAP mock's RFC mock is plain TypeScript and matches the transport interface structurally,
   so the mock does not depend on the adapter.
 
 ## Optional local transport (not committed)
@@ -64,13 +64,13 @@ and set `adapter.transportModule` to `"./local-rfc.mjs"` and `adapter.transportO
 connection settings (`ashost`, `sysnr`, `client`). Use a technical user restricted via `S_RFC` to the listed
 function modules. This path is documented only; it was not run here.
 
-## Ghost SAP over RFC (`mocks/ghost-sap/src/rfc.ts`)
+## SAP mock over RFC (`mocks/sap-mock/src/rfc.ts`)
 
 - Invented info records 5300000123-5300000126 (suppliers 17300001-17300003, materials RM-1000, RM-1001, RM-2000,
   RM-3000) and one committed purchase order 4500000001; new orders get 4500000002, 4500000003, …
 - `BAPI_PO_CREATE1` checks supplier, purchasing organization, items, info record per material and quantity and
-  answers with BAPIRET2 messages (`ZGHOST 010`-`017`); TESTRUN only checks.
+  answers with BAPIRET2 messages (`ZDEMO 010`-`017`); TESTRUN only checks.
 - `calls` logs every function module call per session, `snapshot()` returns the full state; the tests use both to
   prove that TESTRUN never mutates and that commits happen only after approval.
-- `createRfcTransport()` (one shared system per process, for `necro haunt`) and `createContractMock()` (fresh system
+- `createRfcTransport()` (one shared system per process, for `bridge serve`) and `createContractMock()` (fresh system
   per contract test, `{ adapter: { transport } }`).

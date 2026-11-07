@@ -102,7 +102,7 @@ export function stampRecord(
   for (const [k, field] of Object.entries(b.stamp) as Array<[keyof typeof values, string | undefined]>) {
     const item = field ? b.layout.children?.find((c) => c.field === field) : undefined;
     if (!item) continue;
-    // A stamp longer than its field is cut to the field: the full id stays in the Book of the Dead.
+    // A stamp longer than its field is cut to the field: the full id stays in the audit log.
     const v = (values[k] ?? '').slice(0, item.size);
     out.set(encodeRecord(b.layout, { [field!]: v }, enc).subarray(item.offset, item.offset + item.size), item.offset);
   }

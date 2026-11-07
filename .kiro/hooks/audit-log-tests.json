@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "audit-log-tests",
+      "description": "Whenever the agent changes audit-log code, re-run the hash-chain tests including the tamper-detection property tests.",
+      "trigger": "PostFileSave",
+      "matcher": "packages/audit-log/",
+      "action": {
+        "type": "command",
+        "command": "pnpm -s exec tsx scripts/hooks/kiro-hook.ts audit-log-tests"
+      }
+    }
+  ]
+}

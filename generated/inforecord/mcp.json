@@ -1,12 +1,12 @@
 {
   "mcpServers": {
-    "necro-inforecord": {
+    "bridge-inforecord": {
       "command": "npx",
-      "args": ["tsx", "packages/cli/src/bin.ts", "haunt", "generated/inforecord"],
+      "args": ["tsx", "packages/cli/src/bin.ts", "serve", "generated/inforecord"],
       "env": {
-        "NECRO_PRINCIPAL": "alice",
-        "NECRO_GROUPS": "inforecord-writers",
-        "NECRO_APPROVAL_URL": "http://localhost:4747"
+        "BRIDGE_PRINCIPAL": "alice",
+        "BRIDGE_GROUPS": "inforecord-writers",
+        "BRIDGE_APPROVAL_URL": "http://localhost:4747"
       },
       "disabled": false
     }

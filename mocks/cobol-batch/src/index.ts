@@ -1,6 +1,6 @@
 export * from './customers.ts';
 export * from './master.ts';
-import type { Encoding } from '@necro/adapter-copybook';
+import type { Encoding } from '@legacy-bridge/adapter-copybook';
 import { buildCustomerMaster } from './master.ts';
 
 /**

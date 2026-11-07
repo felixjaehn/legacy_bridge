@@ -1,4 +1,4 @@
-import { sha256Fingerprint, type Fingerprint } from '@necro/book-of-the-dead';
+import { sha256Fingerprint, type Fingerprint } from '@legacy-bridge/audit-log';
 import { detect, type DetectorOptions } from './detectors.ts';
 
 export interface FingerprintOptions extends DetectorOptions {
@@ -8,8 +8,8 @@ export interface FingerprintOptions extends DetectorOptions {
 
 /**
  * Stateless variant for places without a session (e.g. the approval screen process writing corrections to the
- * Book of the Dead): every detector hit in any string becomes `[redacted <LABEL> <fingerprint>]`, the same
- * fingerprint style the Book of the Dead uses for redacted parameters.
+ * Audit log): every detector hit in any string becomes `[redacted <LABEL> <fingerprint>]`, the same
+ * fingerprint style the audit log uses for redacted parameters.
  */
 export function fingerprintPii<T>(value: T, o: FingerprintOptions = {}): T {
   const fp = o.fingerprint ?? sha256Fingerprint;
