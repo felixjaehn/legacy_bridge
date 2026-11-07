@@ -280,3 +280,72 @@ describe('approval screen – keyboard and accessibility (task 11)', () => {
     for (const [name, html] of Object.entries(pages)) expect(checkHtml(html), name).toEqual([]);
   });
 });
+
+describe('approval screen – multi-row summary (evidence.summary.rows)', () => {
+  const rowsEvidence = (s: ReturnType<typeof setup>) => {
+    const pii = s.env.piiGuard.session('alice');
+    const oldPh = pii.pseudonymiseValue('4850.00', 'SALARY');
+    const newPh = pii.pseudonymiseValue('4995.50', 'SALARY');
+    return {
+      oldPh,
+      newPh,
+      evidence: {
+        summary: {
+          title: 'Salary changes for 2 employee(s)',
+          rows: [
+            {
+              position: [{ label: 'Employee id', value: 'E-1' }],
+              oldValue: `${oldPh} EUR per month`,
+              newValue: `${newPh} EUR per month`,
+              change: '+3.0 %',
+              status: 'green',
+            },
+            { position: [{ label: 'Employee id', value: 'E-2' }], newValue: 'new value', status: 'amber' },
+          ],
+          total: { label: 'Total monthly change', value: '145.50' },
+        },
+      },
+    };
+  };
+
+  it('renders one row per position with masked values, a total, and no clear sensitive value', async () => {
+    const s = setup();
+    const rec = recordingTarget();
+    const { evidence, oldPh } = rowsEvidence(s);
+    const id = await requestApproval(s.env, rec.target, { message: 'batch' }, { evidence });
+    const bob = await login(s.app, 'bob');
+    const { status, html } = await getPage(s.app, bob, `/approve/${id}`);
+    expect(status).toBe(200);
+    expect(checkHtml(html)).toEqual([]);
+    const table = all(parseHtml(html), (e) => e.tag === 'table' && e.attrs.id === 'change-rows')[0];
+    expect(table).toBeDefined();
+    expect(textContent(table!)).toContain('Salary changes for 2 employee(s)');
+    const rows = all(table!, (e) => e.tag === 'tr' && e.attrs['data-row-status'] !== undefined);
+    expect(rows.map((r) => r.attrs['data-row-status'])).toEqual(['green', 'amber']);
+    expect(textContent(rows[0]!)).toContain('+3.0 %');
+    expect(textContent(rows[1]!)).toContain('(none)');
+    expect(textContent(all(table!, (e) => e.tag === 'tr' && e.attrs['data-row'] === 'total')[0]!)).toContain(
+      'Total monthly change',
+    );
+    // placeholders are masked in the table and offered for an audited reveal, never shown in clear
+    expect(html).not.toContain('4850.00');
+    expect(html).not.toContain('4995.50');
+    expect(html).toContain(oldPh);
+    // the summary is not repeated as untrusted evidence JSON
+    expect(html).not.toContain('"rows"');
+  });
+
+  it('ignores a malformed rows summary', async () => {
+    const s = setup();
+    const rec = recordingTarget();
+    const id = await requestApproval(
+      s.env,
+      rec.target,
+      { message: 'batch' },
+      { evidence: { summary: { rows: [{ position: 'nope', newValue: 1 }] } } },
+    );
+    const bob = await login(s.app, 'bob');
+    const { html } = await getPage(s.app, bob, `/approve/${id}`);
+    expect(html).not.toContain('id="change-rows"');
+  });
+});

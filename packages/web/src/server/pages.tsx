@@ -3,7 +3,14 @@ import { Badge, Button, Field, Table, TrafficLight } from '@legacy-bridge/ui-kit
 import type { Child } from 'hono/jsx';
 import type { DemoUser } from './users.ts';
 import type { MaskedValue } from './sensitive.ts';
-import { AGENT_STATEMENT_LABEL, formValue, isQuote, type ApprovalView, type SummaryView } from './view.ts';
+import {
+  AGENT_STATEMENT_LABEL,
+  formValue,
+  isQuote,
+  type ApprovalView,
+  type RowsSummary,
+  type SummaryView,
+} from './view.ts';
 
 const show = (v: unknown) => (typeof v === 'string' ? JSON.stringify(v) : formValue(v) || '(empty)');
 
@@ -388,6 +395,50 @@ function SummaryTable(props: { view: ApprovalView; summary: SummaryView; actions
   );
 }
 
+/** One row per position of a batch (e.g. one per employee). Values are masked text; the parameters stay the record. */
+function RowsTable(props: { rows: RowsSummary }) {
+  const r = props.rows;
+  return (
+    <Table
+      caption={r.title ?? 'Changes to approve'}
+      id="change-rows"
+      class="change"
+      columns={['Position', 'Old', 'New', 'Change']}
+    >
+      {r.rows.map((row) => (
+        <tr data-row-status={row.status ?? ''}>
+          <td data-col="position">
+            {row.position.map((p) => (
+              <div>
+                <span class="meta">{p.label}:</span> <strong>{p.value}</strong>
+              </div>
+            ))}
+          </td>
+          <td data-col="old">{row.oldValue ?? '(none)'}</td>
+          <td data-col="new">
+            <strong>{row.newValue}</strong>
+          </td>
+          <td data-col="change">
+            {row.status ? <TrafficLight status={row.status} /> : ''} {row.change ?? ''}
+          </td>
+        </tr>
+      ))}
+      {r.total ? (
+        <tr data-row="total">
+          <th scope="row" colspan={3}>
+            {r.total.label}
+          </th>
+          <td>
+            <strong>{r.total.value}</strong>
+          </td>
+        </tr>
+      ) : (
+        ''
+      )}
+    </Table>
+  );
+}
+
 export function ApprovalPage(props: {
   view: ApprovalView;
   user: DemoUser;
@@ -505,6 +556,7 @@ export function ApprovalPage(props: {
         ) : (
           ''
         )}
+        {v.rows ? <RowsTable rows={v.rows} /> : ''}
 
         <h2 id="params-heading">Parameters to be written</h2>
         <Table

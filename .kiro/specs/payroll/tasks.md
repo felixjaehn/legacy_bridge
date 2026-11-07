@@ -14,10 +14,10 @@
 - [x] 5. `generated/payroll`, `generated/payee-check`; confirmations by carol; `bridge data map` lists bank, name and
       salary fields as sensitive
   - _Requirements: 1.4_
-- [ ] 6. `apps/payroll`: config, `src/checks.ts`, composite tools in `src/server.ts`, policies
+- [x] 6. `apps/payroll`: config, `src/checks.ts`, composite tools in `src/server.ts`, policies
   - _Requirements: 3, 4, 5_
-- [ ] 7. End-to-end tests through an MCP client and PBTs (no clear master value in agent output or the chain)
+- [x] 7. End-to-end tests through an MCP client and PBTs (no clear master value in agent output or the chain)
   - _Requirements: 3, 4, 5_
-- [ ] 8. `src/demo.ts`, `pnpm demo:payroll`, demo test on free ports
+- [x] 8. `src/demo.ts`, `pnpm demo:payroll`, demo test on free ports
   - _Requirements: 6_
-- [ ] 9. Docs: app README, threat model, skeleton, README, KIRO_LOG
+- [x] 9. Docs: app README, threat model, skeleton, README, KIRO_LOG

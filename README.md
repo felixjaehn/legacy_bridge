@@ -49,8 +49,9 @@ end today, with the exact commands that were run, is in [docs/mvp-status.md](doc
   how apps plug in: [docs/skeleton.md](docs/skeleton.md)
 - `apps/procurement` – purchasing over MCP: price validities, quantity scales, purchase orders with test run,
   approval and commit (`pnpm demo:procurement`, see [apps/procurement/README.md](apps/procurement/README.md))
-- `apps/payroll` – payroll: master data changes (IBAN, salaries) with pseudonymised data and four-eyes
-  approval (placeholder, built next)
+- `apps/payroll` – payroll: bank details and salary changes in a COBOL copybook payroll master as batch-input
+  records, new IBANs checked by a SOAP verification of payee, names, IBANs and salaries only as placeholders,
+  four-eyes approval (`pnpm demo:payroll`, see [apps/payroll/README.md](apps/payroll/README.md))
 - `.kiro/` – specs, steering, hooks, agents and workflows used to build it
 
 ## Naming

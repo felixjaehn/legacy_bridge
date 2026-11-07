@@ -122,6 +122,9 @@ with `bridge enrich field`. `buildDataMap(irs, { probe })` (CLI `bridge data map
 `createApprovalApp({ env, sources?, revealRateLimit? })` serves the approval screen and the auditor view:
 
 - `evidence.summary` renders a write as one row (position, old/new, deviation, valid from, source, checks).
+- `evidence.summary = { title?, rows: [{ position, oldValue?, newValue, change?, status? }], total? }` renders a
+  batch as one row per position (e.g. one per employee). Values are text; placeholders in them are masked and
+  revealable; nothing in it can be corrected on the screen.
 - `evidence.source = { kind, id, title?, from?, receivedAt?, sha256? }` names the document behind a case; a
   `SourceResolver` (`approval => SourceDocument | undefined`) lets the auditor view show the app's stored document as
   untrusted data. Source text never comes from the audit log.
@@ -157,9 +160,14 @@ export async function createApp(generatedDir: string) {
 
 ## The two apps
 
-| App                | Systems                                                                                                                | Extension points used                                                                                                                                        |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `apps/procurement` | SAP mock OData (price validities, scales) and RFC (purchase order BAPI with `TESTRUN`, then `BAPI_TRANSACTION_COMMIT`) | own tools via `createOperationRunner` on two targets, `requiresSecondApproval` (price deviation), `evidence.summary`, `evidence.checks`, dry run (`TESTRUN`) |
-| `apps/payroll`     | COBOL copybook payroll master (changes as fixed-length batch-input records), SOAP verification of payee                | `knownValues` (employee names), `readSensitive` / `revealSensitive`, `requiresSecondApproval` (salary limits), `evidence.checks`                             |
+| App                | Systems                                                                                                                | Extension points used                                                                                                                                                                                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/procurement` | SAP mock OData (price validities, scales) and RFC (purchase order BAPI with `TESTRUN`, then `BAPI_TRANSACTION_COMMIT`) | own tools via `createOperationRunner` on two targets, `requiresSecondApproval` (price deviation), `evidence.summary`, `evidence.checks`, dry run (`TESTRUN`)                                                                                               |
+| `apps/payroll`     | COBOL copybook payroll master (changes as fixed-length batch-input records), SOAP verification of payee                | own tools via `createOperationRunner` on two targets, adapter `knownValues` (employee names, account holders), `revealSensitive`, `requiresSecondApproval` (payee check, salary limits), `evidence.summary.rows`, `evidence.checks`, dry run (batch input) |
 
-The Procurement app is built on this skeleton (direct MCP purchasing); the Payroll app follows. The packages contain no app-specific code or wording.
+Both apps are built on this skeleton and only on its public package APIs. The Procurement app does direct MCP
+purchasing over OData and RFC ([apps/procurement](../apps/procurement/README.md)); the Payroll app changes bank
+details and salaries in a COBOL payroll master over batch-input records, checks new IBANs with a SOAP verification
+of payee and shows the agent only placeholders ([apps/payroll](../apps/payroll/README.md)). Both hide the raw
+write tools of their targets and expose proposal and apply tools instead. The packages contain no app-specific code
+or wording.

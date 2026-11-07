@@ -1,13 +1,108 @@
 # Payroll app
 
-**Status: placeholder.** This folder reserves the second Skeleton Crew application. The app itself is built in
-the next step, after the skeleton (privacy and data understanding) is finished.
+Payroll master changes over MCP: change an employee's bank details after a verification of payee, or change the
+monthly salaries of several employees in one request. Both are written as fixed-length change records to a
+batch-input file of a COBOL payroll master, and only after a different person approved them. Built on Legacy Bridge
+(generated servers `generated/payroll` (COBOL copybook `legacy/payroll.cpy` with the change copybook
+`legacy/payroll-change.cpy`) and `generated/payee-check` (SOAP `legacy/payee-check.wsdl`), Gatekeeper, Audit log,
+PII Guard) and only its public package APIs. All employees, salaries, IBANs and banks are invented.
 
-The Payroll app will handle payroll master data changes (IBAN, salaries) through Legacy Bridge:
+Names, IBANs and salaries reach the model only as PII Guard placeholders such as `[[IBAN_20c2]]` or
+`[[SALARY_7f3a]]`. This is pseudonymisation, not anonymisation: the placeholders stand for real values that the
+Gatekeeper resolves right before the approved write.
 
-- a COBOL copybook payroll master as the legacy source of record
-- a SOAP verification-of-payee mock that checks a new IBAN against the payee name
-- pseudonymised personal data and a four-eyes approval for every write
+## Run the demo
 
-It will use only the skeleton's public APIs (`packages/*`), with no app-specific code inside the skeleton.
-All data will be invented test data.
+```sh
+pnpm demo:payroll        # or: pnpm --filter @legacy-bridge/payroll demo
+```
+
+This starts three servers on 127.0.0.1, all sharing one state directory (`BRIDGE_HOME`, default `./.bridge`):
+
+| Server          | URL                                                                    | Port variable              |
+| --------------- | ---------------------------------------------------------------------- | -------------------------- |
+| Payee Check     | http://localhost:4730/payee-check/VerificationService (SOAP 1.1, WSDL) | `PAYROLL_PAYEE_CHECK_PORT` |
+| Approval screen | http://localhost:4748/approvals (sign in as `bob` or `carol`)          | `PAYROLL_WEB_PORT`         |
+| Payroll MCP     | http://localhost:4761/mcp (audience `bridge:payroll`)                  | `PAYROLL_MCP_PORT`         |
+
+Port `0` picks a free port. The demo copies the payroll master (`mocks/cobol-batch/data/PAYMAST.DAT`) to
+`$BRIDGE_HOME/payroll/PAYMAST.DAT` and appends approved change records to `$BRIDGE_HOME/payroll/PAYCHG.DAT`, so
+it never edits committed data. The script prints a bearer token for `alice` (group `payroll-clerks`) and example
+prompts. Configure your MCP client with the URL and `Authorization: Bearer <token>`. The auditor view is at
+`/audit` (sign in as `erin`).
+
+For stdio clients (e.g. Kiro) start the Payee Check mock (`pnpm --filter @legacy-bridge/payee-check start`) and the
+approval screen (`pnpm web`), then run
+`BRIDGE_PRINCIPAL=alice BRIDGE_GROUPS=payroll-clerks pnpm --filter @legacy-bridge/payroll start`. That appends to the
+batch-input file configured in `bridge.config.json` (`mocks/cobol-batch/data/PAYCHG.DAT`, gitignored).
+
+## Tools
+
+| Tool                                                               | What it does                                                                                                                                                                        |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `payroll_find_employee`                                            | Finds employees by part of the name, the employee id or a placeholder, optionally per cost center (leavers only on request). Everything personal comes back as placeholders         |
+| `payroll_propose_bank_change`                                      | New IBAN, BIC and account holder for one employee: format and mod-97 check, verification of payee (SOAP), dry run of the change record, one approval request                        |
+| `payroll_propose_salary_changes`                                   | New monthly salary (amount or percent) for up to 20 employees with one effective date and reason: limits, dry run of the change records, ONE approval request for the whole request |
+| `payroll_apply_change`                                             | After approval: appends the approved change records to the batch-input file; the document number (`PAYCHG-<timestamp>/<first>-<last>`) goes into the outcome entry of the audit log |
+| `payroll_list_employees`, `payroll_get_employee` (generated reads) | The payroll master as the copybook describes it, pseudonymised. The raw append tool `payroll_append_pay_changes` is not exposed.                                                    |
+
+Rejected before any approval, with a plain-English error and recorded in the audit log:
+
+- bank change: verification of payee `NO_MATCH` (the payee's bank says the holder does not own the IBAN), a
+  malformed IBAN or BIC, the IBAN already on record, an employee who left, an effective date in the past;
+- salary change: the same employee twice, both or neither of amount and percent, an employee who left, a salary
+  equal to the current one or outside PIC S9(7)V99, mixed currencies.
+
+Shown as traffic lights to the approver, with a table of one row per employee (old and new values masked, revealable
+with a recorded reveal):
+
+- verification of payee `MATCH` (green), `CLOSE_MATCH` with the name the bank has on record as a placeholder, or
+  `NOT_POSSIBLE` (bank does not take part): the last two need a second, different approver;
+- a master record changed within `recentChangeDays` (30) days: second approver;
+- a salary change above `salaryPercentLimit` (10 %) for one employee, or a total monthly change above
+  `salaryTotalDeltaLimit` (2000.00) for the request: second approver;
+- employees on leave (amber), the effective date, the dry run of the batch-input write.
+
+All limits are in `bridge.config.json`, not in code.
+
+## Example session
+
+```
+user:  Jane Example has a new account: IBAN XX41TBNK000020000001, BIC TBNKXXP1XXX, from 2026-12-01.
+agent: payroll_find_employee { query: "Jane Example" }
+  1 employee(s) found. [[PERSONID_1a2b]] [[PERSON_3c4d]] [[PERSON_5e6f]] · cost center CC1000 · active ·
+  salary [[SALARY_7a8b]] [[SALARY_9c0d]] per month · IBAN [[IBAN_e1f2]] (holder [[BANK_a3b4]]) …
+agent: payroll_propose_bank_change { employee: "[[PERSONID_1a2b]]", newIban: "XX41TBNK000020000001",
+         newBic: "TBNKXXP1XXX", effectiveDate: "2026-12-01" }
+  Not written yet: a different person must approve this change.
+  [GREEN] Verification of payee: MATCH: the payee's bank confirms that the account belongs to [[BANK_a3b4]] …
+bob approves on the approval screen
+agent: payroll_apply_change { approvalId: "…" }
+  Change records appended to the batch-input file … Document number: PAYCHG-20261106101500/000001-000001
+```
+
+A salary review for a team works the same way: `payroll_propose_salary_changes` with three employees and
+`percent: 3` opens one approval; above the limits bob approves first and carol confirms.
+
+## Policies
+
+`policies/payroll.cedar`: `payroll-clerks` may read `payroll`, `payee-check` and the app's own tools (system
+`payroll-app`) and request the one write `payroll/payroll_append_pay_changes`. Approvers (`approver` role on the
+approval screen, or a `payroll-approvers` group) may reveal masked values (`revealSensitive`, rate limited, every
+attempt recorded as `pii-revealed` or `pii-reveal-denied`). Nobody has `readSensitive`, so the agent never gets clear
+values. Everything else is denied. The base policies of the Gatekeeper always apply: no write without an approval by
+a different person, and above the limits two different approvers.
+
+## Limits
+
+- Pseudonymisation, not anonymisation. Placeholders are bound to the session that minted them; a placeholder from
+  another session blocks the call.
+- A new IBAN or name the user types into the chat is seen by the model in the chat itself. The app never echoes it
+  back and records only placeholders or keyed fingerprints, but it cannot take it out of the conversation.
+- With an absolute new salary the agent is not told the percentage (that would reveal the old salary); with a
+  percent it is told the percent it sent.
+- The salary limits apply per request. Splitting one raise into several requests stays below them unless an
+  aggregation over requests is added; every request is still approved by a different person and on the record.
+- The GnuCOBOL batch program `mocks/cobol-batch/cobol/PAYUPD.cbl` that would apply the change records is written but
+  not run here; the master file is never changed by Legacy Bridge.
+- `lastChangeDate` is the date of the last change of the whole master record, not only of the bank details.

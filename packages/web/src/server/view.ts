@@ -63,6 +63,8 @@ export interface ApprovalView {
   agentStatement?: { label: string; text: string };
   /** Business view of the change (one position), when the app provided `evidence.summary`. */
   summary?: SummaryView;
+  /** Business view of a batch (one row per position), when the app provided `evidence.summary.rows`. */
+  rows?: RowsSummary;
   /** Revealable values outside the parameters (placeholders in the dry run, evidence or agent statement). */
   otherSensitive: SensitiveItem[];
   /** True when any value on the screen is masked. */
@@ -84,6 +86,56 @@ export interface ChangeSummary {
   deviation?: { currentPerUnit: number; threshold: number; perUnitField?: string };
   /** Parameter holding the start date; the approver can correct it. */
   validFrom?: { field: string };
+}
+
+/**
+ * Optional multi-row summary an app puts into `evidence.summary` instead of a ChangeSummary, e.g. one row per
+ * employee of a batch of salary changes (server-computed, never taken from the agent). Values are rendered as text
+ * only; placeholders in them are masked and listed for an audited reveal. Nothing in it can be corrected on the
+ * screen: corrections stay with the parameters.
+ */
+export interface RowsSummary {
+  title?: string;
+  rows: Array<{
+    position: Array<{ label: string; value: string }>;
+    oldValue?: string;
+    newValue: string;
+    /** e.g. "+3.0 %" */
+    change?: string;
+    status?: 'green' | 'amber' | 'red';
+  }>;
+  total?: { label: string; value: string };
+}
+
+const isText = (v: unknown) => typeof v === 'string';
+const isPosition = (p: unknown) =>
+  Array.isArray(p) &&
+  p.every((x) => !!x && isText((x as { label?: unknown }).label) && isText((x as { value?: unknown }).value));
+
+function isRowsSummary(s: unknown): s is RowsSummary {
+  const x = s as Partial<RowsSummary> | null;
+  return (
+    !!x &&
+    Array.isArray(x.rows) &&
+    x.rows.length > 0 &&
+    (x.title === undefined || isText(x.title)) &&
+    x.rows.every(
+      (r) =>
+        !!r &&
+        isPosition(r.position) &&
+        isText(r.newValue) &&
+        (r.oldValue === undefined || isText(r.oldValue)) &&
+        (r.change === undefined || isText(r.change)) &&
+        (r.status === undefined || r.status === 'green' || r.status === 'amber' || r.status === 'red'),
+    ) &&
+    (x.total === undefined || (!!x.total && isText(x.total.label) && isText(x.total.value)))
+  );
+}
+
+/** The multi-row summary of an approval as stored by the app, if it has a valid one. */
+export function rowsSummary(a: Pick<Approval, 'evidence'>): RowsSummary | undefined {
+  const s = a.evidence?.summary;
+  return isRowsSummary(s) ? s : undefined;
 }
 
 export interface QuoteItem {
@@ -251,6 +303,7 @@ export function approvalView(
     unknown
   >;
   const summary = changeSummary({ evidence });
+  const rows = summary ? undefined : rowsSummary({ evidence });
   const quotes = Array.isArray(evidence.quotes) ? evidence.quotes.filter(isQuote) : [];
   const parameters: ParameterRow[] = Object.keys(a.params).map((name) => {
     const proposedMasked = maskedOf(name, a.params[name]);
@@ -303,6 +356,7 @@ export function approvalView(
     evidence,
     ...(a.intent ? { agentStatement: { label: AGENT_STATEMENT_LABEL, text: m.text(a.intent) } } : {}),
     ...(summary ? { summary: summaryView(summary, params, approvedParams, quotes) } : {}),
+    ...(rows ? { rows } : {}),
     otherSensitive,
     hasSensitive: parameters.some((p) => p.sensitive) || otherSensitive.length > 0,
   };

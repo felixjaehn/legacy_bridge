@@ -22,7 +22,8 @@
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm guard",
     "bootstrap": "tsx scripts/setup.ts",
     "web": "tsx packages/cli/src/bin.ts web",
-    "demo:procurement": "pnpm --filter @legacy-bridge/procurement demo"
+    "demo:procurement": "pnpm --filter @legacy-bridge/procurement demo",
+    "demo:payroll": "pnpm --filter @legacy-bridge/payroll demo"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
