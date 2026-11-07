@@ -38,7 +38,7 @@ generator parser table (`packages/generator/src/describe.ts`).
   parameter is hidden from the tool schema, so an agent cannot turn a test run into a real one or the other way.
 - **RETURN is the contract.** Messages of type E, A or X stop the call: writes are rolled back, the message text is
   quoted in a plain-English error and lands in the failed outcome entry.
-- **No new dependency.** SAP mock's RFC mock is plain TypeScript and matches the transport interface structurally,
+- **No new dependency.** The SAP mock's RFC mock is plain TypeScript and matches the transport interface structurally,
   so the mock does not depend on the adapter.
 
 ## Optional local transport (not committed)

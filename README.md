@@ -1,9 +1,11 @@
-# Legacy Bridge **Any legacy interface. One command. Every call on the record.**
+# Legacy Bridge
+
+**Any legacy interface. One command. Every call on the record.**
 
 Legacy Bridge turns a legacy interface description – SAP OData `$metadata`, SOAP WSDL, RFC/BAPI signatures or COBOL
 copybooks – into a typed MCP server. Every call passes the **Gatekeeper** (Cedar policies, default-deny, every write
 waits for a second human), personal data reaches the model only as placeholders (**PII Guard**), and every call lands
-in the **Audit log** (hash-chained, tamper-evident audit log).
+in the **Audit log** (hash-chained and tamper-evident).
 
 Built with [Kiro](https://kiro.dev) for Kiroween 2026 – category _Skeleton Crew_.
 
@@ -50,6 +52,11 @@ end today, with the exact commands that were run, is in [docs/mvp-status.md](doc
 - `apps/payroll` – payroll: master data changes (IBAN, salaries) with pseudonymised data and four-eyes
   approval (placeholder, built next)
 - `.kiro/` – specs, steering, hooks, agents and workflows used to build it
+
+## Naming
+
+Earlier commits used themed working names; see [KIRO_LOG.md](KIRO_LOG.md) (2026-11-07 rename entry) for the
+mapping.
 
 ## License
 

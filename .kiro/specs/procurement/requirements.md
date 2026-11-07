@@ -2,10 +2,10 @@
 
 ## Introduction
 
-Procurement app is purchasing over MCP for SAP systems. An agent in any MCP client compares price validities across
+The Procurement app is purchasing over MCP for SAP systems. An agent in any MCP client compares price validities across
 purchasing organizations and plants (with quantity scales), proposes a new price validity, and creates purchase
-orders through BAPI_PO_CREATE1: TESTRUN first, approval by a different person, then BAPI_TRANSACTION_COMMIT. Price
-Mock runs against SAP mock (OData info record service and RFC purchasing BAPIs on one database) and uses only the
+orders through BAPI_PO_CREATE1: TESTRUN first, approval by a different person, then BAPI_TRANSACTION_COMMIT. The
+app runs against the SAP mock (OData info record service and RFC purchasing BAPIs on one database) and uses only the
 public APIs of the Legacy Bridge packages. Every step is in the audit log.
 
 ## Changes from the mail-based version
@@ -90,7 +90,7 @@ in the outcome, the deviation threshold asks for a second approver, and the demo
 
 ## Requirement 6 – Demo
 
-1. `pnpm demo:procurement` SHALL start SAP mock (OData + RFC on one database), the approval screen and the Price
-   Mock MCP server (HTTP, audience-bound bearer token) on 127.0.0.1 with one state directory, with configurable
+1. `pnpm demo:procurement` SHALL start the SAP mock (OData + RFC on one database), the approval screen and the
+   Procurement MCP server (HTTP, audience-bound bearer token) on 127.0.0.1 with one state directory, with configurable
    ports, and print example prompts.
-2. `src/main.ts` SHALL keep serving Procurement app over stdio for MCP clients.
+2. `src/main.ts` SHALL keep serving the Procurement app over stdio for MCP clients.

@@ -5,7 +5,7 @@ inclusion: always
 # Audit rules (Audit log)
 
 - **No log entry, no action.** Every tool call goes through the audit log. If the entry cannot be written the call
-  is blocked (fail-closed). Never catch-and-ignore a Audit log error.
+  is blocked (fail-closed). Never catch-and-ignore an Audit log error.
 - **Two entries per action:** `intent` before the call (intent, policy decision) and `outcome` after it (status,
   document number, response hash). They share a `correlationId`.
 - **Fields per entry:** timestamp (UTC, server clock), principal (pseudonym), agent (client + model), intent
@@ -16,7 +16,7 @@ inclusion: always
 - **PII** never goes into the chain. It is encrypted next to it (AES-256-GCM, one key per data subject) and only
   referenced. GDPR erasure = destroy the key (crypto-shredding); the chain stays verifiable.
 - **Pseudonyms and fingerprints only.** Parameters, results and intents in the chain hold PII Guard placeholders or
-  keyed `[redacted hmac-sha256:…]` fingerprints (unkeyed `sha256:` only without a PII guard); a audit log filter refuses
+  keyed `[redacted hmac-sha256:…]` fingerprints (unkeyed `sha256:` only without a PII guard); an audit log filter refuses
   any clear value the guard has seen (nothing is written). Human free text (rejection reasons) is pseudonymised
   in the request's PII session before it is stored, reaches the agent or the chain: registered known values,
   detector hits and every clear value behind the request's own placeholders (fail-closed). A name the request never

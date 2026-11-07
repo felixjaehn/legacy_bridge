@@ -1,5 +1,8 @@
 # MVP status
 
+> Commands and names were renamed after this check (2026-11-07, see `KIRO_LOG.md`); the recorded smoke below is
+> written with the new names. The measured results did not change.
+
 Checked on 2026-11-07 at commit 5bf24d4 plus the fixes of the same commit (prettier drift, stable display PBT,
 `.gitignore` wording). Everything ran locally with Node 22.18, offline, against the mocks in `mocks/`. There is no
 real SAP system, no GnuCOBOL and no Docker in this environment.
@@ -43,8 +46,8 @@ seed creator `SEED`.
 
 Notes on the smoke:
 
-- Port 4710 was already taken by another SAP mock process on this machine. The smoke therefore started its own Mock
-  SAP on port 4711 and serveed the fresh generate `.bridge/tmp/mvp-check/out/inforecord` (generated with
+- Port 4710 was already taken by another SAP mock process on this machine. The smoke therefore started its own SAP
+  mock on port 4711 and served the freshly generated `.bridge/tmp/mvp-check/out/inforecord` (generated with
   `--base-url http://localhost:4711`; its `ir.json` is identical to `generated/inforecord/ir.json`).
 - Drift check: every `ir.json` is byte-identical to `generated/`. `README.md`, `mcp.json` and
   `tests/contract.test.ts` differ only in the output path and in formatting; after replacing the path and running
@@ -64,8 +67,8 @@ Notes on the smoke:
 | Data map (`bridge data map`)  | works end to end  | `pnpm bridge data map generated/customer-master` lists categories, sensitive and unconfirmed fields and the permitting policies.                                                   |
 | Web approval screen           | works end to end  | Dev login, `/api/session`, decision API used by the smoke. The HTML pages and reveal flow are covered by Vitest only (Playwright and axe cannot be installed offline).             |
 | Auditor view and console      | works with limits | Covered by `packages/web/test` and `packages/cli/test/auditability.test.ts`; not clicked through in a browser.                                                                     |
-| OData adapter                 | works end to end  | Against SAP mock only. No real SAP system.                                                                                                                                         |
-| SOAP adapter                  | works end to end  | Against Parcel Tracking only.                                                                                                                                                      |
+| OData adapter                 | works end to end  | Against the SAP mock only. No real SAP system.                                                                                                                                     |
+| SOAP adapter                  | works end to end  | Against the Parcel Tracking mock only.                                                                                                                                             |
 | RFC adapter                   | works with limits | Against the in-repo mock transport only; the SAP NW RFC SDK is not available.                                                                                                      |
 | Copybook adapter              | works with limits | Read-only. Data comes from the TypeScript codec sample (`mocks/cobol-batch/src/write-sample.ts`); the GnuCOBOL batch path was not run (no `cobc`).                                 |
 

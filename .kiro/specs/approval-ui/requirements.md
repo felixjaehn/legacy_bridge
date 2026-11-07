@@ -55,7 +55,7 @@ every decision in the audit log through that store.
 
 ## Requirement 6 – Full approval screen and design system (task 11)
 
-1. WHEN the approval carries `evidence.summary` (computed by the app, e.g. Procurement app from the target system) THE
+1. WHEN the approval carries `evidence.summary` (computed by the app, e.g. the Procurement app from the target system) THE
    screen SHALL show one row with the columns Position (supplier, material, plant, info record), Old / New,
    Deviation, Valid from, Source, Checks and Action.
 2. WHEN the deviation is above the threshold THE Deviation cell SHALL be coloured and SHALL say "above the N %

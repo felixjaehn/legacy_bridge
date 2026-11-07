@@ -90,7 +90,7 @@ with the right Cedar permit can see clear values. Concept inspired by
 
 ## Requirement 12 – Reveal audit
 
-1. WHEN a reveal is allowed or refused THE SYSTEM SHALL append a Audit log event (`pii-revealed` or
+1. WHEN a reveal is allowed or refused THE SYSTEM SHALL append an Audit log event (`pii-revealed` or
    `pii-reveal-denied`) with approval id, field path, category, placeholder or fingerprint, who, the Cedar decision
    and its policies, and never the value, BEFORE the value is returned.
 2. IF the event cannot be written THEN THE SYSTEM SHALL not reveal the value (fail-closed).

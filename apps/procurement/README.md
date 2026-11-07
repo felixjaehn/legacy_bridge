@@ -4,7 +4,7 @@ Purchasing over MCP for SAP systems: compare price validities across purchasing 
 quantity scales), propose a new price validity, and create purchase orders through BAPI_PO_CREATE1 TESTRUN →
 approval by a different person → BAPI_TRANSACTION_COMMIT. Built on Legacy Bridge (generated servers
 `generated/inforecord` (OData) and `generated/purchasing` (RFC), Gatekeeper, Audit log, PII guard) and only
-its public package APIs. Runs against SAP mock (`mocks/sap-mock`), a local mock for SAP systems. Not affiliated with
+its public package APIs. Runs against the SAP mock (`mocks/sap-mock`), a local mock for SAP systems. Not affiliated with
 SAP SE. All suppliers, materials and prices are invented.
 
 ## Run the demo
@@ -17,7 +17,7 @@ This starts three servers on 127.0.0.1, all sharing one state directory (`BRIDGE
 
 | Server            | URL                                                                | Port variable          |
 | ----------------- | ------------------------------------------------------------------ | ---------------------- |
-| SAP mock (OData)  | http://localhost:4710/sap/opu/odata/sap/API_INFORECORD_PROCESS_SRV | `PRICE_SAP_MOCK_PORT`  |
+| SAP mock (OData)  | http://localhost:4710/sap/opu/odata/sap/API_INFORECORD_PROCESS_SRV | `PROCUREMENT_SAP_PORT` |
 | SAP mock retro UI | http://localhost:4710/ui                                           |                        |
 | Approval screen   | http://localhost:4747/approvals (sign in as `bob` or `carol`)      | `PROCUREMENT_WEB_PORT` |
 | Procurement MCP   | http://localhost:4760/mcp (audience `bridge:procurement`)          | `PROCUREMENT_MCP_PORT` |
@@ -26,7 +26,7 @@ The RFC side of SAP mock runs in the same process on the same database, so a pri
 purchase order gets. Port `0` picks a free port. The script prints a bearer token for `alice` (group
 `procurement-buyers`) and example prompts. Configure your MCP client with the URL and
 `Authorization: Bearer <token>`. For stdio clients (e.g. Kiro) use
-`BRIDGE_PRINCIPAL=alice BRIDGE_GROUPS=procurement-buyers pnpm --filter @legacy-bridge/procurement start` while SAP mock and
+`BRIDGE_PRINCIPAL=alice BRIDGE_GROUPS=procurement-buyers pnpm --filter @legacy-bridge/procurement start` while the SAP mock and
 `pnpm web` run (purchase orders then go to an in-memory SAP mock RFC unless `transportOptions.dbFile` points at the
 SAP mock database).
 
@@ -71,7 +71,7 @@ agent: procurement_commit_purchase_order { approvalId: "…" }
 
 If the TESTRUN returns an error (for example a quantity below the minimum order quantity), the tool answers
 "TESTRUN FAILED" with the messages and asks for the request to be rejected; the approval screen shows the messages.
-Even if someone approves it, SAP mock refuses the real run and nothing is committed.
+Even if someone approves it, the SAP mock refuses the real run and nothing is committed.
 
 ## Policies
 

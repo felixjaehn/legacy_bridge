@@ -41,7 +41,7 @@ function capture(): Io & { lines: string[] } {
   return { lines, out: (l) => lines.push(l), err: (l) => lines.push(l) };
 }
 
-async function serveed(identity: Identity) {
+async function startServer(identity: Identity) {
   const io = capture();
   const code = await main(
     [
@@ -82,7 +82,7 @@ const text = (r: unknown) =>
 
 describe('generate -> serve end to end (SAP mock, PII guard on)', () => {
   it('serves the generated tools, pseudonymises personal fields and records every call in a verifiable chain', async () => {
-    const { client, env, adapter, target } = await serveed({
+    const { client, env, adapter, target } = await startServer({
       principal: { id: 'alice', groups: ['inforecord-readers'] },
     });
     // Sanity: without the runtime around it the adapter returns the clear creator, so the assertions below bite.
@@ -124,7 +124,7 @@ describe('generate -> serve end to end (SAP mock, PII guard on)', () => {
   });
 
   it('denies by default and holds a write for a second person, both on the record', async () => {
-    const { client, env } = await serveed({ principal: { id: 'mallory', groups: ['strangers'] } });
+    const { client, env } = await startServer({ principal: { id: 'mallory', groups: ['strangers'] } });
     const denied = await client.callTool({
       name: 'inforecord_list_pur_info_recd_prcg_cndn_validity',
       arguments: { pageSize: 1 },
@@ -134,7 +134,7 @@ describe('generate -> serve end to end (SAP mock, PII guard on)', () => {
     expect(deniedEntries.map((e) => e.kind)).toEqual(['intent', 'outcome']);
     expect(deniedEntries[0]!.decision?.effect).toBe('deny');
 
-    const writer = await serveed({ principal: { id: 'alice', groups: ['inforecord-writers'] } });
+    const writer = await startServer({ principal: { id: 'alice', groups: ['inforecord-writers'] } });
     const before = writer.sapMock.db.countValidities();
     const w = await writer.client.callTool({
       name: 'inforecord_create_pur_info_recd_prcg_cndn_validity',

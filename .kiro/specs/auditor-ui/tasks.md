@@ -9,7 +9,7 @@
   - _Requirements: 2–5_
 - [x] 4. `audit-pages.tsx` and routes in `app.tsx`; `auditor` role and demo user `erin`
   - _Requirements: 1, 2, 3, 6_
-- [x] 5. Procurement app `mailSource(mails)` resolver, wired into the demo and the test setup; end-to-end test
+- [x] 5. The Procurement app's `mailSource(mails)` resolver, wired into the demo and the test setup; end-to-end test
       document number → case → mail
   - _Requirements: 4_
 - [x] 6. Playwright + axe spec `packages/web/e2e/audit.spec.ts`; threat model entry

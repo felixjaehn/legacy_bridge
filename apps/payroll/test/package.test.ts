@@ -1,5 +1,5 @@
 /**
- * Placeholder until Payroll app is built on the skeleton (next task). It already guards the app rules:
+ * Placeholder until the Payroll app is built on the skeleton (next task). It already guards the app rules:
  * a separate package, public skeleton APIs only (no deep imports), invented test data only.
  */
 import { readFileSync } from 'node:fs';

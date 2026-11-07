@@ -21,7 +21,7 @@
 ## Requirement 3 – time-to-MCP
 
 1. WHEN generate runs THE Audit log SHALL get a `generate` event with the description hash, the time the
-   description was dropped (file mtime) and the generate time.
+   description was dropped (file mtime) and the generation time.
 2. WHEN the first successful tool call for that description hash happens THE runtime SHALL append a `time-to-mcp`
    event with the seconds since the drop.
 3. `bridge stopwatch` SHALL list measured times; `bridge stopwatch --live` SHALL show a running clock until the next

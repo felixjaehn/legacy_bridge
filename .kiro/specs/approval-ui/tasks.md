@@ -16,7 +16,7 @@
       Badge, Field, static a11y checker `checkHtml`/`focusOrder`)
   - _Requirements: 6.8, 6.9_
 - [x] 8. Task 11: change summary row (Position, Old / New, Deviation, Valid from, Source, Checks, Action), approval
-      progress, disabled default button, threshold check for corrections; Procurement app fills `evidence.summary`
+      progress, disabled default button, threshold check for corrections; the Procurement app fills `evidence.summary`
   - _Requirements: 6.1–6.7_
 - [x] 9. Task 11: Vitest flow tests through `app.request()` (approve, reject, correct, second approval, keyboard,
       a11y on every screen) and Playwright + axe specs in `packages/web/e2e` for the user to run

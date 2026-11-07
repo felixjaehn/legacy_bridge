@@ -2,8 +2,8 @@
 
 The skeleton becomes usable from a browser: a signed-in person uploads a legacy description, reviews what the
 generator understood (operations, data categories, unconfirmed fields), confirms what needs a human, and starts a
-hosted MCP endpoint with one click. The endpoint is the same guarded runtime as `bridge serve` (Gatekeeper, Book of
-the Dead, PII guard always on). This version runs locally on 127.0.0.1 only; nothing is deployed or published. A
+hosted MCP endpoint with one click. The endpoint is the same guarded runtime as `bridge serve` (Gatekeeper, Audit
+log, PII guard always on). This version runs locally on 127.0.0.1 only; nothing is deployed or published. A
 hosted SaaS offering is a roadmap item (see `design.md`, "Local now, hosted later").
 
 ## Requirement 1 – Projects
@@ -29,7 +29,7 @@ hosted SaaS offering is a roadmap item (see `design.md`, "Local now, hosted late
 5. WHEN an upload replaces the description of a project whose endpoint is running THE console SHALL refuse it and
    ask to stop the endpoint first.
 6. EVERY accepted upload SHALL be recorded in the project's Audit log (`description-uploaded`: who, file
-   name, size, SHA-256) before the generate writes anything.
+   name, size, SHA-256) before the generator writes anything.
 
 ## Requirement 3 – Generate and review
 

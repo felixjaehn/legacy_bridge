@@ -2,8 +2,8 @@
 
 ## Introduction
 
-Internal audit must be able to answer "who did what, on whose behalf, why, and with which result" from the Book of
-the Dead without trusting the agent, the MCP server or the people who approved. The auditor view lives in
+Internal audit must be able to answer "who did what, on whose behalf, why, and with which result" from the Audit
+log without trusting the agent, the MCP server or the people who approved. The auditor view lives in
 `packages/web` at `/audit`, next to the approval screen, and only reads.
 
 ## Requirement 1 – Access
@@ -32,7 +32,7 @@ the Dead without trusting the agent, the MCP server or the people who approved. 
 
 1. WHEN an auditor enters a document number THE view SHALL find the case whose outcome carries it and open its
    source section (document number → case → source).
-2. WHERE an app provides a source resolver (Procurement app: stored supplier mail) THE source section SHALL show the
+2. WHERE an app provides a source resolver (the Procurement app: stored supplier mail) THE source section SHALL show the
    source metadata, whether its hash matches the one in the approval, and its text as labelled untrusted data. The
    text SHALL never be read from the audit log (no PII in the chain).
 3. IF no case has the document number THEN THE view SHALL answer HTTP 404 and say so.

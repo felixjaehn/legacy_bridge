@@ -21,11 +21,11 @@ approvers, `alice` is a requester, `erin` is an auditor.
 ## Flow
 
 1. **New project** (`/projects/new`, requester or approver): upload e.g. `legacy/inforecord.edmx`. Optional fields:
-   project id (`inforecord`), target base URL (`http://localhost:4710`, SAP mock via
+   project id (`inforecord`), target base URL (`http://localhost:4710`, the SAP mock via
    `node --import tsx mocks/sap-mock/src/main.ts`) and service path (`/sap/opu/odata/sap/API_INFORECORD_PROCESS_SRV`).
    The upload is recorded (`description-uploaded`) and generated in process; the time-to-MCP stopwatch starts.
 2. **Overview** (`/projects/<id>`): IR summary, each operation with its effective class, and every field that needs a
-   human. Approvers confirm classifications and field meanings; each confirmation is a Audit log event ("agent
+   human. Approvers confirm classifications and field meanings; each confirmation is an Audit log event ("agent
    proposed X, human set Y").
 3. **Data map** (`/projects/<id>/data-map`): data categories, sensitive and unconfirmed fields per tool, and which
    Cedar policies permit the call or clear values.
@@ -78,7 +78,7 @@ Users and sessions of the console stay in the console's own BRIDGE_HOME. Project
 | Personal data to the model  | PII guard is part of every endpoint; results carry placeholders unless a Cedar policy permits `readSensitive`                                                                                                                                                                                                        |
 
 Tests: `packages/web/test/console.test.ts` (end to end with the MCP SDK v2 client over HTTP against the in-process
-SAP mock mock, upload validation, tokens, roles, CSRF/origin, kill switch, approvals, accessibility) and
+SAP mock, upload validation, tokens, roles, CSRF/origin, kill switch, approvals, accessibility) and
 `packages/runtime/test/host.test.ts` (routing, audiences, host/origin, stop, fail-closed events).
 
 ## Open source now, hosted offering later

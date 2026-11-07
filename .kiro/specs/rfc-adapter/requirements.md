@@ -4,7 +4,7 @@
 
 Reads an SE37-like signature of SAP function modules (`*.rfc.json`: importing, exporting, changing and tables
 parameters with ABAP types) and produces Bridge IR with one tool per function module. Calls go through an
-`RfcTransport` interface. The repo ships only an in-memory transport: SAP mock over RFC (`@legacy-bridge/sap-mock/rfc`)
+`RfcTransport` interface. The repo ships only an in-memory transport: the SAP mock over RFC (`@legacy-bridge/sap-mock/rfc`)
 with invented purchasing BAPIs and data. The SAP NW RFC SDK, node-rfc and pyrfc are never committed; a real
 connection is an optional local transport module. Not affiliated with SAP SE.
 
@@ -50,7 +50,7 @@ connection is an optional local transport module. Not affiliated with SAP SE.
 1. THE adapter SHALL use `adapter.transport` (tests, contract mocks) or load `adapter.transportModule` (exporting
    `createRfcTransport(options, secret)`) resolved from the generated server directory; credentials come only from
    `secret` (environment or OS keychain).
-2. SAP mock over RFC SHALL offer `BAPI_INFORECORD_GETLIST`, `BAPI_PO_GETDETAIL1`, `BAPI_PO_CREATE1` (with TESTRUN),
+2. THE SAP mock over RFC SHALL offer `BAPI_INFORECORD_GETLIST`, `BAPI_PO_GETDETAIL1`, `BAPI_PO_CREATE1` (with TESTRUN),
    `BAPI_TRANSACTION_COMMIT` and `BAPI_TRANSACTION_ROLLBACK` with invented data, a BAPIRET2 RETURN table and
    per-session buffering (uncommitted changes are discarded on rollback or close).
 3. `bridge generate legacy/purchasing.rfc.json` SHALL produce `generated/purchasing` whose contract tests pass against

@@ -18,7 +18,7 @@ BRIDGE_PRINCIPAL=alice BRIDGE_GROUPS=<id>-readers bridge serve generated/<id>   
 
 `serve` loads the target and serves one MCP tool per IR operation. The same wiring is available as `prepareServe(dir,
 { policyFiles, adapter })` from `@legacy-bridge/cli`, and `packages/cli/test/generate-serve.e2e.test.ts` runs both steps
-against the in-process SAP mock mock: the agent sees placeholders for personal fields, an unknown group is denied, a
+against the in-process SAP mock: the agent sees placeholders for personal fields, an unknown group is denied, a
 write waits for a second person, and every call leaves an `intent` and an `outcome` entry with the same
 `correlationId` in a chain that verifies.
 
@@ -152,4 +152,4 @@ export async function createApp(generatedDir: string) {
 | `apps/procurement` | SAP mock OData (price validities, scales) and RFC (purchase order BAPI with `TESTRUN`, then `BAPI_TRANSACTION_COMMIT`) | own tools via `createOperationRunner` on two targets, `requiresSecondApproval` (price deviation), `evidence.summary`, `evidence.checks`, dry run (`TESTRUN`) |
 | `apps/payroll`     | COBOL copybook payroll master (changes as fixed-length batch-input records), SOAP verification of payee                | `knownValues` (employee names), `readSensitive` / `revealSensitive`, `requiresSecondApproval` (salary limits), `evidence.checks`                             |
 
-Procurement app is built on this skeleton (direct MCP purchasing); Payroll app follows. The packages contain no app-specific code or wording.
+The Procurement app is built on this skeleton (direct MCP purchasing); the Payroll app follows. The packages contain no app-specific code or wording.

@@ -62,4 +62,4 @@ Registered in `packages/adapters` (`registerAdapter('copybook', …)`, the runti
 
 `generated/customer-master/bridge.config.json` points at `../../mocks/cobol-batch/data/CUSTMAST.EBCDIC.DAT`
 (`encoding: ebcdic`), so `bridge serve generated/customer-master` serves the mainframe-style file. Customer Oracle
-(task 20) reads customer 1000 from here and its shipments from Parcel Tracking.
+(task 20) reads customer 1000 from here and its shipments from the Parcel Tracking mock.

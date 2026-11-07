@@ -47,14 +47,14 @@ agent ──procurement_commit_purchase_order──▶ runner (approvedParams) �
   organization, no price, delivery date, mixed currencies) reject the proposal before an approval exists. Judgement
   calls are lights for the approver (deviation, dropped scale lines, free texts).
 - **Scale price rule.** The scale line with the largest quantity not above the order quantity applies; below the
-  first line (or without lines) the base rate of the validity applies. SAP mock uses the same rule, so the price the
+  first line (or without lines) the base rate of the validity applies. The SAP mock uses the same rule, so the price the
   approver sees is the price the TESTRUN confirms. PBTs: result is always the base rate or one of the lines, the
   selected line is monotone in the quantity.
-- **Server-computed prices on the order.** `NET_PRICE` and `PRICE_UNIT` are set by Procurement app, so the approver
-  approves concrete prices; if prices change before the commit, SAP mock keeps the approved price and warns (W).
+- **Server-computed prices on the order.** `NET_PRICE` and `PRICE_UNIT` are set by the Procurement app, so the approver
+  approves concrete prices; if prices change before the commit, the SAP mock keeps the approved price and warns (W).
 - **TESTRUN with errors.** The Gatekeeper runs the dry run while it opens the approval, so an approval exists before
-  the TESTRUN result is known. Procurement app pre-checks everything it needs for the price (so E messages are rare) and
-  leaves the rest (e.g. minimum order quantity) to SAP mock. On an E message the tool returns an error with the
+  the TESTRUN result is known. The Procurement app pre-checks everything it needs for the price (so E messages are rare) and
+  leaves the rest (e.g. minimum order quantity) to the SAP mock. On an E message the tool returns an error with the
   messages ("TESTRUN FAILED", ask the approver to reject); the approval screen shows the messages in the dry-run
   section and an amber "TESTRUN" check telling the approver to reject on type E. A real run after an approval still
   fails in SAP and is recorded as an error outcome; nothing is committed.
@@ -64,7 +64,7 @@ agent ──procurement_commit_purchase_order──▶ runner (approvedParams) �
   an amber check when the current price has scale lines.
 - **Free text is data.** Item short texts are cut to 40 characters (CHAR 40) without control characters; they are
   parameters, never part of checks or the summary.
-- **Deterministic tests.** `today` is injected (SAP mock OData, RFC and Procurement app), SAP mock runs in memory, the
+- **Deterministic tests.** `today` is injected (SAP mock OData, RFC and Procurement app), the SAP mock runs in memory, the
   demo on port 0.
 
 ## Deviations from the plan

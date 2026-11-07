@@ -3,7 +3,7 @@
  * Procurement MCP server (HTTP, audience-bound token), all on 127.0.0.1 and one state directory (BRIDGE_HOME,
  * default ./.bridge).
  *   pnpm demo:procurement        (or: pnpm --filter @legacy-bridge/procurement demo)
- * Ports: PRICE_SAP_MOCK_PORT (4710), PROCUREMENT_WEB_PORT (4747), PROCUREMENT_MCP_PORT (4760); 0 = any free port.
+ * Ports: PROCUREMENT_SAP_PORT (4710), PROCUREMENT_WEB_PORT (4747), PROCUREMENT_MCP_PORT (4760); 0 = any free port.
  */
 import { mkdirSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -110,7 +110,7 @@ const port = (name: string): number | undefined => {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const ports = {
-    ...(port('PRICE_SAP_MOCK_PORT') !== undefined ? { sap: port('PRICE_SAP_MOCK_PORT')! } : {}),
+    ...(port('PROCUREMENT_SAP_PORT') !== undefined ? { sap: port('PROCUREMENT_SAP_PORT')! } : {}),
     ...(port('PROCUREMENT_WEB_PORT') !== undefined ? { web: port('PROCUREMENT_WEB_PORT')! } : {}),
     ...(port('PROCUREMENT_MCP_PORT') !== undefined ? { mcp: port('PROCUREMENT_MCP_PORT')! } : {}),
   };
