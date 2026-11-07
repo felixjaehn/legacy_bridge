@@ -1,6 +1,6 @@
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { AuditLog } from '@legacy-bridge/audit-log';
-import { describeFile, generate } from '@legacy-bridge/generator';
+import { describeFile, effectiveAdapter, generate } from '@legacy-bridge/generator';
 import { effectiveClassification, type BridgeIR } from '@legacy-bridge/ir';
 import { statePaths, timeToMcp } from '@legacy-bridge/runtime';
 import { register } from './registry.ts';
@@ -113,8 +113,23 @@ register(
 
     let preview;
     try {
-      preview = Object.keys(adapter).length
-        ? describeFile(file, { ...(systemId ? { systemId } : {}), adapterConfig: adapter, configDir: dir })
+      // --dry previews what generate will really use: an existing, human-owned bridge.config.json wins over flags.
+      const eff = effectiveAdapter(dir, adapter);
+      const explicit = new Set([
+        ...(baseUrl ? ['baseUrl'] : []),
+        ...(servicePath ? ['servicePath'] : []),
+        ...(apiKeyEnv ? ['apiKeyEnv'] : []),
+        ...(dataFile ? ['dataFile'] : []),
+        ...(encoding ? ['encoding'] : []),
+        ...(batchInput ? ['batchInput'] : []),
+      ]);
+      const overridden = eff.ignored.filter((k) => explicit.has(k));
+      if (overridden.length)
+        io.err(
+          `⚠ ${relative(process.cwd(), eff.configFile)} already exists and is human-owned, so these flags were not applied: ${overridden.map((k) => `adapter.${k}`).join(', ')}. Change them in that file if they should apply.`,
+        );
+      preview = Object.keys(eff.adapter).length
+        ? describeFile(file, { ...(systemId ? { systemId } : {}), adapterConfig: eff.adapter, configDir: dir })
         : first;
     } catch (e) {
       io.err(`✖ ${(e as Error).message}`);

@@ -42,6 +42,11 @@ export interface GateCall {
   correlationId?: string;
   /** Evidence shown on the approval screen (data only). */
   evidence?: Record<string, unknown>;
+  /**
+   * Opens no approval unless the dry run ran and did not fail (no `error`, no `valid: false`). For apps whose writes
+   * cannot succeed after a failed dry run, so no human approves a change that cannot be written.
+   */
+  requireValidDryRun?: boolean;
 }
 
 /**
@@ -103,6 +108,17 @@ function safeText(pii: PseudonymSession, text: string): string {
   } catch {
     return 'The legacy system returned an error; its message was withheld because it could not be pseudonymised.';
   }
+}
+
+/** Why a (pseudonymised) dry-run result counts as failed, or undefined if it passed. Missing counts as failed. */
+function dryRunProblem(dryRun: unknown): string | undefined {
+  if (dryRun === undefined) return 'the target offers no dry run to check the change against.';
+  if (!dryRun || typeof dryRun !== 'object') return undefined;
+  const d = dryRun as { valid?: unknown; error?: unknown; message?: unknown };
+  const text = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.trim() : fallback);
+  if (d.error !== undefined) return text(d.error, 'the dry run reported an error.');
+  if (d.valid === false) return text(d.message, 'the dry run reported the change as invalid.');
+  return undefined;
 }
 
 /** The single path from an MCP tool call to a legacy system. */
@@ -300,6 +316,13 @@ export class Gatekeeper {
             }).data;
           } catch {
             dryRun = { error: 'The dry-run result was withheld because it could not be pseudonymised.' };
+          }
+        }
+        if (call.requireValidDryRun) {
+          const problem = dryRunProblem(target.dryRun ? dryRun : undefined);
+          if (problem) {
+            const message = `The dry run of ${call.tool} failed, so no approval was opened: ${problem} Fix the request and propose it again.`;
+            return this.safeOutcome(common, { status: 'error', message }, { status: 'error', correlationId, message });
           }
         }
         let created: Approval;

@@ -8,10 +8,12 @@ are not required to watch beyond that. The scene timings below add up to 3:00. L
 **DATENSCHUTZ** (German for data protection, said in capitals) is the one running gag; it always appears with its
 English explanation the first time.
 
-**Screenshots appear only after you run `pnpm demo:screens` locally.** The script starts the whole demo stack, walks
+**Screenshots appear only after you run `pnpm demo:screens` locally, before you record.** The script starts the whole demo stack, walks
 these scenes in headless Google Chrome and writes `docs/demo/screens/01-fear-sap-mock-ui.png` to
 `docs/demo/screens/34-narrow-audit-home.png` plus `docs/demo/screens/report.md`. They are not committed yet: in the
-build sandbox headless Chrome aborted before it opened (SIGABRT). Set `CHROME_PATH` if Chrome is not at
+build sandbox headless Chrome aborted before it opened (SIGABRT), so the scene code in `scripts/demo-screens.ts` has
+not run end to end yet. Read `report.md` after the first local run and fix any scene it lists with a failed request
+or a console error before recording. Set `CHROME_PATH` if Chrome is not at
 `/Applications/Google Chrome.app`. If bob gets no reveal button in scene 2, every file after
 `07-datenschutz-approval-masked-iban.png` is numbered one lower. Every scene therefore also names the page URL and
 the user to sign in as, so you can record from the live app. Recording tips and a fallback shot list:

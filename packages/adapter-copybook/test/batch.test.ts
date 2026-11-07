@@ -2,7 +2,7 @@
  * Batch-input mode: change records from a second copybook are dry-run checked and appended only with an approval.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -278,10 +278,10 @@ describe('batch-input properties (PBT)', () => {
     );
   });
 
-  it('appendAtomically leaves no temp file behind', () => {
+  it('appendAtomically leaves no temp file behind', async () => {
     const { dir, file } = setup();
-    appendAtomically(file, [new Uint8Array(175)], 175);
-    appendAtomically(file, [new Uint8Array(175), new Uint8Array(175)], 175);
+    await appendAtomically(file, [new Uint8Array(175)], 175);
+    await appendAtomically(file, [new Uint8Array(175), new Uint8Array(175)], 175);
     expect(readFileSync(file).length).toBe(525);
     expect(readFileSync(file).length % 175).toBe(0);
     expect(readdirSync(dir).filter((f) => f.endsWith('.tmp') || f.endsWith('.lock'))).toEqual([]);
@@ -318,20 +318,39 @@ describe('batch-input concurrent appends', () => {
     expect(readdirSync(dir).sort()).toEqual(['CHANGES.DAT']);
   }, 60_000);
 
-  it('refuses in plain English while another append holds the lock, and appends nothing', () => {
+  it('refuses in plain English while another append holds the lock, and appends nothing', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'copybook-locked-'));
     const file = join(dir, 'CHANGES.DAT');
     writeFileSync(lockFileOf(file), '4242 2026-11-01T00:00:00.000Z\n');
-    expect(() => appendAtomically(file, [new Uint8Array(8)], 8, { lockWaitMs: 50 })).toThrow(
+    await expect(appendAtomically(file, [new Uint8Array(8)], 8, { lockWaitMs: 50 })).rejects.toThrow(
       /Another append to CHANGES\.DAT has held its lock .* delete \.CHANGES\.DAT\.lock\./,
     );
     expect(existsSync(file)).toBe(false);
     expect(existsSync(lockFileOf(file))).toBe(true);
   });
 
-  it('names a missing batch-input folder instead of failing with a system error', () => {
-    expect(() => appendAtomically(join(tmpdir(), 'no-such-folder-4242', 'X.DAT'), [new Uint8Array(8)], 8)).toThrow(
-      /does not exist\. Create it or fix adapter\.batchInput\.file/,
-    );
+  it('waits for a held lock without blocking the event loop, then appends once it is free', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'copybook-wait-'));
+    const file = join(dir, 'CHANGES.DAT');
+    writeFileSync(lockFileOf(file), '4242 2026-11-01T00:00:00.000Z\n');
+    let ticks = 0;
+    const timer = setInterval(() => ticks++, 5);
+    setTimeout(() => rmSync(lockFileOf(file)), 120);
+    try {
+      const done = await appendAtomically(file, [new TextEncoder().encode('A0000001')], 8, { lockWaitMs: 2_000 });
+      expect(done).toEqual({ first: 1, last: 1 });
+    } finally {
+      clearInterval(timer);
+    }
+    // Other work in the process kept running while the append waited for the lock.
+    expect(ticks).toBeGreaterThan(5);
+    expect(readFileSync(file, 'latin1')).toBe('A0000001');
+    expect(existsSync(lockFileOf(file))).toBe(false);
+  });
+
+  it('names a missing batch-input folder instead of failing with a system error', async () => {
+    await expect(
+      appendAtomically(join(tmpdir(), 'no-such-folder-4242', 'X.DAT'), [new Uint8Array(8)], 8),
+    ).rejects.toThrow(/does not exist\. Create it or fix adapter\.batchInput\.file/);
   });
 });

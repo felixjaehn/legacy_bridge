@@ -276,7 +276,7 @@ export class CopybookFileAdapter {
     if (problems.length) throw new Error(batchProblemMessage(b, problems));
     const stamps = { approvalId: ctx.approval.id, ...(ctx.correlationId ? { correlationId: ctx.correlationId } : {}) };
     const file = this.batchPath();
-    const { first, last } = appendAtomically(
+    const { first, last } = await appendAtomically(
       file,
       encoded.map((r) => stampRecord(b, r, this.encoding, stamps)),
       b.recordLength,

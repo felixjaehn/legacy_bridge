@@ -2,6 +2,8 @@
  * End to end through an MCP SDK v2 client: the agent finds employees, proposes bank and salary changes, a different
  * person approves on the approval screen, the agent applies them and the change records land in the batch-input file.
  */
+import { writeFileSync } from 'node:fs';
+import { EMPLOYEES, buildPayrollMaster } from '@legacy-bridge/cobol-batch';
 import { DEMO_IBANS } from '@legacy-bridge/payee-check';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EVIDENCE_KINDS } from '../src/index.ts';
@@ -405,5 +407,138 @@ describe('Payroll app tools', () => {
     const r = await call(client, 'payroll_find_employee', { query: 'Jane' });
     expect(r.isError).toBe(true);
     expect(text(r)).toMatch(/Blocked by the Gatekeeper/);
+  });
+});
+
+/** Visible output with placeholders, ids and links replaced, to compare what two proposals tell the agent. */
+const shape = (r: unknown) =>
+  visible(r)
+    .replace(/\[\[[A-Z]+_[0-9a-f]+\]\]/g, '[[PH]]')
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'ID')
+    .replace(/(Change \d+|reason) [A-Z]{4}/g, '$1');
+
+interface Evidence {
+  checks: Array<{ id: string; status: string; reason: string }>;
+  summary: { rows: Array<{ status: string }> };
+}
+
+describe('Payroll app review round 1', () => {
+  it('a MATCH for an account held by someone other than the employee is amber and needs two approvers', async () => {
+    const s = setup();
+    const client = await connect(s, closers);
+    const [mira] = await find(s, client, 'Mira');
+    // The payee's bank confirms "Max Unrelated" for this IBAN: a MATCH, but not for Mira.
+    const p = await call(client, 'payroll_propose_bank_change', {
+      employee: mira!.employee,
+      newIban: DEMO_IBANS.noMatch,
+      newAccountHolder: 'Max Unrelated',
+      ...BANK,
+    });
+    expect(p.isError, text(p)).toBeFalsy();
+    const out = structured<Pending>(p);
+    expect(out.requiresSecondApproval).toBe(true);
+    expect(text(p)).toMatch(/\[GREEN\] Verification of payee: MATCH/);
+    expect(text(p)).toMatch(/\[AMBER\] Account holder: .*is not the employee/);
+    expect(visible(p)).not.toContain('Max Unrelated');
+    const evidence = s.app.env.approvals.get(out.approvalId)!.evidence as unknown as Evidence;
+    expect(evidence.checks.find((c) => c.id === 'account-holder')?.status).toBe('amber');
+    expect(evidence.summary.rows[0]!.status).toBe('amber');
+
+    // one approver is not enough
+    const bob = await login(s.web, 'bob');
+    await decide(s.web, bob, out.approvalId, { verdict: 'approve' });
+    expect(text(await call(client, 'payroll_apply_change', { approvalId: out.approvalId }))).toMatch(/Still waiting/);
+    expect(batchRecords(s)).toHaveLength(0);
+  });
+
+  it("another employee's IBAN and holder placeholders for this employee are amber too", async () => {
+    const s = setup();
+    const client = await connect(s, closers);
+    const [jane] = await find(s, client, 'Jane');
+    const john = structured<{ employees: Array<{ iban: string; accountHolder: string }> }>(
+      await call(client, 'payroll_find_employee', { query: 'John Sample' }),
+    ).employees[0]!;
+    const p = await call(client, 'payroll_propose_bank_change', {
+      employee: jane!.employee,
+      newIban: john.iban,
+      newAccountHolder: john.accountHolder,
+      ...BANK,
+    });
+    expect(p.isError, text(p)).toBeFalsy();
+    expect(structured<Pending>(p).requiresSecondApproval).toBe(true);
+    expect(text(p)).toMatch(/\[GREEN\] Verification of payee: MATCH/);
+    expect(text(p)).toMatch(/\[AMBER\] Account holder/);
+  });
+
+  it('an absolute salary tells the agent nothing about the limits or the current salary', async () => {
+    const s = setup();
+    const client = await connect(s, closers);
+    const [jane] = await find(s, client, 'Jane'); // 4850.00 today; 10 % limit at 5335.00
+    const propose = (newMonthlySalary: string) =>
+      call(client, 'payroll_propose_salary_changes', {
+        changes: [{ employee: jane!.employee, newMonthlySalary }],
+        effectiveDate: '2027-01-01',
+        reasonCode: 'CORR',
+      });
+    const within = await propose('4900.00');
+    const above = await propose('5400.00');
+    const same = await propose('4850.00'); // equal to the current salary: no exact-match oracle either
+    for (const r of [within, above, same]) {
+      expect(r.isError, text(r)).toBeFalsy();
+      expect(visible(r)).not.toMatch(/aboveLimit|requiresSecondApproval|within the|above the|equals the current/);
+    }
+    expect(shape(above)).toBe(shape(within));
+    expect(shape(same)).toBe(shape(within));
+    expect(text(within)).toMatch(/approval screen/i);
+
+    // The approver sees the verdicts.
+    const [w, a, e] = [within, above, same].map((r) => s.app.env.approvals.get(structured<Pending>(r).approvalId)!);
+    expect(w!.requiresSecondApproval).toBe(false);
+    expect(a!.requiresSecondApproval).toBe(true);
+    const checks = (x: typeof w) => (x!.evidence as unknown as Evidence).checks;
+    expect(checks(a).find((c) => c.id === 'salary-1')).toMatchObject({ status: 'amber' });
+    expect(checks(a).find((c) => c.id === 'salary-1')!.reason).toMatch(/above the 10 % limit/);
+    expect(checks(e).find((c) => c.id === 'salary-1')).toMatchObject({ status: 'amber' });
+    expect(checks(e).find((c) => c.id === 'salary-1')!.reason).toMatch(/equals the current salary/);
+  });
+
+  it('a percent change still tells the agent the verdict (it reveals nothing the agent did not send)', async () => {
+    const s = setup();
+    const client = await connect(s, closers);
+    const [jane] = await find(s, client, 'Jane');
+    const p = await call(client, 'payroll_propose_salary_changes', {
+      changes: [{ employee: jane!.employee, percent: 12 }],
+      effectiveDate: '2027-01-01',
+      reasonCode: 'PROM',
+    });
+    expect(structured<Pending>(p).requiresSecondApproval).toBe(true);
+    expect(visible(p)).toMatch(/aboveLimit/);
+  });
+
+  it('opens no approval when the dry run of the batch-input record fails', async () => {
+    // The employee disappears from the master between the read and the dry run (during the payee check).
+    const s = setup({
+      onPayeeCheck: (master) =>
+        writeFileSync(
+          master,
+          buildPayrollMaster(
+            'ascii',
+            EMPLOYEES.filter((e) => e.employeeId !== 10000001),
+          ),
+        ),
+    });
+    const client = await connect(s, closers);
+    const [jane] = await find(s, client, 'Jane');
+    const p = await call(client, 'payroll_propose_bank_change', {
+      employee: jane!.employee,
+      newIban: DEMO_IBANS.match,
+      ...BANK,
+    });
+    expect(p.isError).toBe(true);
+    expect(text(p)).toMatch(/dry run .* failed, so no approval was opened/);
+    expect(text(p)).toMatch(/no master record has this EMPLOYEE-ID|no master record has this employeeId/i);
+    expect(s.app.env.approvals.list()).toHaveLength(0);
+    expect(batchRecords(s)).toHaveLength(0);
+    expect(s.app.env.book.verify().ok).toBe(true);
   });
 });

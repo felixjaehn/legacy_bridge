@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   ProposalRejected,
+  accountHolderCheck,
   applyPercent,
   assessSalaries,
   bicProblem,
@@ -17,6 +18,19 @@ import {
 import { xxIban } from './helpers.ts';
 
 describe('Payroll app checks', () => {
+  it('account holder: the employee (case and spacing aside) is green, anyone else amber with two approvers', () => {
+    const own = ['Jane Example', 'Jane Example'];
+    expect(accountHolderCheck('jane  EXAMPLE', own, '[[NAME_1]]', '[[NAME_2]]')).toMatchObject({
+      check: { id: 'account-holder', status: 'green' },
+      requiresSecondApproval: false,
+    });
+    const other = accountHolderCheck('Max Unrelated', own, '[[NAME_1]]', '[[NAME_2]]');
+    expect(other).toMatchObject({ check: { status: 'amber' }, requiresSecondApproval: true });
+    expect(other.check.reason).not.toMatch(/Max|Jane/);
+    expect(
+      accountHolderCheck('Jane Example-Smith', ['Jane Example', 'Jane Example-Smith'], 'a', 'b').check.status,
+    ).toBe('green');
+  });
   it('cents roundtrip through the decimal text of PIC S9(7)V99 (PBT)', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 999_999_999 }), (c) => {

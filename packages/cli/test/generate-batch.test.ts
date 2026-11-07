@@ -111,4 +111,41 @@ describe('bridge generate --batch-input', () => {
     expect(code).toBe(2);
     expect(io.lines.join('\n')).toMatch(/only apply to COBOL copybooks, not soap/);
   });
+
+  it('warns when an existing bridge.config.json overrides flags, and --dry previews the config generate uses', async () => {
+    const batch = ['--batch-input', join(root, 'customer-change.cpy'), '--batch-file', join(root, 'data/CUSTCHG.DAT')];
+    const first = capture();
+    expect(await main([...base(), '--encoding', 'ascii', ...batch], first), first.lines.join('\n')).toBe(0);
+    const cfgFile = join(root, 'generated/customer-master/bridge.config.json');
+    const before = readFileSync(cfgFile, 'utf8');
+
+    // Different flags on a later run: the human-owned config wins, and the CLI says so per setting.
+    const later = capture();
+    const flags = [
+      '--data-file',
+      join(root, 'data/OTHER.DAT'),
+      '--encoding',
+      'ebcdic',
+      '--batch-input',
+      join(root, 'customer-change.cpy'),
+      '--batch-file',
+      join(root, 'data/OTHER-CHG.DAT'),
+    ];
+    expect(await main([...base(), ...flags], later), later.lines.join('\n')).toBe(0);
+    const out = later.lines.join('\n');
+    expect(out).toMatch(/⚠ .*bridge\.config\.json.* human-owned/);
+    for (const key of ['dataFile', 'encoding', 'batchInput']) expect(out).toMatch(new RegExp(`adapter\\.${key}`));
+    expect(readFileSync(cfgFile, 'utf8')).toBe(before);
+
+    // Same values as the config: no warning.
+    const same = capture();
+    expect(await main([...base(), '--encoding', 'ascii', ...batch], same)).toBe(0);
+    expect(same.lines.join('\n')).not.toMatch(/human-owned, so these flags/);
+
+    // --dry without batch flags still shows the append tool, because generate would use the config.
+    const dry = capture();
+    expect(await main([...base(), '--dry', '--encoding', 'ebcdic'], dry), dry.lines.join('\n')).toBe(0);
+    expect(dry.lines.join('\n')).toMatch(/customer_master_append_customer_changes/);
+    expect(dry.lines.join('\n')).toMatch(/⚠ .*adapter\.encoding/);
+  });
 });

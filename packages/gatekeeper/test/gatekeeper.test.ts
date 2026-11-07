@@ -191,6 +191,39 @@ describe('Gatekeeper.execute', () => {
     expect(book.byCorrelation(r.correlationId).map((e) => e.kind)).toEqual(['intent', 'approval', 'outcome']);
   });
 
+  it('opens no approval when requireValidDryRun is set and the dry run fails or reports valid: false', async () => {
+    const { gate, approvals, book } = setup();
+    const invalid = target();
+    invalid.dryRun.mockResolvedValueOnce({ valid: false, message: 'Record 1: Price is too long.' });
+    const r = await gate.execute(writeCall({ requireValidDryRun: true }), invalid);
+    expect(r.status).toBe('error');
+    if (r.status !== 'error') return;
+    expect(r.message).toMatch(/dry run .* failed, so no approval was opened: Record 1: Price is too long\./);
+    expect(approvals.list()).toHaveLength(0);
+    expect(invalid.invoke).not.toHaveBeenCalled();
+    const recorded = book.byCorrelation(r.correlationId);
+    expect(recorded.map((e) => e.kind)).toEqual(['intent', 'outcome']);
+    expect(recorded[1]!.result!.status).toBe('error');
+
+    const throwing = target();
+    throwing.dryRun.mockRejectedValueOnce(new Error('target unreachable'));
+    const t = await gate.execute(writeCall({ requireValidDryRun: true }), throwing);
+    expect(t.status).toBe('error');
+    expect(approvals.list()).toHaveLength(0);
+
+    // without a dry run there is nothing to validate: refused as well, never approved blind
+    const none = { invoke: vi.fn() } as never as GateTarget;
+    expect((await gate.execute(writeCall({ requireValidDryRun: true }), none)).status).toBe('error');
+    expect(approvals.list()).toHaveLength(0);
+
+    // a valid dry run still opens the approval; without the flag a failed dry run is shown to the approver as before
+    expect((await gate.execute(writeCall({ requireValidDryRun: true }), target())).status).toBe('pending');
+    const shown = target();
+    shown.dryRun.mockResolvedValueOnce({ valid: false, message: 'x' });
+    expect((await gate.execute(writeCall(), shown)).status).toBe('pending');
+    expect(approvals.list()).toHaveLength(2);
+  });
+
   it('rejects self-approval (Req 2.4)', async () => {
     const { gate, approvals } = setup();
     const r = await gate.execute(writeCall(), target());

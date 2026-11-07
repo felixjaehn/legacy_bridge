@@ -44,6 +44,10 @@ invented. The app uses only the public APIs of the Legacy Bridge packages; nothi
 2. `MATCH` SHALL need one approver; `CLOSE_MATCH` and `NOT_POSSIBLE` SHALL need a second approver and show an amber
    check; `NO_MATCH` SHALL be refused with a plain-English message and recorded, without an approval.
 3. A change for an IBAN that was changed within the configured number of days SHALL show an amber check.
+4. IF the account holder of the new IBAN is neither the employee nor the holder on record THEN the approval SHALL
+   need a second approver and show an amber "Account holder" check, even when verification of payee answers `MATCH`.
+5. IF the dry run of the change record fails THEN no approval SHALL be opened; the agent SHALL get the plain-English
+   problem and the failure SHALL be recorded.
 
 ## Requirement 4 – Salary changes
 
@@ -51,6 +55,9 @@ invented. The app uses only the public APIs of the Legacy Bridge packages; nothi
    reason code and SHALL create ONE approval for the whole batch with one summary row per employee.
 2. IF one change exceeds the percent limit or the total monthly delta exceeds the amount limit (both in
    `bridge.config.json`) THEN the approval SHALL need a second approver.
+3. WHEN a request gives a new salary as an amount THE agent SHALL get no limit verdict, no approver count and no
+   placeholder of the new amount (each would reveal something about the current salary); the approver SHALL see them,
+   including an amber check for an amount equal to the current salary.
 
 ## Requirement 5 – Execution, privacy and audit
 

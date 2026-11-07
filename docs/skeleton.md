@@ -95,7 +95,9 @@ permit (principal in Group::"payroll-approvers", action == Action::"revealSensit
 
 Apps that add their own tools (a composite "propose change" tool, for example) run IR operations through
 `createOperationRunner({ ir, adapter, env })`. Each call still gets the policy check, the approval, the PII Guard and
-both audit entries. `BridgeEnvironment.open({ policies, approvalBaseUrl, home? })` wires the audit log,
+both audit entries. A write call can set `requireValidDryRun: true`: then no approval is opened when the dry run
+fails, so nobody approves a change that cannot be written (the Payroll app does this for its batch-input records).
+`BridgeEnvironment.open({ policies, approvalBaseUrl, home? })` wires the audit log,
 approvals, kill switch, Cedar engine, Gatekeeper and PII Guard under `BRIDGE_HOME`.
 
 ### 4. PII Guard (`@legacy-bridge/pii-guard`)

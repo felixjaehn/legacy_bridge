@@ -142,6 +142,42 @@ export function payeeVerdict(
   }
 }
 
+/** A name as banks compare it loosely: Unicode-normalised, lower case, single spaces. */
+export const normaliseName = (v: string): string => v.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * The new account must belong to the employee: the verified holder is compared with the employee's name and the
+ * holder on record. Anyone else (a partner, a joint account, or a fraudster's account with a genuine MATCH) is
+ * amber and needs a second approver. `holderPh` and `employeePh` are placeholders.
+ */
+export function accountHolderCheck(
+  holder: string,
+  ownNames: readonly string[],
+  holderPh: string,
+  employeePh: string,
+): PayeeVerdict {
+  const own = ownNames.map(normaliseName).filter(Boolean);
+  if (own.includes(normaliseName(holder)))
+    return {
+      check: {
+        id: 'account-holder',
+        label: 'Account holder',
+        status: 'green',
+        reason: `the new account holder ${holderPh} is the employee`,
+      },
+      requiresSecondApproval: false,
+    };
+  return {
+    check: {
+      id: 'account-holder',
+      label: 'Account holder',
+      status: 'amber',
+      reason: `the new account holder ${holderPh} is not the employee ${employeePh} and not the holder on record, so the salary would go to someone else's account; a second approver is required and should confirm it with the employee in writing`,
+    },
+    requiresSecondApproval: true,
+  };
+}
+
 /** A master record changed within `days` days: a fresh change of bank details then needs a second approver. */
 export function recentChange(lastChangeYmd: number, today: string, days: number): PayeeVerdict {
   const last = ymdToIso(lastChangeYmd);

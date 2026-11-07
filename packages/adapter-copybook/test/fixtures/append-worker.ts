@@ -6,4 +6,4 @@ import { appendAtomically } from '../../src/batch.ts';
 
 const [file, tag, count] = process.argv.slice(2);
 for (let i = 0; i < Number(count); i++)
-  appendAtomically(file!, [new TextEncoder().encode(`${tag}${String(i).padStart(7, '0')}`)], 8);
+  await appendAtomically(file!, [new TextEncoder().encode(`${tag}${String(i).padStart(7, '0')}`)], 8);

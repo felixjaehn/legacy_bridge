@@ -18,7 +18,7 @@ export const dave: Identity = { principal: { id: 'dave', groups: ['payroll-clerk
  * A fresh state directory with its own copy of the payroll master (invented employees, or the ones given) and an
  * empty batch-input file location; the Payee Check mock runs in process.
  */
-export function setup(o: { employees?: readonly Employee[] } = {}) {
+export function setup(o: { employees?: readonly Employee[]; onPayeeCheck?: (master: string) => void } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'payroll-'));
   const master = join(home, 'PAYMAST.DAT');
   const batch = join(home, 'PAYCHG.DAT');
@@ -28,7 +28,10 @@ export function setup(o: { employees?: readonly Employee[] } = {}) {
     home,
     approvalBaseUrl: BASE,
     payeeCheckUrl: 'http://payee-check.test',
-    fetch: ((u: RequestInfo | URL, i?: RequestInit) => payee.app.fetch(new Request(u, i))) as typeof fetch,
+    fetch: ((u: RequestInfo | URL, i?: RequestInit) => {
+      o.onPayeeCheck?.(master);
+      return payee.app.fetch(new Request(u, i));
+    }) as typeof fetch,
     masterFile: master,
     batchFile: batch,
     today: () => TODAY,

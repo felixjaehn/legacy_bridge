@@ -30,6 +30,7 @@ import * as z from 'zod/v4';
 import {
   MAX_SALARY_CENTS,
   ProposalRejected,
+  accountHolderCheck,
   applyPercent,
   assessSalaries,
   bicProblem,
@@ -99,6 +100,11 @@ interface PreparedProposal {
   evidence: Record<string, unknown>;
   /** The checks as the agent is told them (default: `checks`); never more than the approver sees. */
   agentChecks?: Check[];
+  /**
+   * The agent is not told whether one or two approvers are needed (the answer would reveal a value it only sees as a
+   * placeholder, such as the current salary). The approver still sees it.
+   */
+  withholdApproverCount?: boolean;
   /** What the agent is told: placeholders and check results only. */
   agentLines: string[];
   agentView: Record<string, unknown>;
@@ -439,8 +445,16 @@ export function createPayrollServerFactory(o: PayrollServerOptions): (identity: 
         holderPh,
       );
       const recent = recentChange(Number(e.clear.lastChangeDate), today(), config.recentChangeDays);
+      // A genuine MATCH for someone else's account is still a redirected salary: compare with the employee.
+      const owner = accountHolderCheck(
+        holder,
+        [nameOf(e.clear), s(e.clear.bankDetails.accountHolder)],
+        holderPh,
+        nameOf(e.masked),
+      );
       const checks: Check[] = [
         verdict.check,
+        owner.check,
         {
           id: 'iban-format',
           label: 'IBAN format',
@@ -451,7 +465,8 @@ export function createPayrollServerFactory(o: PayrollServerOptions): (identity: 
         recent.check,
         ...(statusCheck ? [statusCheck] : []),
       ];
-      const requiresSecondApproval = verdict.requiresSecondApproval || recent.requiresSecondApproval;
+      const requiresSecondApproval =
+        verdict.requiresSecondApproval || owner.requiresSecondApproval || recent.requiresSecondApproval;
       const record = {
         changeType: 'B',
         employeeId: e.masked.employeeId,
@@ -482,7 +497,7 @@ export function createPayrollServerFactory(o: PayrollServerOptions): (identity: 
                 oldValue: oldBank,
                 newValue: newBank,
                 change: `from ${a.effectiveDate}, reason ${a.reasonCode}`,
-                status: verdict.check.status,
+                status: [verdict.check, owner.check].some((c) => c.status === 'amber') ? 'amber' : 'green',
               },
             ],
           },
@@ -492,7 +507,10 @@ export function createPayrollServerFactory(o: PayrollServerOptions): (identity: 
       };
     }
 
-    /** Opens the approval for prepared change records (dry run of the batch-input write first). */
+    /**
+     * Opens the approval for prepared change records. The Gatekeeper runs the dry run of the batch-input write first
+     * and opens no approval if it fails, so nobody is asked to approve records that cannot be written.
+     */
     async function openApproval(
       client: string,
       intent: string | undefined,
@@ -507,41 +525,35 @@ export function createPayrollServerFactory(o: PayrollServerOptions): (identity: 
         params: value.params,
         requiresSecondApproval: value.requiresSecondApproval,
         evidence: value.evidence,
+        requireValidDryRun: true,
         pii,
       });
+      if (gate.status === 'error') return fail(`Proposal not opened: ${gate.message}`);
       if (gate.status !== 'pending') return fail(`Proposal not opened: ${gateProblem(gate) || gate.status}`);
-      const dry = gate.dryRun as { valid?: unknown; message?: unknown } | undefined;
-      const dryOk = dry?.valid === true;
+      const agentChecks = value.agentChecks ?? value.checks;
       const structured = {
         status: 'pending',
         approvalId: gate.approvalId,
         approvalUrl: gate.approvalUrl,
-        requiresSecondApproval: value.requiresSecondApproval,
-        dryRun: dryOk ? 'ok' : 'failed',
-        checks: (value.agentChecks ?? value.checks).map((c) => ({ id: c.id, label: c.label, status: c.status })),
+        ...(value.withholdApproverCount ? {} : { requiresSecondApproval: value.requiresSecondApproval }),
+        dryRun: 'ok',
+        checks: agentChecks.map((c) => ({ id: c.id, label: c.label, status: c.status })),
         ...value.agentView,
       };
-      const report = [
-        ...value.agentLines,
-        `Dry run of the batch-input write: ${dryOk ? 'passed (nothing written)' : `FAILED: ${s(dry?.message)}`}`,
-        'Checks:',
-        ...(value.agentChecks ?? value.checks).map(light),
-        `Approval screen: ${gate.approvalUrl}`,
-        `approval id: ${gate.approvalId}`,
-      ];
-      if (!dryOk)
-        return fail(
-          [
-            ...report,
-            'The change records cannot be written as they are. Ask the approver to reject this request, then propose a corrected change.',
-          ].join('\n'),
-          structured,
-        );
       return ok(
         [
           'Not written yet: a different person must approve this change.',
-          value.requiresSecondApproval ? 'Two different approvers are required.' : '',
-          ...report,
+          value.withholdApproverCount
+            ? 'Whether one or two approvers are needed is shown on the approval screen only.'
+            : value.requiresSecondApproval
+              ? 'Two different approvers are required.'
+              : '',
+          ...value.agentLines,
+          'Dry run of the batch-input write: passed (nothing written)',
+          'Checks:',
+          ...agentChecks.map(light),
+          `Approval screen: ${gate.approvalUrl}`,
+          `approval id: ${gate.approvalId}`,
           `When it is approved, call ${next} with approvalId="${gate.approvalId}". Do not approve it yourself.`,
         ]
           .filter(Boolean)
@@ -555,7 +567,7 @@ export function createPayrollServerFactory(o: PayrollServerOptions): (identity: 
       {
         title: 'Propose a change of bank details',
         description:
-          "Checks a new IBAN for one employee with the payee's bank (verification of payee), runs a dry run of the batch-input change record and opens an approval request for a different person. NO_MATCH is refused; CLOSE_MATCH, a bank that does not take part, or a master record changed recently need two approvers. It never writes by itself.\n\n" +
+          "Checks a new IBAN for one employee with the payee's bank (verification of payee), runs a dry run of the batch-input change record and opens an approval request for a different person. NO_MATCH is refused; CLOSE_MATCH, a bank that does not take part, an account holder who is not the employee, or a master record changed recently need two approvers. It never writes by itself.\n\n" +
           PLACEHOLDER_NOTE,
         inputSchema: z.object({
           employee: EmployeeRefSchema,
@@ -628,8 +640,10 @@ export function createPayrollServerFactory(o: PayrollServerOptions): (identity: 
           throw new ProposalRejected(
             `${label} the new monthly salary must be above 0 and at most ${formatCents(MAX_SALARY_CENTS)} (PIC S9(7)V99).`,
           );
-        if (newCents === oldCents)
-          throw new ProposalRejected(`${label} the new salary equals the current salary. Leave this employee out.`);
+        if (newCents === oldCents && c.percent !== undefined)
+          throw new ProposalRejected(
+            `${label} a change of ${c.percent} % leaves the salary unchanged. Leave this employee out.`,
+          );
         lines.push({ e, oldCents, newCents, byPercent: c.percent !== undefined, ...(status ? { status } : {}) });
       }
       const currencies = new Set(lines.map((l) => s(l.e.clear.salaryCurrency)));
@@ -642,6 +656,10 @@ export function createPayrollServerFactory(o: PayrollServerOptions): (identity: 
       const limit = `${(config.salaryPercentLimit * 100).toFixed(0)} %`;
       const totalLimit = formatCents(Math.round(config.salaryTotalDeltaLimit * 100));
       const totalPh = pii.pseudonymiseValue(formatCents(assessment.totalDeltaCents), 'SALARY');
+      // With an absolute amount every verdict about it (percentage, limit, approver count, "unchanged", even the
+      // placeholder of the new amount, which equals the old salary's placeholder when nothing changes) would tell
+      // the agent something about the current salary it only sees as a placeholder. Only the approver gets them.
+      const withhold = lines.some((l) => !l.byPercent);
       const checks: Check[] = [dateCheck];
       const agentChecks: Check[] = [dateCheck];
       const agentLines: string[] = [];
@@ -654,32 +672,35 @@ export function createPayrollServerFactory(o: PayrollServerOptions): (identity: 
         const newPh = pii.pseudonymiseValue(formatCents(l.newCents), 'SALARY', subjectOf(l.e));
         const ratio = assessment.ratios[i]!;
         const above = assessment.above[i]!;
-        const verdict = above
-          ? `above the ${limit} limit, so a second approver is required`
-          : `within the ${limit} limit`;
+        const unchanged = l.newCents === l.oldCents;
+        const verdict = unchanged
+          ? 'the new salary equals the current salary, so nothing would change; reject it unless this is intended'
+          : above
+            ? `above the ${limit} limit, so a second approver is required`
+            : `within the ${limit} limit`;
         const check: Check = {
           id: `salary-${i + 1}`,
           label: `Change ${i + 1}`,
-          status: above ? 'amber' : 'green',
+          status: above || unchanged ? 'amber' : 'green',
           reason: `employee ${idPh}: ${s(l.e.masked.monthlySalary)} -> ${newPh} (${pct(ratio)}); ${verdict}`,
         };
         checks.push(check);
-        // The agent sees the percentage only if it sent one: with an absolute new salary it would reveal the old one.
-        agentChecks.push(
-          l.byPercent ? check : { ...check, reason: `employee ${idPh}: new salary ${newPh}; ${verdict}` },
-        );
+        if (l.byPercent) agentChecks.push(check);
         if (l.status) {
           checks.push(l.status);
           agentChecks.push(l.status);
         }
+        const who = `employee ${idPh} ${s(l.e.masked.employeeName.firstName)} ${s(l.e.masked.employeeName.lastName)}`;
         agentLines.push(
-          `Change ${i + 1}: employee ${idPh} ${s(l.e.masked.employeeName.firstName)} ${s(l.e.masked.employeeName.lastName)} -> ${newPh}${l.byPercent ? ` (${pct(ratio)})` : ''}; ${above ? `above the ${limit} limit` : `within the ${limit} limit`}`,
+          l.byPercent
+            ? `Change ${i + 1}: ${who} -> ${newPh} (${pct(ratio)}); ${above ? `above the ${limit} limit` : `within the ${limit} limit`}`
+            : `Change ${i + 1}: ${who} -> the amount you gave; the limit check is shown to the approver only`,
         );
         agentChanges.push({
           employee: l.e.masked.employeeId,
-          newMonthlySalary: newPh,
-          ...(l.byPercent ? { percent: Number((ratio * 100).toFixed(2)) } : {}),
-          aboveLimit: above,
+          ...(l.byPercent
+            ? { newMonthlySalary: newPh, percent: Number((ratio * 100).toFixed(2)), aboveLimit: above }
+            : {}),
         });
         records.push({
           changeType: 'S',
@@ -693,7 +714,7 @@ export function createPayrollServerFactory(o: PayrollServerOptions): (identity: 
           oldValue: `${s(l.e.masked.monthlySalary)} ${currencyPh} per month`,
           newValue: `${newPh} ${currencyPh} per month`,
           change: pct(ratio),
-          status: above ? 'amber' : 'green',
+          status: above || unchanged ? 'amber' : 'green',
         });
       });
       const totalCheck: Check = {
@@ -703,14 +724,21 @@ export function createPayrollServerFactory(o: PayrollServerOptions): (identity: 
         reason: `${totalPh} per month for ${lines.length} employee(s); ${assessment.totalAbove ? `above the limit of ${totalLimit} per request, so a second approver is required` : `within the limit of ${totalLimit} per request`}`,
       };
       checks.push(totalCheck);
-      agentChecks.push(totalCheck);
-      agentLines.push(
-        `Total monthly change ${totalPh}: ${assessment.totalAbove ? 'above' : 'within'} the limit of ${totalLimit} per request.`,
-      );
+      if (withhold) {
+        agentLines.push(
+          'The limit checks and the total monthly change are shown on the approval screen only, because you gave at least one new salary as an amount.',
+        );
+      } else {
+        agentChecks.push(totalCheck);
+        agentLines.push(
+          `Total monthly change ${totalPh}: ${assessment.totalAbove ? 'above' : 'within'} the limit of ${totalLimit} per request.`,
+        );
+      }
       return {
         params: { records },
         checks,
         requiresSecondApproval: assessment.requiresSecondApproval,
+        withholdApproverCount: withhold,
         evidence: {
           kind: EVIDENCE_KINDS.salary,
           checks,
@@ -722,7 +750,7 @@ export function createPayrollServerFactory(o: PayrollServerOptions): (identity: 
         },
         agentChecks,
         agentLines,
-        agentView: { changes: agentChanges, totalMonthlyChange: totalPh },
+        agentView: { changes: agentChanges, ...(withhold ? {} : { totalMonthlyChange: totalPh }) },
       };
     }
 

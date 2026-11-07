@@ -120,7 +120,8 @@ export function countRecords(data: Uint8Array, recordLength: number, file: strin
 
 /** How long an append waits for another append to the same file before it gives up. */
 const LOCK_WAIT_MS = 10_000;
-const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+/** Asynchronous pause: other requests of the same process (MCP, HTTP) keep running while an append waits. */
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 /** Name of the lock file that serialises appends to a batch-input file (across processes). */
 export const lockFileOf = (file: string) => join(dirname(file), `.${basename(file)}.lock`);
@@ -128,9 +129,10 @@ export const lockFileOf = (file: string) => join(dirname(file), `.${basename(fil
 /**
  * Takes the exclusive lock of a batch-input file: the lock file is created with O_EXCL ('wx'), so exactly one
  * append holds it. Waits up to `waitMs`, then refuses in plain English. A lock left by a crashed process is never
- * broken silently: a person has to check the file and remove the lock.
+ * broken silently: a person has to check the file and remove the lock. The wait is asynchronous, so it never stalls
+ * the event loop of the server process.
  */
-function lock(file: string, waitMs: number): () => void {
+async function lock(file: string, waitMs: number): Promise<() => void> {
   const lockFile = lockFileOf(file);
   const until = Date.now() + waitMs;
   for (let pause = 2; ; pause = Math.min(pause * 2, 50)) {
@@ -151,7 +153,7 @@ function lock(file: string, waitMs: number): () => void {
           `Another append to ${basename(file)} has held its lock for more than ${Math.round(waitMs / 1000)} s, so nothing was appended. Request the change again in a moment; if no append is running, ask the batch operator to check the file and delete ${basename(lockFile)}.`,
           { cause: e },
         );
-      sleep(pause);
+      await sleep(pause);
     }
   }
 }
@@ -172,15 +174,16 @@ function fsyncDir(dir: string): void {
 /**
  * Appends records atomically: under an exclusive lock file, the existing bytes plus the new records go to a temp
  * file next to the target, which is flushed (fsync) and renamed over it; then the directory is flushed. A crash
- * leaves the old file or the new one, never half a record, and two appends at once never lose a batch.
+ * leaves the old file or the new one, never half a record, and two appends at once never lose a batch. Only the wait
+ * for the lock is asynchronous; read, write and rename run in one synchronous block while the lock is held.
  */
-export function appendAtomically(
+export async function appendAtomically(
   file: string,
   records: Uint8Array[],
   recordLength: number,
   o: { lockWaitMs?: number } = {},
-): { first: number; last: number } {
-  const unlock = lock(file, o.lockWaitMs ?? LOCK_WAIT_MS);
+): Promise<{ first: number; last: number }> {
+  const unlock = await lock(file, o.lockWaitMs ?? LOCK_WAIT_MS);
   try {
     const existing = existsSync(file) ? readFileSync(file) : new Uint8Array();
     const before = countRecords(existing, recordLength, file);

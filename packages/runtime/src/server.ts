@@ -88,6 +88,8 @@ export interface OperationCall {
   requiresSecondApproval?: boolean;
   /** Evidence shown on the approval screen (data only, never instructions). */
   evidence?: Record<string, unknown>;
+  /** Writes only: open no approval if the dry run fails (see GateCall.requireValidDryRun). */
+  requireValidDryRun?: boolean;
   /** Pseudonym session of the caller. Default: the environment's PII guard session of the principal. */
   pii?: PseudonymSession;
 }
@@ -125,6 +127,7 @@ export function createOperationRunner(o: {
           ? { requiresSecondApproval: call.requiresSecondApproval }
           : {}),
         ...(isWrite && call.evidence ? { evidence: call.evidence } : {}),
+        ...(isWrite && call.requireValidDryRun ? { requireValidDryRun: true } : {}),
       },
       makeTarget(call.op, adapter, { principal: call.principal.id }),
     );

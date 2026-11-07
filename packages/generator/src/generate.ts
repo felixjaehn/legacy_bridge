@@ -36,6 +36,8 @@ export interface GenerateResult {
   removed: string[];
   written: string[];
   kept: string[];
+  /** Adapter settings passed in `adapter` that the existing bridge.config.json overrides (top-level keys). */
+  ignoredAdapter: string[];
 }
 
 const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
@@ -164,6 +166,38 @@ ${dataCategories(ir)}`;
 
 const FORMATS: readonly string[] = ['odata', 'soap', 'rfc', 'copybook'];
 
+export interface EffectiveAdapter {
+  /** The adapter settings `generate` uses: the existing bridge.config.json if there is one, else the given ones. */
+  adapter: Record<string, unknown>;
+  /** bridge.config.json exists (human-owned, never overwritten). */
+  existing: boolean;
+  /** Given settings that differ from the existing config and are therefore not used (top-level keys). */
+  ignored: string[];
+  configFile: string;
+}
+
+/**
+ * Adapter settings for a generated server directory. The human-owned bridge.config.json wins over flags; every flag
+ * it overrides is listed, so the CLI can say so instead of dropping it silently. Throws if flags add batch-input
+ * settings the existing config lacks (the append tool would silently not appear).
+ */
+export function effectiveAdapter(
+  dir: string,
+  given: Record<string, unknown> = {},
+  cwd = process.cwd(),
+): EffectiveAdapter {
+  const configFile = join(dir, 'bridge.config.json');
+  if (!existsSync(configFile)) return { adapter: given, existing: false, ignored: [], configFile };
+  const existing =
+    (JSON.parse(readFileSync(configFile, 'utf8')) as { adapter?: Record<string, unknown> }).adapter ?? {};
+  if (given.batchInput && !existing.batchInput)
+    throw new Error(
+      `${relative(cwd, configFile)} already exists and is human-owned, so the batch-input settings were not applied. Add them as adapter.batchInput there (file, copybook relative to ${relative(cwd, dir) || '.'}) and run bridge generate again.`,
+    );
+  const ignored = Object.keys(given).filter((k) => JSON.stringify(given[k]) !== JSON.stringify(existing[k]));
+  return { adapter: existing, existing: true, ignored, configFile };
+}
+
 /** Rewrites the derived files (README, contract tests) after a human confirmed operations. */
 export function renderDerived(dir: string, ir: BridgeIR): void {
   const format = (FORMATS.includes(ir.system.kind) ? ir.system.kind : 'odata') as Format;
@@ -178,15 +212,7 @@ export function generate(file: string, o: GenerateOptions = {}): GenerateResult 
   const first = describeFile(file, { cwd, ...(o.systemId ? { systemId: o.systemId } : {}) });
   const dir = join(o.outDir ?? join(cwd, 'generated'), first.ir.system.id);
   // Adapter settings can extend the description (e.g. a copybook's batchInput): the human-owned config wins.
-  const cfgFile = join(dir, 'bridge.config.json');
-  const existingAdapter = existsSync(cfgFile)
-    ? ((JSON.parse(readFileSync(cfgFile, 'utf8')) as { adapter?: Record<string, unknown> }).adapter ?? {})
-    : undefined;
-  if (existingAdapter && o.adapter?.batchInput && !existingAdapter.batchInput)
-    throw new Error(
-      `${relative(cwd, cfgFile)} already exists and is human-owned, so the batch-input settings were not applied. Add them as adapter.batchInput there (file, copybook relative to ${relative(cwd, dir) || '.'}) and run bridge generate again.`,
-    );
-  const adapterConfig = existingAdapter ?? o.adapter ?? {};
+  const { adapter: adapterConfig, ignored: ignoredAdapter } = effectiveAdapter(dir, o.adapter, cwd);
   const described = Object.keys(adapterConfig).length
     ? describeFile(file, {
         cwd,
@@ -272,5 +298,5 @@ export function generate(file: string, o: GenerateOptions = {}): GenerateResult 
     });
   }
 
-  return { dir, format, ir, added, removed, written, kept };
+  return { dir, format, ir, added, removed, written, kept, ignoredAdapter };
 }

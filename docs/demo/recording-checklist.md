@@ -81,8 +81,9 @@ the tokens come from environment variables. Never commit a token.
 ## Fallback shot list
 
 If live recording fails, build the video from the screenshots. Run `pnpm demo:screens` locally first; it writes
-these files to `docs/demo/screens/` and a `report.md` with the HTTP status and console errors per page. If bob gets
-no reveal button, the files after 07 are numbered one lower.
+these files to `docs/demo/screens/` and a `report.md` with the HTTP status and console errors per page. The script has
+not run end to end yet (headless Chrome aborts in the build sandbox), so check `report.md` and every listed file
+before the recording day. If bob gets no reveal button, the files after 07 are numbered one lower.
 
 | Scene | Screenshots                                                                                                                                                                                                                                                 |
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

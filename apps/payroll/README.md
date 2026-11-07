@@ -49,18 +49,22 @@ batch-input file configured in `bridge.config.json` (`mocks/cobol-batch/data/PAY
 Rejected before any approval, with a plain-English error and recorded in the audit log:
 
 - bank change: verification of payee `NO_MATCH` (the payee's bank says the holder does not own the IBAN), a
-  malformed IBAN or BIC, the IBAN already on record, an employee who left, an effective date in the past;
-- salary change: the same employee twice, both or neither of amount and percent, an employee who left, a salary
-  equal to the current one or outside PIC S9(7)V99, mixed currencies.
+  malformed IBAN or BIC, the IBAN already on record, an employee who left, an effective date in the past, change
+  records that fail the dry run of the batch-input write (no approval is opened);
+- salary change: the same employee twice, both or neither of amount and percent, an employee who left, a percent
+  that leaves the salary unchanged, a salary outside PIC S9(7)V99, mixed currencies.
 
 Shown as traffic lights to the approver, with a table of one row per employee (old and new values masked, revealable
 with a recorded reveal):
 
 - verification of payee `MATCH` (green), `CLOSE_MATCH` with the name the bank has on record as a placeholder, or
   `NOT_POSSIBLE` (bank does not take part): the last two need a second, different approver;
+- an account holder who is neither the employee nor the holder on record (amber, even with `MATCH`): second
+  approver, who should confirm the account with the employee in writing;
 - a master record changed within `recentChangeDays` (30) days: second approver;
 - a salary change above `salaryPercentLimit` (10 %) for one employee, or a total monthly change above
   `salaryTotalDeltaLimit` (2000.00) for the request: second approver;
+- a new salary amount equal to the current salary (amber);
 - employees on leave (amber), the effective date, the dry run of the batch-input write.
 
 All limits are in `bridge.config.json`, not in code.
@@ -99,8 +103,10 @@ a different person, and above the limits two different approvers.
   another session blocks the call.
 - A new IBAN or name the user types into the chat is seen by the model in the chat itself. The app never echoes it
   back and records only placeholders or keyed fingerprints, but it cannot take it out of the conversation.
-- With an absolute new salary the agent is not told the percentage (that would reveal the old salary); with a
-  percent it is told the percent it sent.
+- With an absolute new salary the agent is told no percentage, no limit verdict, no approver count and no
+  placeholder of the new amount (each would reveal something about the old salary); the approver sees them. With a
+  percent it is told the percent it sent and the verdicts. One signal remains: after the first approval, "Still
+  waiting" shows that a second approver was needed. Each such probe needs a human decision and is on the record.
 - The salary limits apply per request. Splitting one raise into several requests stays below them unless an
   aggregation over requests is added; every request is still approved by a different person and on the record.
 - The GnuCOBOL batch program `mocks/cobol-batch/cobol/PAYUPD.cbl` that would apply the change records is written but
