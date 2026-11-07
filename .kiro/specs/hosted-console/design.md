@@ -4,7 +4,7 @@
 
 ```
 browser ──▶ bridge web --console <root>   (one Hono app, 127.0.0.1 only)
-             ├─ /projects, /projects/new, /projects/:id, /:id/data-map, /:id/host, /:id/audit, /:id/approve/:a
+             ├─ /projects, /projects/new, /projects/:id, /:id/flow(.json), /:id/data-map, /:id/host, /:id/audit, /:id/approve/:a
              │     packages/web/src/server/console.tsx (pages + routes), projects.ts (project folders), upload.ts
              └─ /mcp/:id  ──▶ HostRegistry (packages/runtime/src/host.ts)
                                └─ createHttpFetch(host/origin ▶ bearer for bridge:project:<id> ▶ MCP handler)
@@ -89,6 +89,44 @@ objects the endpoint uses.
 Plain English with the next step, e.g. "The file is larger than 2048 KiB. Upload a smaller description.",
 "A bearer token for audience bridge:project:inforecord is required.", "The MCP endpoint for this project is not
 running. Start it on the project's Host page.".
+
+## Build flow view
+
+`/projects/:id/flow` (`FlowPage` in `console.tsx`, model in `flow.ts`) answers "what did Legacy Bridge do with my
+file?" in one screen. `readFlow(store, project, {running, startedAt, path})` reads only existing state: the stored
+description (`legacy/<file>`), `ir.json` (counts, SHA-256 of the file as IR hash), the data map (`buildDataMap` with
+the Cedar probe), the policy files and permits (`probePermits` for read, write/critical, `revealSensitive`), the
+host registry, the kill switch file and the project's Audit log (read-only: `token-issued` count, `time-to-mcp`,
+intent/outcome pair of the first successful call, chain status). It never creates state, so auditors can open it.
+
+`flowStages(state)` (pure) derives the status per stage:
+
+| Stage                 | done when                         | otherwise                                        |
+| --------------------- | --------------------------------- | ------------------------------------------------ |
+| Interface description | the project exists                | -                                                |
+| Parsed into Bridge IR | the IR has operations             | needs a human                                    |
+| Operations classified | no operation is `unknown`         | needs a human (unknown counts as critical)       |
+| Data understood       | no inferred field awaits a person | needs a human (treated as at least personal)     |
+| Guarded by policy     | at least one Cedar policy file    | needs a human (default deny: every call refused) |
+| MCP tools generated   | at least one tool                 | needs a human                                    |
+| Hosted endpoint       | running and a token was issued    | needs a human (running, no token) / not started  |
+| First audited call    | `time-to-mcp` recorded            | waiting (endpoint running) / not started         |
+
+Rendering: an `<ol id="flow">` of stage cards in a CSS grid (`auto-fit, minmax(16rem, 1fr)`: four per row on a
+wide screen, one column below 48rem, arrows between cards are decorative pseudo-elements). The status is a text
+badge; the coloured top border only repeats it. The cards use ui-kit tokens only, so both modes keep their
+contrast.
+
+Script (`/assets/flow.js`, served from our origin, CSP unchanged): with `data-animate="yes"` (set by `?from=upload`)
+and no `prefers-reduced-motion`, the script adds `flow-animate` and reveals one card every 300 ms; the hiding CSS
+only applies under `flow-animate`, so without the script nothing is hidden, and a reduced-motion media query
+cancels it. With `data-poll="yes"` (some stage not done) it fetches `flow.json` every 3 s, updates `data-status`
+and the badge, announces changes in a polite live region, and stops when all stages are done, after 30 minutes or
+on the first error. A visible "Refresh" link works without JavaScript.
+
+`flowStatusJson(state)`: `{project, done, total, stages:[{id, status, text}], counts:{operations,
+unconfirmedOperations, unconfirmedFields, tokens}, running, writesKilled, timeToMcpSeconds}`. Same session check and
+404 as the page; no personal values, principals, tool or field names.
 
 ## Local now, hosted later
 

@@ -109,6 +109,8 @@ export function Layout(props: {
   user?: DemoUser | undefined;
   csrf?: string;
   brand?: string;
+  /** Extra scripts from our own origin (progressive enhancement only). */
+  scripts?: string[];
   children?: Child;
 }) {
   const roles = props.user?.roles ?? [];
@@ -120,6 +122,9 @@ export function Layout(props: {
         <title>{props.title} · Legacy Bridge</title>
         <link rel="stylesheet" href="/assets/app.css" />
         <script src="/assets/approve.js" defer></script>
+        {(props.scripts ?? []).map((src) => (
+          <script src={src} defer></script>
+        ))}
       </head>
       <body>
         <header class="site">

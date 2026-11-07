@@ -3,6 +3,7 @@
  * issue a token, call a read tool with the MCP SDK v2 client over HTTP against the in-process SAP mock, and
  * check the project's audit log. Plus upload validation, tokens, roles, CSRF/origin and accessibility.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -119,7 +120,7 @@ async function hostedProject(o: { maxUploadBytes?: number } = {}) {
   const bob = await login(c.app, 'bob');
   const res = await upload(c.app, bob, 'inforecord.edmx', INFORECORD);
   expect(res.status, await res.clone().text()).toBe(303);
-  expect(res.headers.get('location')).toBe('/projects/inforecord');
+  expect(res.headers.get('location')).toBe('/projects/inforecord/flow?from=upload');
   const started = await post(c.app, bob, '/projects/inforecord/host/start');
   expect(started.status, await started.clone().text()).toBe(200);
   return { ...c, bob };
@@ -464,6 +465,177 @@ describe('console: hosted MCP endpoint', () => {
   });
 });
 
+/** Status of one build flow stage as rendered on the page. */
+const stageStatus = (html: string, id: string) =>
+  new RegExp(`data-stage="${id}" data-status="([a-z-]+)"`).exec(html)?.[1];
+
+const flowJson = async (app: App, who: Who | undefined, id = 'inforecord') => {
+  const res = await app.request(`${BASE}/projects/${id}/flow.json`, {
+    headers: who ? { cookie: who.cookie } : {},
+  });
+  return { status: res.status, raw: await res.text() };
+};
+
+describe('console: build flow (hosted-console Req 8)', () => {
+  it('upload redirects to the flow, which shows eight stages from the real project state', async () => {
+    const { app, root } = consoleApp();
+    const bob = await login(app, 'bob');
+    const res = await upload(app, bob, 'inforecord.edmx', INFORECORD);
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('/projects/inforecord/flow?from=upload');
+
+    const { status, html } = await getPage(app, bob, '/projects/inforecord/flow?from=upload');
+    expect(status).toBe(200);
+    expect(html).toMatch(/<ol class="flow" id="flow"[^>]*data-animate="yes"/);
+    expect(html).toContain('data-poll="yes"');
+    expect(html).toContain('src="/assets/flow.js"');
+    expect(html.match(/<li class="flow-stage"/g)).toHaveLength(8);
+    expect(html).toContain('Step 8 of 8');
+    // Before any confirmation: described, parsed and classified (inferred), but the data still needs a human.
+    expect(stageStatus(html, 'description')).toBe('done');
+    expect(stageStatus(html, 'ir')).toBe('done');
+    expect(stageStatus(html, 'classified')).toBe('done');
+    expect(stageStatus(html, 'data')).toBe('needs-human');
+    expect(stageStatus(html, 'policy')).toBe('done');
+    expect(stageStatus(html, 'tools')).toBe('done');
+    expect(stageStatus(html, 'endpoint')).toBe('not-started');
+    expect(stageStatus(html, 'first-call')).toBe('not-started');
+    expect(html).toContain('needs a human');
+    expect(html).toContain('not started');
+    // Real artifacts.
+    const ir = readIr(root);
+    expect(html).toContain('inforecord.edmx');
+    expect(html).toContain('OData $metadata');
+    expect(html).toContain(`${INFORECORD.byteLength.toLocaleString('en-US')} bytes`);
+    const irHash = createHash('sha256')
+      .update(readFileSync(join(root, 'projects', 'inforecord', 'generated', 'inforecord', 'ir.json')))
+      .digest('hex');
+    expect(html).toContain(irHash);
+    expect(html).toContain(`Confirmed by a person</dt><dd>0 of ${ir.operations.length}</dd>`);
+    expect(html).toContain('inforecord.cedar');
+    expect(html).toContain('Every write waits for a second person');
+    expect(html).toContain(LIST_TOOL);
+    expect(html).toContain('/mcp/inforecord');
+    for (const href of [
+      '/projects/inforecord/data-map',
+      '/projects/inforecord/host',
+      '/projects/inforecord#ops-heading',
+    ])
+      expect(html).toContain(`href="${href}"`);
+    expect(html).toContain('aria-current="page"><strong>Build flow</strong>');
+    // Without ?from=upload nothing animates.
+    expect((await getPage(app, bob, '/projects/inforecord/flow')).html).toContain('data-animate="no"');
+
+    const list = await getPage(app, bob, '/projects');
+    expect(list.html).toContain('Upload an interface description. Get a guarded, audited MCP endpoint.');
+    expect(list.html).toContain('data-flow-done="5"');
+    expect(list.html).toContain('5 of 8 stages done');
+  });
+
+  it('stages follow confirmations, start, token and the first audited call; flow.json turns the last one done', async () => {
+    const { app, root } = consoleApp();
+    const bob = await login(app, 'bob');
+    await upload(app, bob, 'inforecord.edmx', INFORECORD);
+    for (const op of readIr(root).operations) {
+      const cls = op.toolName.includes('_list_') || op.toolName.includes('_get_') ? 'read' : 'write';
+      expect((await post(app, bob, '/projects/inforecord/confirm', { id: op.id, classification: cls })).status).toBe(
+        200,
+      );
+    }
+    let page = (await getPage(app, bob, '/projects/inforecord/flow')).html;
+    expect(stageStatus(page, 'classified')).toBe('done');
+    const n = readIr(root).operations.length;
+    expect(page).toContain(`Confirmed by a person</dt><dd>${n} of ${n}</dd>`);
+
+    expect((await post(app, bob, '/projects/inforecord/host/start')).status).toBe(200);
+    page = (await getPage(app, bob, '/projects/inforecord/flow')).html;
+    expect(stageStatus(page, 'endpoint')).toBe('needs-human');
+    expect(stageStatus(page, 'first-call')).toBe('waiting');
+    expect(page).toContain('Waiting for the first call');
+    let j = JSON.parse((await flowJson(app, bob)).raw);
+    expect(j.stages.find((x: { id: string }) => x.id === 'first-call').status).toBe('waiting');
+    expect(j.timeToMcpSeconds).toBeNull();
+
+    const alice = await login(app, 'alice');
+    const token = await issueToken(app, alice, ['inforecord-readers']);
+    j = JSON.parse((await flowJson(app, alice)).raw);
+    expect(j.stages.find((x: { id: string }) => x.id === 'endpoint').status).toBe('done');
+    expect(j.counts.tokens).toBe(1);
+
+    const client = await mcp(app, token);
+    const r = await client.callTool({ name: LIST_TOOL, arguments: { pageSize: 2, bridge_intent: 'First call.' } });
+    expect(r.isError ?? false, text(r)).toBe(false);
+
+    // The page keeps polling: the last stage is done without a reload.
+    j = JSON.parse((await flowJson(app, alice)).raw);
+    expect(j.stages.find((x: { id: string }) => x.id === 'first-call')).toEqual({
+      id: 'first-call',
+      status: 'done',
+      text: 'done',
+    });
+    const event = projectBook(root)
+      .entries()
+      .find((e) => e.data?.type === 'time-to-mcp')!;
+    expect(j.timeToMcpSeconds).toBe(event.data!.seconds);
+
+    page = (await getPage(app, alice, '/projects/inforecord/flow')).html;
+    expect(stageStatus(page, 'first-call')).toBe('done');
+    expect(page).toContain(`time-to-MCP: ${Number(event.data!.seconds).toFixed(1)} s`);
+    const outcome = projectBook(root)
+      .entries()
+      .find((e) => e.kind === 'outcome' && e.tool === LIST_TOOL)!;
+    expect(page).toContain(outcome.correlationId);
+    expect(page).toContain('inforecord-readers-read');
+    expect(page).toMatch(/intact, \d+ entries/);
+    expect(checkHtml(page)).toEqual([]);
+  });
+
+  it('flow.json needs a session, carries statuses and counts only, and unknown projects get the usual 404', async () => {
+    const { app, bob } = await hostedProject();
+    const token = await issueToken(app, bob, ['inforecord-readers']);
+    const client = await mcp(app, token);
+    await client.callTool({ name: LIST_TOOL, arguments: { pageSize: 5 } });
+
+    expect((await flowJson(app, undefined)).status).toBe(401);
+    const erin = await login(app, 'erin');
+    const { status, raw } = await flowJson(app, erin);
+    expect(status).toBe(200);
+    const j = JSON.parse(raw);
+    expect(Object.keys(j).sort()).toEqual(
+      ['counts', 'done', 'project', 'running', 'stages', 'timeToMcpSeconds', 'total', 'writesKilled'].sort(),
+    );
+    expect(j.total).toBe(8);
+    for (const s of j.stages) expect(Object.keys(s).sort()).toEqual(['id', 'status', 'text']);
+    // No people, no field names, no legacy values, no token.
+    for (const leak of [SEED_USER, 'bob', 'alice', 'CreatedByUser', token, LIST_TOOL, 'inforecord.edmx'])
+      expect(raw, leak).not.toContain(leak);
+
+    const missing = await getPage(app, bob, '/projects/nothing/flow');
+    const other = await getPage(app, bob, '/projects/nothing');
+    expect(missing.status).toBe(404);
+    expect(missing.html).toBe(other.html);
+    expect((await flowJson(app, bob, 'nothing')).status).toBe(404);
+    expect((await flowJson(app, bob, '..%2Fx')).status).toBe(404);
+    const redirect = await app.request(`${BASE}/projects/inforecord/flow`);
+    expect(redirect.status).toBe(303);
+  });
+
+  it('serves the flow script and styles: works without JS, respects reduced motion', async () => {
+    const { app } = setup({});
+    const js = await app.request(`${BASE}/assets/flow.js`);
+    expect(js.status).toBe(200);
+    const body = await js.text();
+    expect(body).toContain('prefers-reduced-motion: reduce');
+    expect(body).toContain("getAttribute('data-api')");
+    const css = await (await app.request(`${BASE}/assets/app.css`)).text();
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*ol\.flow\.flow-animate \.flow-stage \{ opacity:1/,
+    );
+    // Hidden only once the script runs: without it the stages are plain visible list items.
+    expect(css).not.toMatch(/^\.flow-stage \{[^}]*opacity:0/m);
+  });
+});
+
 describe('console: web security and accessibility', () => {
   it('every POST needs the session CSRF token and the same origin', async () => {
     const { app, bob, hosts } = await hostedProject();
@@ -507,6 +679,9 @@ describe('console: web security and accessibility', () => {
       [bob, '/projects'],
       [bob, '/projects/new'],
       [bob, '/projects/inforecord'],
+      [bob, '/projects/inforecord/flow'],
+      [bob, '/projects/inforecord/flow?from=upload'],
+      [erin, '/projects/inforecord/flow'],
       [bob, '/projects/inforecord/data-map'],
       [bob, '/projects/inforecord/host'],
       [erin, '/projects/inforecord/audit'],

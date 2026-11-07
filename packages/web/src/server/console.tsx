@@ -42,10 +42,23 @@ import {
 import { Badge, Button, Table, TrafficLight } from '@legacy-bridge/ui-kit';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import type { Child } from 'hono/jsx';
 import type { JSX } from 'hono/jsx/jsx-runtime';
 import { IrSummary, Message, OperationRow, StopwatchView, stopwatchFor, type Stopwatch } from './assistant.tsx';
 import { buildCases, chainStatus, readChain, type AuditCase, type ChainStatus } from './audit.ts';
 import { ChainBanner } from './audit-pages.tsx';
+import {
+  STATUS_TEXT,
+  flowStages,
+  flowStatusJson,
+  readFlow,
+  stagesDone,
+  type FlowStage,
+  type FlowState,
+  type FlowStatus,
+  type StageId,
+  STAGE_IDS,
+} from './flow.ts';
 import { correctionsFromForm, decideApproval } from './decide.ts';
 import { ApprovalPage, Layout, NotFoundPage } from './pages.tsx';
 import { ConsoleError, ProjectStore, type ProjectRecord } from './projects.ts';
@@ -108,9 +121,10 @@ export function clientConfig(id: string, url: string): string {
   );
 }
 
-function ProjectNav(props: { id: string; current: 'overview' | 'data-map' | 'host' | 'audit' }) {
+function ProjectNav(props: { id: string; current: 'overview' | 'flow' | 'data-map' | 'host' | 'audit' }) {
   const items: Array<[typeof props.current, string, string]> = [
     ['overview', `/projects/${props.id}`, 'Overview'],
+    ['flow', `/projects/${props.id}/flow`, 'Build flow'],
     ['data-map', `/projects/${props.id}/data-map`, 'Data map'],
     ['host', `/projects/${props.id}/host`, 'Host'],
     ['audit', `/projects/${props.id}/audit`, 'Audit'],
@@ -138,12 +152,17 @@ export interface ProjectSummary {
   unconfirmedFields: number;
   running: boolean;
   sw: Stopwatch;
+  /** Build flow stages done (of `total`). */
+  flow: { done: number; total: number };
 }
 
 export function ProjectsPage(props: { user: DemoUser; csrf: string; projects: ProjectSummary[] }) {
   return (
     <Layout title="Projects" user={props.user} csrf={props.csrf} brand={BRAND}>
       <h1>Projects</h1>
+      <p class="lead">
+        <strong>Upload an interface description. Get a guarded, audited MCP endpoint.</strong>
+      </p>
       <p>
         One project per legacy system. Upload its description, confirm what the generator could not decide, then host a
         guarded MCP endpoint. Every call passes the Gatekeeper, the PII guard and the audit log.
@@ -167,6 +186,7 @@ export function ProjectsPage(props: { user: DemoUser; csrf: string; projects: Pr
             'Operations',
             'Unconfirmed operations',
             'Unconfirmed fields',
+            'Build flow',
             'Endpoint',
             'time-to-MCP',
           ]}
@@ -185,6 +205,12 @@ export function ProjectsPage(props: { user: DemoUser; csrf: string; projects: Pr
               </td>
               <td>
                 <Badge tone={x.unconfirmedFields ? 'warn' : 'ok'}>{x.unconfirmedFields}</Badge>
+              </td>
+              <td data-flow-done={String(x.flow.done)}>
+                <a href={`/projects/${x.project.id}/flow`}>
+                  {x.flow.done} of {x.flow.total} stages done
+                  <span class="visually-hidden"> for {x.project.name}</span>
+                </a>
               </td>
               <td data-endpoint={x.running ? 'running' : 'stopped'}>
                 <TrafficLight status={x.running ? 'green' : 'amber'} label={x.running ? 'running' : 'stopped'} />
@@ -612,6 +638,309 @@ export function ProjectAuditPage(props: {
   );
 }
 
+const STATUS_TONE: Record<FlowStatus, 'ok' | 'warn' | 'neutral'> = {
+  done: 'ok',
+  'needs-human': 'warn',
+  waiting: 'neutral',
+  'not-started': 'neutral',
+};
+
+const listOr = (xs: string[], none: string) => (xs.length ? xs.join(', ') : none);
+
+/** One stage card: title, status as text, what Legacy Bridge did there, the real artifact and where it is handled. */
+function StageCard(props: {
+  n: number;
+  stage: FlowStage;
+  title: string;
+  did: string;
+  link: { href: string; label: string };
+  children?: Child;
+}) {
+  const { stage } = props;
+  return (
+    <li
+      class="flow-stage"
+      id={`stage-${stage.id}`}
+      data-stage={stage.id}
+      data-status={stage.status}
+      data-title={props.title}
+    >
+      <h2>
+        <span class="flow-step">Step {props.n} of 8</span>
+        {props.title}
+      </h2>
+      <p class="flow-status">
+        Status:{' '}
+        <span class={`ui-badge ui-badge-${STATUS_TONE[stage.status]}`} data-flow-status>
+          {STATUS_TEXT[stage.status]}
+        </span>
+      </p>
+      <p class="flow-did">{props.did}</p>
+      {props.children}
+      <p>
+        <a href={props.link.href}>{props.link.label}</a>
+      </p>
+    </li>
+  );
+}
+
+export function FlowPage(props: { user: DemoUser; csrf: string; flow: FlowState; animate: boolean }) {
+  const f = props.flow;
+  const id = f.project.id;
+  const stages = flowStages(f);
+  const by = Object.fromEntries(stages.map((x) => [x.id, x])) as Record<StageId, FlowStage>;
+  const done = stagesDone(stages);
+  const base = `/projects/${id}`;
+  const isAuditor = props.user.roles.includes('auditor');
+  const call = f.firstCall.call;
+  return (
+    <Layout
+      title={`Build flow · ${f.project.name}`}
+      user={props.user}
+      csrf={props.csrf}
+      brand={BRAND}
+      scripts={['/assets/flow.js']}
+    >
+      <ProjectNav id={id} current="flow" />
+      <h1>Build flow: {f.project.name}</h1>
+      <p>
+        How Legacy Bridge turned <code>{f.description.file}</code> into a guarded, audited MCP endpoint, from the upload
+        to the first audited call. Every status below is read from the project folder and its Audit log.
+      </p>
+      <div class="flow-head">
+        <p id="flow-done">
+          {done} of {stages.length} stages done
+        </p>
+        <p>
+          <a href={`${base}/flow`}>Refresh</a>
+        </p>
+      </div>
+      <p id="flow-live" class="visually-hidden" role="status" aria-live="polite"></p>
+      <ol
+        class="flow"
+        id="flow"
+        aria-label="Build flow stages"
+        data-animate={props.animate ? 'yes' : 'no'}
+        data-poll={done < stages.length ? 'yes' : 'no'}
+        data-api={`${base}/flow.json`}
+      >
+        <StageCard
+          n={1}
+          stage={by.description}
+          title="Interface description"
+          did="Stored the file as data: it is parsed, never run, and the upload is on the record."
+          link={{ href: base, label: 'Open the overview' }}
+        >
+          <dl>
+            <dt>File</dt>
+            <dd>
+              <code>{f.description.file}</code>
+            </dd>
+            <dt>Kind</dt>
+            <dd>{f.description.kind}</dd>
+            <dt>Size</dt>
+            <dd>{f.description.bytes.toLocaleString('en-US')} bytes</dd>
+            <dt>Uploaded</dt>
+            <dd>
+              by {f.description.by} at {f.description.at} UTC
+            </dd>
+          </dl>
+        </StageCard>
+        <StageCard
+          n={2}
+          stage={by.ir}
+          title="Parsed into Bridge IR"
+          did="Parsed the description into the Bridge IR, the one model every adapter and tool is built from."
+          link={{ href: `${base}#ir-summary`, label: 'See the IR summary' }}
+        >
+          <dl>
+            <dt>Entities</dt>
+            <dd>{f.ir.entities}</dd>
+            <dt>Operations</dt>
+            <dd>{f.ir.operations}</dd>
+            <dt>Fields</dt>
+            <dd>{f.ir.fields}</dd>
+            <dt>IR hash</dt>
+            <dd>
+              <code title={f.ir.irHash}>{f.ir.irHash.slice(0, 16)}…</code>
+            </dd>
+          </dl>
+        </StageCard>
+        <StageCard
+          n={3}
+          stage={by.classified}
+          title="Operations classified"
+          did="Proposed read, write or critical for every operation. An operation nobody could classify counts as critical until a person confirms it."
+          link={{ href: `${base}#ops-heading`, label: 'Review the operations' }}
+        >
+          <dl>
+            <dt>Read</dt>
+            <dd>{f.classified.read}</dd>
+            <dt>Write</dt>
+            <dd>{f.classified.write}</dd>
+            <dt>Critical</dt>
+            <dd>{f.classified.critical}</dd>
+            <dt>Unconfirmed</dt>
+            <dd>
+              {f.classified.unconfirmed}
+              {f.classified.unconfirmed ? ' (critical until confirmed)' : ''}
+            </dd>
+            <dt>Confirmed by a person</dt>
+            <dd>
+              {f.classified.confirmed} of {f.ir.operations}
+            </dd>
+          </dl>
+        </StageCard>
+        <StageCard
+          n={4}
+          stage={by.data}
+          title="Data understood"
+          did="Tagged every field with a data category. Personal fields reach the agent only as placeholders."
+          link={{ href: `${base}/data-map`, label: 'Open the data map' }}
+        >
+          <dl>
+            <dt>Categories</dt>
+            <dd>{listOr(f.data.categories, 'none')}</dd>
+            <dt>Sensitive fields</dt>
+            <dd>
+              {f.data.sensitiveFields} in {f.data.toolsWithSensitive} tool(s)
+            </dd>
+            <dt>Unconfirmed fields</dt>
+            <dd>
+              {f.data.unconfirmedFields}
+              {f.data.unconfirmedFields ? ' (treated as at least personal)' : ''}
+            </dd>
+          </dl>
+        </StageCard>
+        <StageCard
+          n={5}
+          stage={by.policy}
+          title="Guarded by policy"
+          did="Default deny: only what a Cedar policy permits is allowed. Every write waits for a second person."
+          link={{ href: `${base}/data-map`, label: 'See who is permitted what' }}
+        >
+          <dl>
+            <dt>Policy files</dt>
+            <dd>{f.policy.files.length ? f.policy.files.join(', ') : 'none, so every call is denied'}</dd>
+            <dt>May read</dt>
+            <dd>{listOr(f.policy.mayRead, 'nobody')}</dd>
+            <dt>May request writes</dt>
+            <dd>{listOr(f.policy.mayWrite, 'nobody')}</dd>
+            <dt>Approves writes</dt>
+            <dd>an approver who is not the requester</dd>
+            <dt>Clear values for</dt>
+            <dd>{listOr(f.policy.mayReadClear, 'nobody (placeholders only)')}</dd>
+            <dt>May reveal on approval</dt>
+            <dd>{listOr(f.policy.mayReveal, 'nobody')}</dd>
+          </dl>
+        </StageCard>
+        <StageCard
+          n={6}
+          stage={by.tools}
+          title="MCP tools generated"
+          did="Generated one typed MCP tool per operation, each wrapped by the Gatekeeper, the PII guard and the Audit log."
+          link={{ href: `${base}/host#client-heading`, label: 'Get the client configuration' }}
+        >
+          <ul>
+            {f.tools.map((t) => (
+              <li>
+                <code>{t.name}</code>{' '}
+                <Badge tone={t.classification === 'read' ? 'ok' : t.classification === 'write' ? 'warn' : 'bad'}>
+                  {t.classification}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </StageCard>
+        <StageCard
+          n={7}
+          stage={by.endpoint}
+          title="Hosted endpoint"
+          did="Hosts the endpoint with its own audience and personal tokens. The kill switch blocks all writes at once."
+          link={{ href: `${base}/host`, label: 'Open the Host page' }}
+        >
+          <dl>
+            <dt>Endpoint</dt>
+            <dd>
+              <code>{f.endpoint.path}</code>{' '}
+              <TrafficLight
+                status={f.endpoint.running ? 'green' : 'amber'}
+                label={f.endpoint.running ? 'running' : 'stopped'}
+              />
+            </dd>
+            {f.endpoint.startedAt ? (
+              <>
+                <dt>Since</dt>
+                <dd>{f.endpoint.startedAt} UTC</dd>
+              </>
+            ) : (
+              ''
+            )}
+            <dt>Tokens issued</dt>
+            <dd>{f.endpoint.tokens}</dd>
+            <dt>Kill switch</dt>
+            <dd>{f.endpoint.writesKilled ? 'all writes blocked' : 'writes allowed, each one approved'}</dd>
+          </dl>
+        </StageCard>
+        <StageCard
+          n={8}
+          stage={by['first-call']}
+          title="First audited call"
+          did="Recorded intent and outcome of the first call in the hash-chained Audit log and stopped the stopwatch."
+          link={
+            isAuditor
+              ? { href: `${base}/audit`, label: 'Open the Audit log' }
+              : { href: `${base}/host`, label: 'See the stopwatch on the Host page' }
+          }
+        >
+          <p id="flow-seconds">
+            {f.firstCall.sw.seconds !== undefined
+              ? `time-to-MCP: ${f.firstCall.sw.seconds.toFixed(1)} s from upload to the first audited call.`
+              : f.endpoint.running
+                ? 'Waiting for the first call. This stage updates by itself.'
+                : 'Start the endpoint and make the first call.'}
+          </p>
+          {call ? (
+            <dl>
+              <dt>Tool</dt>
+              <dd>
+                <code>{call.tool}</code>
+              </dd>
+              <dt>Intent</dt>
+              <dd>{call.intentAt ? `${call.intentAt} UTC` : 'not found'}</dd>
+              <dt>Outcome</dt>
+              <dd>
+                {call.outcomeStatus} at {call.outcomeAt} UTC
+              </dd>
+              <dt>Policy</dt>
+              <dd>{listOr(call.policies, '-')}</dd>
+              <dt>Correlation id</dt>
+              <dd>
+                <code>{call.correlationId}</code>
+              </dd>
+            </dl>
+          ) : (
+            ''
+          )}
+          <dl>
+            <dt>Chain</dt>
+            <dd>
+              <TrafficLight
+                status={f.firstCall.chain.light}
+                label={
+                  f.firstCall.chain.ok
+                    ? `intact, ${f.firstCall.chain.entries} entries${f.firstCall.chain.open ? `, ${f.firstCall.chain.open} without outcome yet` : ''}`
+                    : 'broken: open the Audit log'
+                }
+              />
+            </dd>
+          </dl>
+        </StageCard>
+      </ol>
+    </Layout>
+  );
+}
+
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** Adds the console routes. The MCP route itself (`/mcp/*`) is mounted by createApprovalApp before its middleware. */
@@ -642,6 +971,11 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
   };
 
   const sw = (id: string, ir: BridgeIR) => stopwatchFor(AuditLog.open(store.bookDir(id), { readOnly: true }), ir);
+
+  const flowOf = (p: ProjectRecord) => {
+    const hosted = d.hosts.get(p.id);
+    return readFlow(store, p, { running: !!hosted, startedAt: hosted?.startedAt, path: d.hosts.pathFor(p.id) });
+  };
 
   const notFound = (c: Context, s: Signed, id: string) =>
     d.page(
@@ -758,6 +1092,7 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
             unconfirmedFields: fieldReviewRows(ir, undefined).filter((r) => r.needsReview).length,
             running: d.hosts.isRunning(p.id),
             sw: sw(p.id, ir),
+            flow: { done: stagesDone(flowStages(flowOf(p))), total: STAGE_IDS.length },
           },
         ];
       } catch {
@@ -809,7 +1144,7 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
           { isRunning: (id) => d.hosts.isRunning(id) },
         );
         envs.delete(project.id);
-        return c.redirect(`/projects/${project.id}`, 303);
+        return c.redirect(`/projects/${project.id}/flow?from=upload`, 303);
       } catch (e) {
         if (e instanceof ConsoleError) return newPage(c, s, e.message, e.status);
         throw e;
@@ -821,6 +1156,29 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
     const g = guard(c, c.req.param('id'));
     if ('res' in g) return g.res;
     return projectPage(c, g.s, g.p);
+  });
+
+  app.get('/projects/:id/flow', (c) => {
+    const g = guard(c, c.req.param('id'));
+    if ('res' in g) return g.res;
+    return d.page(
+      c,
+      <FlowPage
+        user={g.s.user}
+        csrf={g.s.session.csrf}
+        flow={flowOf(g.p)}
+        animate={c.req.query('from') === 'upload'}
+      />,
+    );
+  });
+
+  // Polled by the build flow page: statuses and counts only, same session check and same 404 as the page.
+  app.get('/projects/:id/flow.json', (c) => {
+    const s = d.signedIn(c);
+    if (!s) return c.json({ error: 'Sign in first, then reload the page.' }, 401);
+    const p = store.get(c.req.param('id'));
+    if (!p) return c.json({ error: `No project "${c.req.param('id')}". Open /projects and pick one.` }, 404);
+    return c.json(flowStatusJson(flowOf(p)));
   });
 
   app.post('/projects/:id/confirm', async (c) => {

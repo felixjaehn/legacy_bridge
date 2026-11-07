@@ -6,7 +6,7 @@ import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { html } from 'hono/html';
 import type { JSX } from 'hono/jsx/jsx-runtime';
-import { APP_CSS, APPROVE_JS } from './assets.ts';
+import { APP_CSS, APPROVE_JS, FLOW_JS } from './assets.ts';
 import { mountAssistant, type AssistantOptions } from './assistant.tsx';
 import { mountConsole, type ConsoleOptions } from './console.tsx';
 import { AuditCasePage, AuditHomePage, AuditLinePage } from './audit-pages.tsx';
@@ -144,6 +144,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
 
   app.get('/assets/app.css', (c) => c.body(APP_CSS, 200, { 'content-type': 'text/css; charset=utf-8' }));
   app.get('/assets/approve.js', (c) => c.body(APPROVE_JS, 200, { 'content-type': 'text/javascript; charset=utf-8' }));
+  app.get('/assets/flow.js', (c) => c.body(FLOW_JS, 200, { 'content-type': 'text/javascript; charset=utf-8' }));
 
   app.get('/', (c) => c.redirect(o.console ? '/projects' : '/approvals', 303));
 

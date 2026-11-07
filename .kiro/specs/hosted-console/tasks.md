@@ -17,3 +17,9 @@
   - _Requirements: 7.2_
 - [x] 6. Docs: `docs/hosted-console.md`, README section, threat model rows, KIRO_LOG row
   - _Requirements: all_
+- [x] 7. Build flow view: failing tests first (`packages/web/test/flow.test.ts` statuses and polling answer,
+      `console.test.ts` redirect, eight stages from real state before confirmations, after start, after the first
+      audited call, `flow.json` session and no personal values, 404, accessibility), then `flow.ts`, `FlowPage`,
+      routes `/projects/:id/flow` and `/projects/:id/flow.json`, `/assets/flow.js`, progress column on `/projects`,
+      docs
+  - _Requirements: 8_

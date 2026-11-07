@@ -23,7 +23,8 @@ approvers, `alice` is a requester, `erin` is an auditor.
 1. **New project** (`/projects/new`, requester or approver): upload e.g. `legacy/inforecord.edmx`. Optional fields:
    project id (`inforecord`), target base URL (`http://localhost:4710`, the SAP mock via
    `node --import tsx mocks/sap-mock/src/main.ts`) and service path (`/sap/opu/odata/sap/API_INFORECORD_PROCESS_SRV`).
-   The upload is recorded (`description-uploaded`) and generated in process; the time-to-MCP stopwatch starts.
+   The upload is recorded (`description-uploaded`) and generated in process; the time-to-MCP stopwatch starts. The
+   console then opens the **build flow** of the project (see below).
 2. **Overview** (`/projects/<id>`): IR summary, each operation with its effective class, and every field that needs a
    human. Approvers confirm classifications and field meanings; each confirmation is an Audit log event ("agent
    proposed X, human set Y").
@@ -36,6 +37,34 @@ approvers, `alice` is a requester, `erin` is an auditor.
 5. **Approvals**: a write over the endpoint returns a link to `/projects/<id>/approve/<approval>`; an approver who is
    not the requester decides there, then the agent repeats the call with `bridge_approval_id`.
 6. **Audit** (`/projects/<id>/audit`, auditors): chain status and cases of the project's own book.
+
+## Build flow
+
+`/projects/<id>/flow` (every signed-in console user) shows in one screen how the uploaded file became a guarded,
+audited MCP endpoint. Eight stage cards, left to right and wrapping (one column on narrow screens):
+
+1. **Interface description**: file name, kind (OData $metadata, WSDL, RFC signature, COBOL copybook), size,
+   uploaded by and at.
+2. **Parsed into Bridge IR**: entity, operation and field counts, SHA-256 of `ir.json`.
+3. **Operations classified**: read / write / critical counts, how many a person confirmed, unconfirmed operations
+   (critical until confirmed).
+4. **Data understood**: data categories, sensitive fields, fields still waiting for a person.
+5. **Guarded by policy**: Cedar policy files (default deny), who may read, who may request writes, that an approver
+   who is not the requester decides, who gets clear values and who may reveal on the approval screen.
+6. **MCP tools generated**: every tool with its class.
+7. **Hosted endpoint**: `/mcp/<id>` running or stopped, number of tokens issued, kill switch state.
+8. **First audited call**: the time-to-MCP value, the intent and outcome entries of that call (correlation id,
+   policy) and the chain status.
+
+Each card prints its status as text (done, needs a human, waiting, not started), one sentence of what Legacy Bridge
+did there (for example "Every write waits for a second person") and a link to the page where it is handled. All of
+it is read from the project folder and its Audit log; nothing is simulated.
+
+After an upload the page opens with `?from=upload` and the cards appear one after another (300 ms each), unless the
+browser prefers reduced motion. Without JavaScript all cards are visible and "Refresh" reloads. While a stage is
+open the page polls `/projects/<id>/flow.json` every 3 seconds (statuses and counts only, same session), so during
+the demo the last card turns done the moment the first audited call lands. `/projects` shows `n of 8 stages done`
+per project.
 
 Client configuration (Kiro: `.kiro/settings/mcp.json`; set `BRIDGE_TOKEN_INFORECORD` in your environment):
 
@@ -81,7 +110,12 @@ Tests: `packages/web/test/console.test.ts` (end to end with the MCP SDK v2 clien
 SAP mock, upload validation, tokens, roles, CSRF/origin, kill switch, approvals, accessibility) and
 `packages/runtime/test/host.test.ts` (routing, audiences, host/origin, stop, fail-closed events).
 
-## Open source now, hosted offering later
+## Hosted service (roadmap)
+
+The idea behind the console: we offer the open-source skeleton as a hosted service. A customer uploads an interface
+description and gets a guarded, audited MCP endpoint for it, which we operate; the build flow is the screen that
+shows what happened to their file. **Today this runs locally on 127.0.0.1 only.** There is no hosted service, no
+public endpoint and no tenant separation beyond one folder per project.
 
 The open-source core is everything in this repository: generator, runtime, Gatekeeper, PII guard, Audit log
 and this console for one machine. A hosted offering would run the same project model per tenant and add what a

@@ -86,3 +86,27 @@ hosted SaaS offering is a roadmap item (see `design.md`, "Local now, hosted late
 1. EVERY POST SHALL require a signed-in session, the same origin and the session's CSRF token.
 2. THE console SHALL listen on 127.0.0.1 only; `bridge web` SHALL not offer an option to bind other addresses.
 3. EVERY new page SHALL pass the static accessibility checker (`checkHtml`) without findings.
+
+## Requirement 8 – Build flow view
+
+The build flow shows, for the demo and for the hosted-service pitch, how a guarded MCP endpoint is built from an
+uploaded interface description, stage by stage, from real project state.
+
+1. THE console SHALL offer `/projects/<id>/flow` to every signed-in console user who may view the project, with the
+   same 404 answer as the other project pages for unknown projects.
+2. THE page SHALL show eight stages in an ordered list (`<ol>`), each with its status as text (done, needs a human,
+   waiting, not started), the real artifact, one plain-English sentence of what Legacy Bridge did there and a link
+   to the page where the stage is handled: (1) interface description, (2) parsed into Bridge IR, (3) operations
+   classified, (4) data understood, (5) guarded by policy, (6) MCP tools generated, (7) hosted endpoint, (8) first
+   audited call.
+3. EVERY status SHALL be derived from the project folder and its Audit log; THE page SHALL NOT show simulated
+   progress.
+4. WHEN an upload succeeds THE console SHALL redirect to `/projects/<id>/flow?from=upload`; WHEN the page is opened
+   with `from=upload` AND the browser does not prefer reduced motion THE stages SHALL appear one after another
+   (about 300 ms each). Without JavaScript or with reduced motion all stages SHALL be visible at once.
+5. WHILE a stage is not done THE page SHALL poll `/projects/<id>/flow.json` every few seconds and update the
+   statuses in place, so the last stage turns done after the first audited call without a reload. `flow.json`
+   SHALL need a signed-in session and SHALL carry statuses and counts only (no names, field paths, principals,
+   tool names or values from the legacy system).
+6. THE project list SHALL show the number of stages done per project (`n of 8 stages done`).
+7. THE page SHALL pass the static accessibility checker; status is never shown by colour alone.
