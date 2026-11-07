@@ -29,9 +29,11 @@ describe('OData V2 – info records (golden)', () => {
     expect(ir.operations.map((o) => `${o.toolName}:${effectiveClassification(o)}`).sort()).toEqual([
       'inforecord_check_price_condition_validity:read',
       'inforecord_create_pur_info_recd_prcg_cndn_validity:write',
+      'inforecord_get_pur_info_recd_prcg_cndn_scale:read',
       'inforecord_get_pur_info_recd_prcg_cndn_validity:read',
       'inforecord_get_purchasing_info_record:read',
       'inforecord_get_purg_info_recd_org_plant_data:read',
+      'inforecord_list_pur_info_recd_prcg_cndn_scale:read',
       'inforecord_list_pur_info_recd_prcg_cndn_validity:read',
       'inforecord_list_purchasing_info_record:read',
       'inforecord_list_purg_info_recd_org_plant_data:read',

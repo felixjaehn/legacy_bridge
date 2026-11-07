@@ -64,11 +64,14 @@ ${org
   )
   .join('')}</table>
 <h2>Condition records – price history <span class="tag">(KONH / KONP, condition type PB00)</span></h2>
-<table><tr><th>KNUMH Condition record</th><th>DATAB Valid from</th><th>DATBI Valid to</th><th>KBETR Amount</th><th>KONWA</th><th>KPEIN per</th><th>KMEIN</th><th>ERNAM Created by</th></tr>
+<table><tr><th>KNUMH Condition record</th><th>DATAB Valid from</th><th>DATBI Valid to</th><th>KBETR Amount</th><th>KONWA</th><th>KPEIN per</th><th>KMEIN</th><th>ERNAM Created by</th><th>KONM Scale (from qty: amount)</th></tr>
 ${validities
   .map((v) => {
     const current = v.ConditionValidityStartDate <= today && v.ConditionValidityEndDate >= today;
-    return `<tr class="${current ? 'current' : ''}"><td>${esc(v.ConditionRecord)}</td><td>${esc(v.ConditionValidityStartDate)}</td><td>${esc(v.ConditionValidityEndDate)}</td><td class="num">${esc(Number(v.ConditionRateValue).toFixed(2))}</td><td>${esc(v.ConditionRateValueUnit)}</td><td class="num">${esc(v.ConditionQuantity)}</td><td>${esc(v.ConditionQuantityUnit)}</td><td>${esc(v.CreatedByUser)}</td></tr>`;
+    return `<tr class="${current ? 'current' : ''}"><td>${esc(v.ConditionRecord)}</td><td>${esc(v.ConditionValidityStartDate)}</td><td>${esc(v.ConditionValidityEndDate)}</td><td class="num">${esc(Number(v.ConditionRateValue).toFixed(2))}</td><td>${esc(v.ConditionRateValueUnit)}</td><td class="num">${esc(v.ConditionQuantity)}</td><td>${esc(v.ConditionQuantityUnit)}</td><td>${esc(v.CreatedByUser)}</td><td>${db
+      .scales(v.ConditionRecord)
+      .map((l) => `${esc(Number(l.ConditionScaleQuantity))}: ${esc(Number(l.ConditionRateValue).toFixed(2))}`)
+      .join(' · ')}</td></tr>`;
   })
   .join('')}</table>
 <p><a href="/ui">← all info records</a></p>`;

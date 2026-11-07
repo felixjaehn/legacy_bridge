@@ -52,6 +52,7 @@ describe('inforecord – contract', () => {
     'inforecord_list_purchasing_info_record',
     'inforecord_list_purg_info_recd_org_plant_data',
     'inforecord_list_pur_info_recd_prcg_cndn_validity',
+    'inforecord_list_pur_info_recd_prcg_cndn_scale',
   ];
 
   it.skipIf(!target.config.contract?.mock)('answers every list tool and reads the first row back by key', async () => {

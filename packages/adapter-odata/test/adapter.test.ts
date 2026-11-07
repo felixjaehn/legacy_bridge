@@ -49,7 +49,7 @@ describe('ODataAdapter.invoke – reads', () => {
     expect((p1.data as unknown[]).length).toBe(3);
     expect(p1.nextCursor).toBeTruthy();
     const p2 = await adapter.invoke(list, { pageSize: 3, cursor: p1.nextCursor }, ctx);
-    expect((p2.data as unknown[]).length).toBe(1);
+    expect((p2.data as unknown[]).length).toBe(2); // five seeded info records
     expect(p2.nextCursor).toBeUndefined();
   });
 
@@ -78,7 +78,7 @@ describe('ODataAdapter.invoke – reads', () => {
   it('sends the API key from the environment, never from config values', async () => {
     const { adapter } = setup('s3cret-key');
     const r = await adapter.invoke(op('inforecord_list_purchasing_info_record'), {}, ctx);
-    expect((r.data as unknown[]).length).toBe(4);
+    expect((r.data as unknown[]).length).toBe(5);
   });
 });
 

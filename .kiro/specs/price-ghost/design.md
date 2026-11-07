@@ -3,51 +3,71 @@
 ## Overview
 
 ```
-.eml ──ingest_price_mail──▶ MailStore (NECRO_HOME/price-ghost/mails, untrusted)
-                              │ sender checks (SPF / DKIM / supplier domain)
-agent ──propose_price_change──▶ checks (quotes, date, currency, supplier, deviation)
-                              │ reads via runtime runner → Gatekeeper → ODataAdapter → Ghost SAP
-                              ▼
-                    Gatekeeper: pending approval (dry run + checks + quotes as evidence)
-                              │ approval screen (packages/web): bob [+ carol above threshold]
-agent ──apply_price_change────▶ runner → Gatekeeper (approvedParams only) → OData create → new validity
+agent ──price_ghost_compare_prices──▶ local read (price-ghost) ─▶ runner reads: info records, org/plant, validities, scales
+                                                                  (Gatekeeper → ODataAdapter → Ghost SAP OData)
+
+agent ──price_ghost_propose_validity──▶ checks (date, org/plant, currency, deviation, scales)
+                                         │ runner → Gatekeeper: pending approval (CheckPriceConditionValidity dry run)
+                                         ▼ approval screen: bob [+ carol above threshold]
+agent ──price_ghost_apply_validity────▶ runner (approvedParams) → OData create → new validity, old one delimited
+
+agent ──price_ghost_propose_purchase_order──▶ pre-checks + server-computed scale prices
+                                         │ runner → Gatekeeper: pending approval, dry run = BAPI_PO_CREATE1 TESTRUN
+                                         │                     + BAPI_TRANSACTION_ROLLBACK (RFC adapter)
+                                         ▼ approval screen: bob
+agent ──price_ghost_commit_purchase_order──▶ runner (approvedParams) → BAPI_PO_CREATE1 → BAPI_TRANSACTION_COMMIT
+                                              → PO number in the outcome entry
 ```
 
 ## Components (`apps/price-ghost/src/`)
 
-| File        | Purpose                                                                                            |
-| ----------- | -------------------------------------------------------------------------------------------------- |
-| `mime.ts`   | RFC 5322 / MIME parser with node built-ins (mailparser is not installable offline)                 |
-| `checks.ts` | Pure checks: trusted Authentication-Results, SPF/DKIM/domain lights, lookalikes, quotes, deviation |
-| `mails.ts`  | `MailStore` (content-addressed ids, 0600 files) and `wrapUntrusted()`                              |
-| `config.ts` | Loads `necro.config.json`, Price Ghost policies, supplier master, target IR                        |
-| `server.ts` | `createPriceGhostServerFactory()` and `createPriceGhost()`                                         |
-| `demo.ts`   | `startDemo()` – Ghost SAP, approval screen, MCP over HTTP                                          |
-| `main.ts`   | stdio entry point for MCP clients                                                                  |
+| File         | Purpose                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------- |
+| `pricing.ts` | Pure: validity in force on a date, scale price for a quantity, per-unit price, cheapest per currency    |
+| `checks.ts`  | Pure: valid-from date, deviation per unit with traffic light, two-decimals check, `ProposalRejected`    |
+| `config.ts`  | Loads `necro.config.json` (targets `generated/inforecord` and `generated/purchasing`), policies, limits |
+| `server.ts`  | `createPriceGhostServerFactory()` (tools) and `createPriceGhost()` (adapters, environment)              |
+| `demo.ts`    | `startDemo()` – Ghost SAP OData + RFC on one database, approval screen, MCP over HTTP                   |
+| `main.ts`    | stdio entry point for MCP clients                                                                       |
 
 ## Decisions
 
-- **Runtime runner.** `packages/runtime` now exports `createOperationRunner({ ir, adapter, env })`, the same path the
-  generated tools use (`Gatekeeper.execute` + `makeTarget`). Price Ghost uses it for reads and the write, so the
-  architecture test (only `makeTarget` touches the adapter) stays valid. `clientOf` is exported so app tools record
-  the agent the same way.
-- **Raw create tool hidden.** Price Ghost passes a read-only copy of the IR to `createNecroServerFactory`. The write
-  is requested by `propose_price_change` and executed by `apply_price_change` (separate tool instead of
-  `necro_approval_id`, so the agent cannot resend changed values; the Gatekeeper uses `approvedParams` anyway).
-- **Local tools are gated too.** `ingest_price_mail`, `read_price_mail` and `propose_price_change` run as `read`
-  actions on system `price-ghost` through `Gatekeeper.execute` with a local target. They are therefore subject to
-  Cedar (default deny, kill switch) and get intent + outcome entries. `eml` and `quotes` are redacted as personal.
-- **Hard rejections vs. traffic lights.** Value problems the agent can fix (quotes, date, currency, wrong supplier)
-  reject the proposal. Sender authenticity is a judgement for the human: red lights are shown and force a second
-  approver.
-- **Trusted Authentication-Results only.** The receiving server prepends its header; only the topmost header with our
-  authserv-id counts. Anything else may be forged by the sender.
-- **Deviation per unit.** `price / priceUnit` is compared, so "13.10 per 100" and "0.131 per 1" are equal.
-- **Deterministic tests.** `today` is injected (Ghost SAP and Price Ghost), tests run Ghost SAP in memory and the
+- **Two targets, one environment.** The OData adapter serves `generated/inforecord`, the RFC adapter
+  `generated/purchasing`; both are wrapped by one `NecroEnvironment` (Gatekeeper, Book of the Dead, PII guard) and
+  one runner each from `createOperationRunner`. The architecture test (only `makeTarget` touches adapters) stays
+  valid.
+- **Raw write tools hidden.** The base server gets a read-only copy of the info record IR. The purchasing IR is not
+  exposed as tools at all; `price_ghost_read_purchase_order` reads orders through the runner.
+- **Separate propose and execute tools.** The agent cannot resend changed values; execution passes `params: {}` and
+  the approval id, and the Gatekeeper uses `approvedParams`. An approval is bound to its tool and single use.
+- **Local tools are gated.** Compare and the two proposals run as `read` on system `price-ghost` through
+  `Gatekeeper.execute`, so Cedar (default deny, kill switch) applies and each gets intent + outcome. Every inner read
+  is a separate, audited runner call.
+- **Hard rejections vs. traffic lights.** Problems the agent can fix (date, currency, org/plant, plant of another
+  organization, no price, delivery date, mixed currencies) reject the proposal before an approval exists. Judgement
+  calls are lights for the approver (deviation, dropped scale lines, free texts).
+- **Scale price rule.** The scale line with the largest quantity not above the order quantity applies; below the
+  first line (or without lines) the base rate of the validity applies. Ghost SAP uses the same rule, so the price the
+  approver sees is the price the TESTRUN confirms. PBTs: result is always the base rate or one of the lines, the
+  selected line is monotone in the quantity.
+- **Server-computed prices on the order.** `NET_PRICE` and `PRICE_UNIT` are set by Price Ghost, so the approver
+  approves concrete prices; if prices change before the commit, Ghost SAP keeps the approved price and warns (W).
+- **TESTRUN with errors.** The Gatekeeper runs the dry run while it opens the approval, so an approval exists before
+  the TESTRUN result is known. Price Ghost pre-checks everything it needs for the price (so E messages are rare) and
+  leaves the rest (e.g. minimum order quantity) to Ghost SAP. On an E message the tool returns an error with the
+  messages ("TESTRUN FAILED", ask the approver to reject); the approval screen shows the messages in the dry-run
+  section and an amber "TESTRUN" check telling the approver to reject on type E. A real run after an approval still
+  fails in SAP and is recorded as an error outcome; nothing is committed.
+- **Scales are read-only.** The OData mock accepts a deep insert of scale lines with the validity, but the generated
+  create operation has no navigation field and the OData adapter sends only IR input fields. Supporting it would
+  need an adapter change, and splitting validity and scales into two approvals is not acceptable. The proposal shows
+  an amber check when the current price has scale lines.
+- **Free text is data.** Item short texts are cut to 40 characters (CHAR 40) without control characters; they are
+  parameters, never part of checks or the summary.
+- **Deterministic tests.** `today` is injected (Ghost SAP OData, RFC and Price Ghost), Ghost SAP runs in memory, the
   demo on port 0.
 
 ## Deviations from the plan
 
-- `mailparser` is not available offline: own parser in `src/mime.ts` (≈250 lines), covered by unit tests and PBT.
-- Approval screen: checks with `{id, label, status, reason}` are now rendered as traffic lights and quotes with the
-  value highlighted (`packages/web/src/server/pages.tsx`), still inside the untrusted block.
+- Scale writes are not supported (see above); scales are read and used for prices only.
+- No order-value threshold for a second approver on purchase orders yet (no requirement for it).

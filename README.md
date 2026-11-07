@@ -48,7 +48,7 @@ end today, with the exact commands that were run, is in [docs/mvp-status.md](doc
 - `packages/` – the skeleton (IR, Book of the Dead, Gatekeeper, PII Guard, runtime, generator, adapters, CLI, UI);
   how apps plug in: [docs/skeleton.md](docs/skeleton.md)
 - `apps/price-ghost` – purchasing over MCP: price validities, quantity scales, purchase orders with test run,
-  approval and commit (being reworked from the earlier mail-based version)
+  approval and commit (`pnpm demo:price-ghost`, see [apps/price-ghost/README.md](apps/price-ghost/README.md))
 - `apps/payroll-phantom` – payroll: master data changes (IBAN, salaries) with pseudonymised data and four-eyes
   approval (placeholder, built next)
 - `.kiro/` – specs, steering, hooks, agents and workflows used to build it

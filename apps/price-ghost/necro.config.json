@@ -1,12 +1,22 @@
 {
-  "target": "../../generated/inforecord",
-  "adapter": {
-    "baseUrl": "http://localhost:4710",
-    "servicePath": "/sap/opu/odata/sap/API_INFORECORD_PROCESS_SRV"
+  "targets": {
+    "inforecord": {
+      "dir": "../../generated/inforecord",
+      "adapter": {
+        "baseUrl": "http://localhost:4710",
+        "servicePath": "/sap/opu/odata/sap/API_INFORECORD_PROCESS_SRV"
+      }
+    },
+    "purchasing": {
+      "dir": "../../generated/purchasing",
+      "adapter": {
+        "transportModule": "@necro/ghost-sap/rfc",
+        "transportOptions": {}
+      }
+    }
   },
   "policies": ["policies/price-ghost.cedar"],
-  "suppliers": "data/suppliers.json",
   "deviationThreshold": 0.1,
-  "trustedAuthServId": "mx.necro-demo.example",
-  "validTo": "9999-12-31"
+  "validTo": "9999-12-31",
+  "maxOrderItems": 20
 }

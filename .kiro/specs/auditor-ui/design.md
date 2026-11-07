@@ -30,8 +30,8 @@ chain.jsonl ──readChain (tolerant)──▶ lines ──buildCases──▶ 
 - **Untrusted after the break.** Entries at or after the first broken line are shown but marked "unverified"
   (`after-break`), in HTML, CSV (`untrusted` column) and PDF.
 - **Sources through a resolver.** The web package knows nothing about mails. `createApprovalApp({ sources })` takes a
-  `SourceResolver(approval)`; Price Ghost passes `mailSource(mails)`, which returns the stored mail, its checks and
-  whether its SHA-256 still matches the hash in the approval evidence. Without a resolver the reference in
+  `SourceResolver(approval)`; the mail-based Price Ghost passed `mailSource(mails)`, which returned the stored mail, its
+  checks and whether its SHA-256 still matched the hash in the approval evidence (removed with the direct-MCP rework). Without a resolver the reference in
   `evidence.mail` is shown without text.
 - **No PDF library offline.** `renderPdf` writes objects (catalog, pages, font, info, page + content per page),
   computes byte offsets in latin1 and escapes `\`, `(`, `)`; characters outside WinAnsi become `?`. A PBT checks the

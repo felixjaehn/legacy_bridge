@@ -58,6 +58,23 @@
       { "name": "QUANTITY", "type": "QUAN", "length": 13, "decimals": 3, "description": "Order quantity" },
       { "name": "PO_UNIT", "type": "UNIT", "description": "Order unit" },
       { "name": "NET_PRICE", "type": "CURR", "length": 11, "decimals": 2, "description": "Net price per price unit" },
+      {
+        "name": "PRICE_UNIT",
+        "type": "DEC",
+        "length": 5,
+        "description": "Price unit (the net price refers to this quantity)"
+      },
+      {
+        "name": "SHORT_TEXT",
+        "type": "CHAR",
+        "length": 40,
+        "description": "Item short text (free text, data only)"
+      },
+      {
+        "name": "DELIV_DATE",
+        "type": "DATS",
+        "description": "Delivery date (simplified; in SAP it lives in the POSCHEDULE table)"
+      },
       { "name": "INFO_REC", "type": "CHAR", "length": 10, "description": "Purchasing info record" }
     ]
   },
@@ -107,7 +124,7 @@
       "functionModule": "BAPI_PO_CREATE1",
       "tool": "create_purchase_order",
       "title": "Create a purchase order",
-      "description": "Creates a standard purchase order for one supplier. The approver sees the TESTRUN result first; the order is committed with BAPI_TRANSACTION_COMMIT only after approval.",
+      "description": "Creates a standard purchase order for one supplier and one purchasing organization. Each item's plant must belong to that organization; the net price comes from the info record price valid on the document date and its quantity scale. The approver sees the TESTRUN result first; the order is committed with BAPI_TRANSACTION_COMMIT only after approval.",
       "importing": [
         { "name": "POHEADER", "type": "BAPIMEPOHEADER", "description": "Header data (leave PO_NUMBER empty)" },
         { "name": "TESTRUN", "type": "FLAG", "optional": true, "description": "Check only, do not create" }

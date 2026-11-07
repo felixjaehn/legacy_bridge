@@ -2,6 +2,8 @@
 <!--
   Self-authored OData V2 description of a purchasing info record service, modelled on the public shape of
   API_INFORECORD_PROCESS_SRV (entity and property names only). This is NOT SAP's original $metadata.
+  The quantity scale entity (A_PurInfoRecdPrcgCndnScale) and the organization/plant parameters of the check function
+  are invented for the Ghost SAP mock.
   Use scripts/fetch-sap-metadata.ts to download the original with your own API key (kept out of git).
 -->
 <edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx"
@@ -66,6 +68,21 @@
         <Property Name="ConditionQuantity" Type="Edm.Decimal" Precision="5" Scale="0" sap:label="Pricing Unit"/>
         <Property Name="ConditionQuantityUnit" Type="Edm.String" MaxLength="3" sap:label="Unit of Measure" sap:semantics="unit-of-measure"/>
         <Property Name="CreatedByUser" Type="Edm.String" MaxLength="12" sap:label="Created By" sap:creatable="false" sap:updatable="false"/>
+        <NavigationProperty Name="to_PurInfoRecdPrcgCndnScale" Relationship="API_INFORECORD_PROCESS_SRV.assoc_Validity_Scale" FromRole="FromRole_Validity" ToRole="ToRole_Scale"/>
+      </EntityType>
+
+      <!-- Self-authored: quantity scale lines of a price condition (created together with the validity, deep insert). -->
+      <EntityType Name="A_PurInfoRecdPrcgCndnScaleType" sap:label="Price Condition Scale" sap:content-version="1">
+        <Key>
+          <PropertyRef Name="ConditionRecord"/>
+          <PropertyRef Name="ConditionScaleLine"/>
+        </Key>
+        <Property Name="ConditionRecord" Type="Edm.String" Nullable="false" MaxLength="10" sap:label="Condition Record"/>
+        <Property Name="ConditionScaleLine" Type="Edm.String" Nullable="false" MaxLength="4" sap:label="Scale Line"/>
+        <Property Name="ConditionScaleQuantity" Type="Edm.Decimal" Precision="15" Scale="3" sap:unit="ConditionScaleQuantityUnit" sap:label="Scale Quantity"/>
+        <Property Name="ConditionScaleQuantityUnit" Type="Edm.String" MaxLength="3" sap:label="Scale Unit" sap:semantics="unit-of-measure"/>
+        <Property Name="ConditionRateValue" Type="Edm.Decimal" Precision="24" Scale="9" sap:unit="ConditionRateValueUnit" sap:label="Amount"/>
+        <Property Name="ConditionRateValueUnit" Type="Edm.String" MaxLength="5" sap:label="Currency" sap:semantics="currency-code"/>
       </EntityType>
 
       <Association Name="assoc_InfoRecord_OrgPlant" sap:content-version="1">
@@ -76,20 +93,31 @@
         <End Type="API_INFORECORD_PROCESS_SRV.A_PurgInfoRecdOrgPlantDataType" Multiplicity="1" Role="FromRole_OrgPlant"/>
         <End Type="API_INFORECORD_PROCESS_SRV.A_PurInfoRecdPrcgCndnValidityType" Multiplicity="*" Role="ToRole_Validity"/>
       </Association>
+      <Association Name="assoc_Validity_Scale" sap:content-version="1">
+        <End Type="API_INFORECORD_PROCESS_SRV.A_PurInfoRecdPrcgCndnValidityType" Multiplicity="1" Role="FromRole_Validity"/>
+        <End Type="API_INFORECORD_PROCESS_SRV.A_PurInfoRecdPrcgCndnScaleType" Multiplicity="*" Role="ToRole_Scale"/>
+      </Association>
 
       <EntityContainer Name="API_INFORECORD_PROCESS_SRV_Entities" m:IsDefaultEntityContainer="true" sap:supported-formats="atom json xlsx">
         <EntitySet Name="A_PurchasingInfoRecord" EntityType="API_INFORECORD_PROCESS_SRV.A_PurchasingInfoRecordType" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1"/>
         <EntitySet Name="A_PurgInfoRecdOrgPlantData" EntityType="API_INFORECORD_PROCESS_SRV.A_PurgInfoRecdOrgPlantDataType" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1"/>
         <EntitySet Name="A_PurInfoRecdPrcgCndnValidity" EntityType="API_INFORECORD_PROCESS_SRV.A_PurInfoRecdPrcgCndnValidityType" sap:updatable="false" sap:deletable="false" sap:content-version="1"/>
+        <EntitySet Name="A_PurInfoRecdPrcgCndnScale" EntityType="API_INFORECORD_PROCESS_SRV.A_PurInfoRecdPrcgCndnScaleType" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1"/>
         <AssociationSet Name="assoc_InfoRecord_OrgPlant" Association="API_INFORECORD_PROCESS_SRV.assoc_InfoRecord_OrgPlant" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1">
           <End EntitySet="A_PurchasingInfoRecord" Role="FromRole_InfoRecord"/>
           <End EntitySet="A_PurgInfoRecdOrgPlantData" Role="ToRole_OrgPlant"/>
+        </AssociationSet>
+        <AssociationSet Name="assoc_Validity_Scale" Association="API_INFORECORD_PROCESS_SRV.assoc_Validity_Scale" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1">
+          <End EntitySet="A_PurInfoRecdPrcgCndnValidity" Role="FromRole_Validity"/>
+          <End EntitySet="A_PurInfoRecdPrcgCndnScale" Role="ToRole_Scale"/>
         </AssociationSet>
         <FunctionImport Name="CheckPriceConditionValidity" ReturnType="API_INFORECORD_PROCESS_SRV.A_PurInfoRecdPrcgCndnValidityType" EntitySet="A_PurInfoRecdPrcgCndnValidity" m:HttpMethod="GET" sap:label="Dry run: check a new price validity">
           <Parameter Name="PurchasingInfoRecord" Type="Edm.String" Mode="In" MaxLength="10"/>
           <Parameter Name="ConditionValidityStartDate" Type="Edm.DateTime" Mode="In" Precision="0"/>
           <Parameter Name="ConditionRateValue" Type="Edm.Decimal" Mode="In" Precision="24" Scale="9"/>
           <Parameter Name="ConditionRateValueUnit" Type="Edm.String" Mode="In" MaxLength="5"/>
+          <Parameter Name="PurchasingOrganization" Type="Edm.String" Mode="In" MaxLength="4" Nullable="true"/>
+          <Parameter Name="Plant" Type="Edm.String" Mode="In" MaxLength="4" Nullable="true"/>
         </FunctionImport>
       </EntityContainer>
     </Schema>

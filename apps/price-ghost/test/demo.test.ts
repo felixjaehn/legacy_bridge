@@ -5,7 +5,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { SERVICE_PATH } from '@necro/ghost-sap';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startDemo, type Demo } from '../src/index.ts';
-import { LEGIT_PROPOSAL, TODAY, sample, structured, text } from './helpers.ts';
+import { ORDER, TODAY, structured, text } from './helpers.ts';
 
 let demo: Demo | undefined;
 let client: Client | undefined;
@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 describe('Price Ghost demo (real HTTP on free ports)', () => {
-  it('starts Ghost SAP, the approval screen and the MCP server; the flow works over the wire', async () => {
+  it('starts Ghost SAP, the approval screen and the MCP server; compare and PO proposal work over the wire', async () => {
     demo = await startDemo({
       home: mkdtempSync(join(tmpdir(), 'price-ghost-demo-')),
       ports: { sap: 0, web: 0, mcp: 0 },
@@ -35,16 +35,15 @@ describe('Price Ghost demo (real HTTP on free ports)', () => {
     );
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual(
-      expect.arrayContaining(['ingest_price_mail', 'read_price_mail', 'propose_price_change', 'apply_price_change']),
+      expect.arrayContaining(['price_ghost_compare_prices', 'price_ghost_propose_purchase_order']),
     );
-    const ing = await client.callTool({
-      name: 'ingest_price_mail',
-      arguments: { eml: sample('legit-price-increase.eml') },
-    });
-    const { mailId } = structured<{ mailId: string }>(ing);
-    const p = await client.callTool({ name: 'propose_price_change', arguments: { mailId, ...LEGIT_PROPOSAL } });
+    const cmp = await client.callTool({ name: 'price_ghost_compare_prices', arguments: { material: 'RM-1000' } });
+    expect(cmp.isError, text(cmp)).toBeFalsy();
+
+    const p = await client.callTool({ name: 'price_ghost_propose_purchase_order', arguments: ORDER });
     expect(p.isError, text(p)).toBeFalsy();
-    const { approvalUrl } = structured<{ approvalUrl: string }>(p);
+    const { approvalUrl, testRun } = structured<{ approvalUrl: string; testRun: string }>(p);
+    expect(testRun).toBe('ok');
     expect(approvalUrl.startsWith(`${demo.webUrl}/approve/`)).toBe(true);
     // the approval link points at the running approval screen
     const page = await fetch(approvalUrl, { redirect: 'manual' });

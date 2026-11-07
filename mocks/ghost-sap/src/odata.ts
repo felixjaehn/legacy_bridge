@@ -3,7 +3,16 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hono, type Context } from 'hono';
-import { GhostDb, ODataError, TABLES, type EntitySet, type Filter, type Validity } from './db.ts';
+import {
+  GhostDb,
+  ODataError,
+  TABLES,
+  type EntitySet,
+  type Filter,
+  type NewScaleLine,
+  type ScaleLine,
+  type Validity,
+} from './db.ts';
 import { renderInfoRecord, renderIndex } from './ui.ts';
 
 export const SERVICE = 'API_INFORECORD_PROCESS_SRV';
@@ -14,7 +23,10 @@ const TYPE_NAME: Record<EntitySet, string> = {
   A_PurchasingInfoRecord: 'A_PurchasingInfoRecordType',
   A_PurgInfoRecdOrgPlantData: 'A_PurgInfoRecdOrgPlantDataType',
   A_PurInfoRecdPrcgCndnValidity: 'A_PurInfoRecdPrcgCndnValidityType',
+  A_PurInfoRecdPrcgCndnScale: 'A_PurInfoRecdPrcgCndnScaleType',
 };
+const SCALE_NAV = 'to_PurInfoRecdPrcgCndnScale';
+const MAX_SCALE_LINES = 10;
 const DATE_FIELDS = new Set(['CreationDate', 'ConditionValidityEndDate', 'ConditionValidityStartDate']);
 const BOOL_FIELDS = new Set(['IsDeleted']);
 const DECIMAL_SCALE: Record<string, number> = {
@@ -25,6 +37,7 @@ const DECIMAL_SCALE: Record<string, number> = {
   StandardPurchaseOrderQuantity: 3,
   MaterialPlannedDeliveryDurn: 0,
   ConditionQuantity: 0,
+  ConditionScaleQuantity: 3,
 };
 
 export interface GhostOptions {
@@ -169,6 +182,48 @@ export function createGhostSap(o: GhostOptions) {
     };
   };
 
+  /** Scale lines of a deep insert (`to_PurInfoRecdPrcgCndnScale` as array or `{ results: [...] }`), checked. */
+  const normalizeScales = (
+    body: Record<string, unknown>,
+    v: Omit<Validity, 'ConditionRecord' | 'CreatedByUser'>,
+  ): NewScaleLine[] => {
+    const raw = body[SCALE_NAV];
+    if (raw === undefined || raw === null) return [];
+    const rows = Array.isArray(raw) ? raw : (raw as { results?: unknown }).results;
+    if (!Array.isArray(rows)) throw new ODataError(400, `${SCALE_NAV} must be a list of scale lines`, 'GHOST_SAP/110');
+    if (rows.length > MAX_SCALE_LINES)
+      throw new ODataError(400, `At most ${MAX_SCALE_LINES} scale lines are allowed`, 'GHOST_SAP/111');
+    let last = 0;
+    return rows.map((r, i) => {
+      const row = (r ?? {}) as Record<string, unknown>;
+      const qty = Number(row.ConditionScaleQuantity);
+      const rate = Number(row.ConditionRateValue);
+      const unit = String(row.ConditionScaleQuantityUnit ?? v.ConditionQuantityUnit);
+      const currency = String(row.ConditionRateValueUnit ?? v.ConditionRateValueUnit);
+      if (!(qty > 0) || !(rate > 0))
+        throw new ODataError(
+          400,
+          `Scale line ${i + 1}: quantity and amount must be greater than zero`,
+          'GHOST_SAP/112',
+        );
+      if (qty <= last)
+        throw new ODataError(400, `Scale line ${i + 1}: scale quantities must be ascending`, 'GHOST_SAP/113');
+      if (unit !== v.ConditionQuantityUnit || currency !== v.ConditionRateValueUnit)
+        throw new ODataError(
+          400,
+          `Scale line ${i + 1}: unit and currency must be ${v.ConditionQuantityUnit} and ${v.ConditionRateValueUnit} like the condition`,
+          'GHOST_SAP/114',
+        );
+      last = qty;
+      return {
+        ConditionScaleQuantity: qty.toFixed(3),
+        ConditionScaleQuantityUnit: unit,
+        ConditionRateValue: rate.toFixed(9),
+        ConditionRateValueUnit: currency,
+      };
+    });
+  };
+
   // API key like the sandbox (only for the OData service, not for the retro UI)
   app.use(`${SERVICE_PATH}/*`, async (c, next) => {
     if (o.apiKey && c.req.header('apikey') !== o.apiKey) {
@@ -214,13 +269,17 @@ export function createGhostSap(o: GhostOptions) {
         if (v === undefined) throw new ODataError(400, `Parameter ${k} is mandatory`, 'GHOST_SAP/021');
         return String(parseLiteral(v));
       };
+      const opt = (k: string) => {
+        const v = c.req.query(k);
+        return v === undefined || v === '' ? undefined : String(parseLiteral(v));
+      };
       const infoRecord = q('PurchasingInfoRecord');
-      const op = db.query('A_PurgInfoRecdOrgPlantData', [{ field: 'PurchasingInfoRecord', value: infoRecord }])
-        .rows[0] as { PurchasingOrganization: string; Plant: string } | undefined;
+      // Without organization and plant the first org/plant row of the info record is checked (older callers).
+      const first = db.orgPlants(infoRecord)[0];
       const v = {
         PurchasingInfoRecord: infoRecord,
-        PurchasingOrganization: op?.PurchasingOrganization ?? '',
-        Plant: op?.Plant ?? '',
+        PurchasingOrganization: opt('PurchasingOrganization') ?? first?.PurchasingOrganization ?? '',
+        Plant: opt('Plant') ?? first?.Plant ?? '',
         PurchasingInfoRecordCategory: '0',
         ConditionType: 'PB00',
         ConditionValidityStartDate: q('ConditionValidityStartDate'),
@@ -279,9 +338,20 @@ export function createGhostSap(o: GhostOptions) {
       const body = (await c.req.json()) as Record<string, unknown>;
       const v = normalizeValidity(body);
       check(v);
-      const row = db.createValidity(v, c.req.header('x-ghost-user') ?? 'NECRO_TECH', today());
+      const scales = normalizeScales(body, v);
+      const created = db.createValidity(v, c.req.header('x-ghost-user') ?? 'NECRO_TECH', today(), scales);
       const base = new URL(c.req.url).origin + SERVICE_PATH;
-      const entity = serialize('A_PurInfoRecdPrcgCndnValidity', row as unknown as Record<string, unknown>, base);
+      const entity = serialize(
+        'A_PurInfoRecdPrcgCndnValidity',
+        created.validity as unknown as Record<string, unknown>,
+        base,
+      );
+      // Deep insert answer: the created scale lines inline under the navigation property.
+      entity[SCALE_NAV] = {
+        results: created.scales.map((l: ScaleLine) =>
+          serialize('A_PurInfoRecdPrcgCndnScale', l as unknown as Record<string, unknown>, base),
+        ),
+      };
       c.header('location', (entity.__metadata as { uri: string }).uri);
       return c.json({ d: entity }, 201);
     } catch (e) {

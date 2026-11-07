@@ -1,12 +1,15 @@
 /**
  * Ghost SAP over RFC: an in-memory stand-in for an SAP system's purchasing BAPIs. Invented data, invented behaviour
  * modelled on SE37 signatures (BAPI_INFORECORD_GETLIST, BAPI_PO_GETDETAIL1, BAPI_PO_CREATE1 with TESTRUN and a
- * BAPIRET2 RETURN table). Writes are buffered per RFC session and only become visible after
- * BAPI_TRANSACTION_COMMIT in the same session; closing the session or BAPI_TRANSACTION_ROLLBACK discards them.
+ * BAPIRET2 RETURN table). Info records, price validities and quantity scales come from the same Ghost SAP database
+ * as the OData service, so a price posted over OData is the price a purchase order gets. Purchase orders are kept
+ * in memory. Writes are buffered per RFC session and only become visible after BAPI_TRANSACTION_COMMIT in the same
+ * session; closing the session or BAPI_TRANSACTION_ROLLBACK discards them.
  *
  * The transport shape matches `RfcTransport` in @necro/adapter-rfc structurally, so this mock needs no dependency
  * on the adapter. Not affiliated with SAP SE.
  */
+import { GhostDb, PLANT_ORG, type InfoRecord, type OrgPlant, type ScaleLine, type Validity } from './db.ts';
 
 export type RfcParams = Record<string, unknown>;
 
@@ -17,24 +20,6 @@ export interface GhostRfcConnection {
 
 export interface GhostRfcTransport {
   open(): Promise<GhostRfcConnection>;
-}
-
-export interface GhostInfoRecord {
-  INFO_REC: string;
-  VENDOR: string;
-  MATERIAL: string;
-  MAT_GRP: string;
-  SHORT_TEXT: string;
-  VEND_MAT: string;
-  CREATED_AT: string;
-  PURCH_ORG: string;
-  PLANT: string;
-  PUR_GROUP: string;
-  NET_PRICE: string;
-  CURRENCY: string;
-  PRICE_UNIT: string;
-  ORDERPR_UN: string;
-  PLND_DELRY: string;
 }
 
 export interface GhostPurchaseOrder {
@@ -51,7 +36,8 @@ export interface GhostRfcCall {
 
 export interface GhostRfc {
   transport: GhostRfcTransport;
-  infoRecords: GhostInfoRecord[];
+  /** Info records, org/plant data, validities and scales (shared with the OData service when passed in). */
+  db: GhostDb;
   /** Committed purchase orders by number. */
   purchaseOrders: Map<string, GhostPurchaseOrder>;
   calls: GhostRfcCall[];
@@ -80,64 +66,67 @@ const ret = (type: string, number: string, message: string, parameter = '', row 
 });
 
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v).trim());
+/** Initial ABAP values ('', '00000000', '0.00') count as "not given". */
+const given = (v: unknown) => {
+  const s = str(v);
+  return s !== '' && !/^0+$/.test(s) && !/^0*\.0*$/.test(s) ? s : '';
+};
+const dats = (iso: string) => iso.replace(/-/g, '');
+const iso = (d: string) => (/^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : d);
+const money = (n: number) => n.toFixed(2);
 
-function seedInfoRecords(): GhostInfoRecord[] {
-  const rows: Array<[string, string, string, string, string, string, string, string, string]> = [
-    // info record, supplier, material, group, text, supplier material, price, currency, price unit
-    ['5300000123', '17300001', 'RM-1000', 'METAL', 'Steel bracket 40 mm', 'LP-BR-40', '12.40', 'EUR', '100'],
-    ['5300000124', '17300001', 'RM-1001', 'METAL', 'Steel bracket 60 mm', 'LP-BR-60', '15.90', 'EUR', '100'],
-    ['5300000125', '17300002', 'RM-2000', 'PLASTIC', 'Lantern housing, black', 'HG-LH-01', '3.75', 'EUR', '1'],
-    ['5300000126', '17300003', 'RM-3000', 'ELEC', 'LED module warm white', 'WW-LED-3', '0.82', 'USD', '1'],
-  ];
-  return rows.map(([rec, sup, mat, grp, txt, smat, price, cur, unit]) => ({
-    INFO_REC: rec,
-    VENDOR: sup,
-    MATERIAL: mat,
-    MAT_GRP: grp,
-    SHORT_TEXT: txt,
-    VEND_MAT: smat,
-    CREATED_AT: '20250602',
-    PURCH_ORG: '1010',
-    PLANT: '1010',
-    PUR_GROUP: '001',
-    NET_PRICE: price,
-    CURRENCY: cur,
-    PRICE_UNIT: unit,
-    ORDERPR_UN: 'PC',
-    PLND_DELRY: '10',
-  }));
+const general = (r: InfoRecord) => ({
+  INFO_REC: r.PurchasingInfoRecord,
+  VENDOR: r.Supplier,
+  MATERIAL: r.Material,
+  MAT_GRP: r.MaterialGroup,
+  SHORT_TEXT: r.PurchasingInfoRecordDesc,
+  VEND_MAT: r.SupplierMaterialNumber,
+  CREATED_AT: dats(r.CreationDate),
+});
+const purchOrg = (o: OrgPlant) => ({
+  INFO_REC: o.PurchasingInfoRecord,
+  PURCH_ORG: o.PurchasingOrganization,
+  PLANT: o.Plant,
+  PUR_GROUP: o.PurchasingGroup,
+  NET_PRICE: money(Number(o.NetPriceAmount)),
+  CURRENCY: o.Currency,
+  PRICE_UNIT: o.MaterialPriceUnitQty,
+  ORDERPR_UN: o.PurchaseOrderPriceUnit,
+  PLND_DELRY: o.MaterialPlannedDeliveryDurn,
+});
+
+/** The PB00 validity in force on `date` (YYYY-MM-DD); the latest start wins. */
+function validOn(vs: Validity[], date: string): Validity | undefined {
+  return vs
+    .filter(
+      (v) => v.ConditionType === 'PB00' && v.ConditionValidityStartDate <= date && v.ConditionValidityEndDate >= date,
+    )
+    .sort((a, b) => b.ConditionValidityStartDate.localeCompare(a.ConditionValidityStartDate))[0];
 }
 
-const general = (r: GhostInfoRecord) => ({
-  INFO_REC: r.INFO_REC,
-  VENDOR: r.VENDOR,
-  MATERIAL: r.MATERIAL,
-  MAT_GRP: r.MAT_GRP,
-  SHORT_TEXT: r.SHORT_TEXT,
-  VEND_MAT: r.VEND_MAT,
-  CREATED_AT: r.CREATED_AT,
-});
-const purchOrg = (r: GhostInfoRecord) => ({
-  INFO_REC: r.INFO_REC,
-  PURCH_ORG: r.PURCH_ORG,
-  PLANT: r.PLANT,
-  PUR_GROUP: r.PUR_GROUP,
-  NET_PRICE: r.NET_PRICE,
-  CURRENCY: r.CURRENCY,
-  PRICE_UNIT: r.PRICE_UNIT,
-  ORDERPR_UN: r.ORDERPR_UN,
-  PLND_DELRY: r.PLND_DELRY,
-});
+/** Rate for an order quantity: the scale line with the largest quantity <= the order quantity, else the base rate. */
+function scaleRate(base: number, lines: ScaleLine[], qty: number): { rate: number; from?: number } {
+  let best: { rate: number; from?: number } = { rate: base };
+  for (const l of lines) {
+    const from = Number(l.ConditionScaleQuantity);
+    if (from <= qty && (best.from === undefined || from > best.from))
+      best = { rate: Number(l.ConditionRateValue), from };
+  }
+  return best;
+}
 
 export interface GhostRfcOptions {
   /** Document date used when POHEADER.DOC_DATE is empty (YYYYMMDD). */
   today?: () => string;
+  /** Ghost SAP database (shared with the OData service). Default: a fresh in-memory database with the seed. */
+  db?: GhostDb;
 }
 
 /** Creates an isolated Ghost SAP RFC system with invented info records and one committed purchase order. */
 export function createGhostRfc(opts: GhostRfcOptions = {}): GhostRfc {
   const today = opts.today ?? (() => new Date().toISOString().slice(0, 10).replace(/-/g, ''));
-  const infoRecords = seedInfoRecords();
+  const db = opts.db ?? new GhostDb(':memory:');
   const purchaseOrders = new Map<string, GhostPurchaseOrder>();
   purchaseOrders.set('4500000001', {
     header: {
@@ -157,7 +146,10 @@ export function createGhostRfc(opts: GhostRfcOptions = {}): GhostRfc {
         PLANT: '1010',
         QUANTITY: '500.000',
         PO_UNIT: 'PC',
-        NET_PRICE: '12.40',
+        NET_PRICE: '12.00',
+        PRICE_UNIT: '100',
+        SHORT_TEXT: 'Steel bracket 40 mm',
+        DELIV_DATE: '20261113',
         INFO_REC: '5300000123',
       },
     ],
@@ -169,13 +161,23 @@ export function createGhostRfc(opts: GhostRfcOptions = {}): GhostRfc {
   function getList(p: RfcParams): RfcParams {
     const f = { VENDOR: str(p.VENDOR), MATERIAL: str(p.MATERIAL), PURCH_ORG: str(p.PURCH_ORG), PLANT: str(p.PLANT) };
     const max = Number(p.MAX_ROWS ?? 0) || Infinity;
-    const hits = infoRecords
-      .filter((r) => (Object.keys(f) as Array<keyof typeof f>).every((k) => !f[k] || r[k] === f[k]))
+    const records = db
+      .infoRecords()
+      .filter((r) => (!f.VENDOR || r.Supplier === f.VENDOR) && (!f.MATERIAL || r.Material === f.MATERIAL))
+      .map((r) => ({
+        r,
+        orgs: db
+          .orgPlants(r.PurchasingInfoRecord)
+          .filter(
+            (o) => (!f.PURCH_ORG || o.PurchasingOrganization === f.PURCH_ORG) && (!f.PLANT || o.Plant === f.PLANT),
+          ),
+      }))
+      .filter((x) => x.orgs.length)
       .slice(0, max);
     return {
-      INFORECORD_GENERAL: hits.map(general),
-      INFORECORD_PURCHORG: hits.map(purchOrg),
-      RETURN: hits.length ? [] : [ret('I', '001', 'No info records match the selection.')],
+      INFORECORD_GENERAL: records.map((x) => general(x.r)),
+      INFORECORD_PURCHORG: records.flatMap((x) => x.orgs.map(purchOrg)),
+      RETURN: records.length ? [] : [ret('I', '001', 'No info records match the selection.')],
     };
   }
 
@@ -191,67 +193,162 @@ export function createGhostRfc(opts: GhostRfcOptions = {}): GhostRfc {
     return { POHEADER: { ...po.header }, POITEM: po.items.map((i) => ({ ...i })), RETURN: [] };
   }
 
-  /** Checks a new order; returns errors (BAPIRET2 type E) and the completed items. */
+  /**
+   * Checks a new order like ME21N would: supplier, purchasing organization, plant of each item assigned to that
+   * organization, an info record with a price valid on the document date for supplier + material + org + plant,
+   * minimum order quantity, one currency. Determines the net price from the quantity scale. Returns all messages
+   * (E for problems, W/S otherwise) and the completed order.
+   */
   function check(p: RfcParams): {
-    errors: Bapiret2[];
+    messages: Bapiret2[];
     header: Record<string, unknown>;
     items: Array<Record<string, unknown>>;
   } {
-    const errors: Bapiret2[] = [];
+    const messages: Bapiret2[] = [];
     const h = (p.POHEADER ?? {}) as Record<string, unknown>;
     const vendor = str(h.VENDOR);
     const org = str(h.PURCH_ORG);
+    const docDate = given(h.DOC_DATE) || today();
+    const date = iso(docDate);
     if (str(h.PO_NUMBER))
-      errors.push(ret('E', '010', 'Leave PO_NUMBER empty; the system assigns the number.', 'POHEADER', 0, 'PO_NUMBER'));
-    if (!infoRecords.some((r) => r.VENDOR === vendor))
-      errors.push(
+      messages.push(
+        ret('E', '010', 'Leave PO_NUMBER empty; the system assigns the number.', 'POHEADER', 0, 'PO_NUMBER'),
+      );
+    const records = db.infoRecords().filter((r) => r.Supplier === vendor);
+    if (!records.length)
+      messages.push(
         ret('E', '011', `Supplier ${vendor || '(empty)'} is not known in purchasing.`, 'POHEADER', 0, 'VENDOR'),
       );
-    if (!org) errors.push(ret('E', '012', 'Purchasing organization is missing.', 'POHEADER', 0, 'PURCH_ORG'));
+    if (!org) messages.push(ret('E', '012', 'Purchasing organization is missing.', 'POHEADER', 0, 'PURCH_ORG'));
+    else if (!Object.values(PLANT_ORG).includes(org))
+      messages.push(ret('E', '020', `Purchasing organization ${org} does not exist.`, 'POHEADER', 0, 'PURCH_ORG'));
     const rows = Array.isArray(p.POITEM) ? (p.POITEM as Array<Record<string, unknown>>) : [];
-    if (!rows.length) errors.push(ret('E', '013', 'The order has no items. Add at least one row to POITEM.', 'POITEM'));
+    if (!rows.length)
+      messages.push(ret('E', '013', 'The order has no items. Add at least one row to POITEM.', 'POITEM'));
+    const currencies = new Set<string>();
     const items = rows.map((row, i) => {
       const n = i + 1;
+      const itemNo = given(row.PO_ITEM) || String(n * 10).padStart(5, '0');
+      const label = `Item ${Number(itemNo)}`;
       const material = str(row.MATERIAL);
-      const plant = str(row.PLANT) || '1010';
-      const rec = infoRecords.find(
-        (r) => r.VENDOR === vendor && r.MATERIAL === material && (!org || r.PURCH_ORG === org),
-      );
-      if (!rec)
-        errors.push(
-          ret(
-            'E',
-            '014',
-            `Item ${n}: no info record for material ${material || '(empty)'} and supplier ${vendor || '(empty)'}.`,
-            'POITEM',
-            n,
-            'MATERIAL',
-          ),
-        );
+      const plant = str(row.PLANT);
       const qty = Number(str(row.QUANTITY) || '0');
-      if (!(qty > 0))
-        errors.push(ret('E', '015', `Item ${n}: quantity must be greater than zero.`, 'POITEM', n, 'QUANTITY'));
-      const price = Number(str(row.NET_PRICE) || '0');
+      const e = (num: string, msg: string, field: string) => messages.push(ret('E', num, msg, 'POITEM', n, field));
+      if (!plant) e('021', `${label}: the plant is missing.`, 'PLANT');
+      else if (org && PLANT_ORG[plant] !== org)
+        e(
+          '022',
+          PLANT_ORG[plant]
+            ? `${label}: plant ${plant} belongs to purchasing organization ${PLANT_ORG[plant]}, not ${org}.`
+            : `${label}: plant ${plant} does not exist.`,
+          'PLANT',
+        );
+      if (!(qty > 0)) e('015', `${label}: quantity must be greater than zero.`, 'QUANTITY');
+      const rec = records.find((r) => r.Material === material);
+      const op = rec && plant ? db.orgPlant(rec.PurchasingInfoRecord, org, plant) : undefined;
+      let validity: Validity | undefined;
+      if (!rec)
+        e(
+          '014',
+          `${label}: no info record for material ${material || '(empty)'} and supplier ${vendor || '(empty)'}.`,
+          'MATERIAL',
+        );
+      else if (plant && org && !op && PLANT_ORG[plant] === org)
+        e(
+          '023',
+          `${label}: info record ${rec.PurchasingInfoRecord} has no data for purchasing organization ${org} and plant ${plant}.`,
+          'PLANT',
+        );
+      else if (op) {
+        validity = validOn(
+          db.validities(rec.PurchasingInfoRecord).filter((v) => v.PurchasingOrganization === org && v.Plant === plant),
+          date,
+        );
+        if (!validity)
+          e('024', `${label}: info record ${rec.PurchasingInfoRecord} has no price valid on ${date}.`, 'MATERIAL');
+        if (qty > 0 && qty < Number(op.MinimumPurchaseOrderQuantity))
+          e(
+            '025',
+            `${label}: quantity ${qty} is below the minimum order quantity ${Number(op.MinimumPurchaseOrderQuantity)} ${op.PurchaseOrderPriceUnit} of info record ${rec.PurchasingInfoRecord}.`,
+            'QUANTITY',
+          );
+      }
+      const delivery = given(row.DELIV_DATE);
+      if (delivery && delivery < docDate)
+        e('026', `${label}: the delivery date ${iso(delivery)} is before the document date ${date}.`, 'DELIV_DATE');
+
+      let netPrice = Number(given(row.NET_PRICE) || '0');
+      let priceUnit = Number(given(row.PRICE_UNIT) || '0');
+      if (validity) {
+        currencies.add(validity.ConditionRateValueUnit);
+        const unit = Number(validity.ConditionQuantity) || 1;
+        const s = scaleRate(Number(validity.ConditionRateValue), db.scales(validity.ConditionRecord), qty);
+        const scaleText =
+          s.from !== undefined ? ` from the scale (${s.from} ${validity.ConditionQuantityUnit} and more)` : '';
+        if (
+          netPrice > 0 &&
+          (Math.abs(netPrice / (priceUnit || unit) - s.rate / unit) > 1e-9 || (priceUnit && priceUnit !== unit))
+        )
+          messages.push(
+            ret(
+              'W',
+              '027',
+              `${label}: the given net price ${money(netPrice)} ${validity.ConditionRateValueUnit} per ${priceUnit || unit} differs from the info record price ${money(s.rate)} per ${unit}${scaleText}; the given price is used.`,
+              'POITEM',
+              n,
+              'NET_PRICE',
+            ),
+          );
+        else {
+          netPrice = s.rate;
+          priceUnit = unit;
+          messages.push(
+            ret(
+              'S',
+              '028',
+              `${label}: net price ${money(s.rate)} ${validity.ConditionRateValueUnit} per ${unit} ${validity.ConditionQuantityUnit}${scaleText}, condition record ${validity.ConditionRecord}.`,
+              'POITEM',
+              n,
+              'NET_PRICE',
+            ),
+          );
+        }
+      }
       return {
-        PO_ITEM: str(row.PO_ITEM) && str(row.PO_ITEM) !== '00000' ? str(row.PO_ITEM) : String(n * 10).padStart(5, '0'),
+        PO_ITEM: itemNo,
         MATERIAL: material,
         PLANT: plant,
         QUANTITY: str(row.QUANTITY),
-        PO_UNIT: str(row.PO_UNIT) || rec?.ORDERPR_UN || 'PC',
-        NET_PRICE: price > 0 ? str(row.NET_PRICE) : (rec?.NET_PRICE ?? '0.00'),
-        INFO_REC: rec?.INFO_REC ?? '',
+        PO_UNIT: str(row.PO_UNIT) || op?.PurchaseOrderPriceUnit || 'PC',
+        NET_PRICE: money(netPrice),
+        PRICE_UNIT: String(priceUnit || 1),
+        SHORT_TEXT: str(row.SHORT_TEXT) || rec?.PurchasingInfoRecordDesc || '',
+        DELIV_DATE: delivery,
+        INFO_REC: rec?.PurchasingInfoRecord ?? '',
       };
     });
+    const currency = given(h.CURRENCY) || [...currencies][0] || 'EUR';
+    if (currencies.size > 1 || (currencies.size === 1 && !currencies.has(currency)))
+      messages.push(
+        ret(
+          'E',
+          '029',
+          `The items are priced in ${[...currencies].join(', ')}, but the order currency is ${currency}. One order has one currency.`,
+          'POHEADER',
+          0,
+          'CURRENCY',
+        ),
+      );
     const header = {
-      COMP_CODE: str(h.COMP_CODE) || '1010',
+      COMP_CODE: str(h.COMP_CODE) || org || '1010',
       DOC_TYPE: str(h.DOC_TYPE) || 'NB',
       VENDOR: vendor,
       PURCH_ORG: org,
-      PUR_GROUP: str(h.PUR_GROUP) || '001',
-      CURRENCY: str(h.CURRENCY) || infoRecords.find((r) => r.VENDOR === vendor)?.CURRENCY || 'EUR',
-      DOC_DATE: str(h.DOC_DATE) && str(h.DOC_DATE) !== '00000000' ? str(h.DOC_DATE) : today(),
+      PUR_GROUP: str(h.PUR_GROUP) || (org === '1710' ? '002' : '001'),
+      CURRENCY: currency,
+      DOC_DATE: docDate,
     };
-    return { errors, header, items };
+    return { messages, header, items };
   }
 
   const transport: GhostRfcTransport = {
@@ -270,12 +367,13 @@ export function createGhostRfc(opts: GhostRfcOptions = {}): GhostRfc {
             case 'BAPI_PO_GETDETAIL1':
               return getDetail(params);
             case 'BAPI_PO_CREATE1': {
-              const { errors, header, items } = check(params);
-              if (errors.length) return { EXPPURCHASEORDER: '', RETURN: errors };
+              const { messages, header, items } = check(params);
+              if (messages.some((m) => m.TYPE === 'E')) return { EXPPURCHASEORDER: '', RETURN: messages };
               if (testRun)
                 return {
                   EXPPURCHASEORDER: '',
                   RETURN: [
+                    ...messages,
                     ret(
                       'S',
                       '016',
@@ -287,7 +385,7 @@ export function createGhostRfc(opts: GhostRfcOptions = {}): GhostRfc {
               buffered.push([no, { header: { PO_NUMBER: no, ...header }, items }]);
               return {
                 EXPPURCHASEORDER: no,
-                RETURN: [ret('S', '017', `Standard purchase order created under the number ${no}.`)],
+                RETURN: [...messages, ret('S', '017', `Standard purchase order created under the number ${no}.`)],
               };
             }
             case 'BAPI_TRANSACTION_COMMIT':
@@ -312,10 +410,15 @@ export function createGhostRfc(opts: GhostRfcOptions = {}): GhostRfc {
 
   return {
     transport,
-    infoRecords,
+    db,
     purchaseOrders,
     calls,
-    snapshot: () => JSON.stringify({ infoRecords, purchaseOrders: [...purchaseOrders.entries()].sort(), nextPo }),
+    snapshot: () =>
+      JSON.stringify({
+        purchaseOrders: [...purchaseOrders.entries()].sort(),
+        nextPo,
+        validities: db.countValidities(),
+      }),
   };
 }
 
@@ -323,10 +426,12 @@ let shared: GhostRfc | undefined;
 
 /**
  * Transport module entry point (necro.config.json → adapter.transportModule = "@necro/ghost-sap/rfc"). One Ghost SAP
- * per process, so `necro haunt` sees its own committed orders. Needs no credentials.
+ * per process, so `necro haunt` sees its own committed orders. `transportOptions.dbFile` points it at the database
+ * of a running Ghost SAP OData service (same prices); default is an in-memory database. Needs no credentials.
  */
-export function createRfcTransport(): GhostRfcTransport {
-  shared ??= createGhostRfc();
+export function createRfcTransport(options: Record<string, unknown> = {}): GhostRfcTransport {
+  const dbFile = typeof options.dbFile === 'string' && options.dbFile ? options.dbFile : undefined;
+  shared ??= createGhostRfc(dbFile ? { db: new GhostDb(dbFile) } : {});
   return shared.transport;
 }
 

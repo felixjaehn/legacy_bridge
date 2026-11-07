@@ -5,7 +5,7 @@
     "kind": "rfc",
     "name": "Ghost SAP Purchasing (RFC)",
     "description": "Self-authored, SE37-like signatures of purchasing BAPIs served by the Ghost SAP RFC mock. Invented data, not affiliated with SAP SE.",
-    "sourceHash": "1d3cc5c3cf6f0d4f216aa97a3bc72dc3d2eb6b115db560c2e885069600b9835b",
+    "sourceHash": "6998715df90d7ae70d42f55a8c14487d1a41e45b20600e1545df8cdce64cd669",
     "sourceFile": "legacy/purchasing.rfc.json"
   },
   "types": {
@@ -548,6 +548,48 @@
           "key": false,
           "sensitivity": "internal",
           "category": "amount",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
+        },
+        {
+          "name": "PRICE_UNIT",
+          "description": "Price unit (the net price refers to this quantity)",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "unit",
+          "sensitivitySource": "inferred",
+          "confidence": 0.85
+        },
+        {
+          "name": "SHORT_TEXT",
+          "description": "Item short text (free text, data only)",
+          "type": {
+            "kind": "string",
+            "maxLength": 40
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "text",
+          "sensitivitySource": "inferred",
+          "confidence": 0.5
+        },
+        {
+          "name": "DELIV_DATE",
+          "description": "Delivery date (simplified; in SAP it lives in the POSCHEDULE table)",
+          "type": {
+            "kind": "string",
+            "format": "date"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "date",
           "sensitivitySource": "inferred",
           "confidence": 0.8
         },
@@ -1173,6 +1215,27 @@
                     }
                   },
                   {
+                    "name": "PRICE_UNIT",
+                    "type": {
+                      "kind": "DEC",
+                      "length": 5,
+                      "decimals": 0
+                    }
+                  },
+                  {
+                    "name": "SHORT_TEXT",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 40
+                    }
+                  },
+                  {
+                    "name": "DELIV_DATE",
+                    "type": {
+                      "kind": "DATS"
+                    }
+                  },
+                  {
                     "name": "INFO_REC",
                     "type": {
                       "kind": "CHAR",
@@ -1252,7 +1315,7 @@
       "id": "BAPI_PO_CREATE1",
       "toolName": "purchasing_create_purchase_order",
       "title": "Create a purchase order",
-      "description": "Creates a standard purchase order for one supplier. The approver sees the TESTRUN result first; the order is committed with BAPI_TRANSACTION_COMMIT only after approval. Changes data in SAP; committed only after a second person approved it.",
+      "description": "Creates a standard purchase order for one supplier and one purchasing organization. Each item's plant must belong to that organization; the net price comes from the info record price valid on the document date and its quantity scale. The approver sees the TESTRUN result first; the order is committed with BAPI_TRANSACTION_COMMIT only after approval. Changes data in SAP; committed only after a second person approved it.",
       "classification": "write",
       "classificationSource": "inferred",
       "input": [
@@ -1467,6 +1530,27 @@
                       "kind": "CURR",
                       "length": 11,
                       "decimals": 2
+                    }
+                  },
+                  {
+                    "name": "PRICE_UNIT",
+                    "type": {
+                      "kind": "DEC",
+                      "length": 5,
+                      "decimals": 0
+                    }
+                  },
+                  {
+                    "name": "SHORT_TEXT",
+                    "type": {
+                      "kind": "CHAR",
+                      "length": 40
+                    }
+                  },
+                  {
+                    "name": "DELIV_DATE",
+                    "type": {
+                      "kind": "DATS"
                     }
                   },
                   {

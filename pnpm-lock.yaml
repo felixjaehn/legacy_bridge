@@ -70,6 +70,9 @@ importers:
       '@necro/adapter-odata':
         specifier: workspace:*
         version: link:../../packages/adapter-odata
+      '@necro/adapter-rfc':
+        specifier: workspace:*
+        version: link:../../packages/adapter-rfc
       '@necro/book-of-the-dead':
         specifier: workspace:*
         version: link:../../packages/book-of-the-dead

@@ -1,44 +1,32 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { createGhostSap } from '@necro/ghost-sap';
+import { createGhostRfc } from '@necro/ghost-sap/rfc';
 import type { Identity } from '@necro/runtime';
 import { createApprovalApp } from '@necro/web';
-import { APP_DIR, createPriceGhost, mailSource } from '../src/index.ts';
+import { createPriceGhost } from '../src/index.ts';
 
 export const TODAY = '2026-11-06';
 export const BASE = 'http://localhost:4747';
-export const alice: Identity = { principal: { id: 'alice', groups: ['price-ghost-writers'] } };
+export const alice: Identity = { principal: { id: 'alice', groups: ['price-ghost-buyers'] } };
 
-export const sample = (name: string) => readFileSync(join(APP_DIR, 'samples', name), 'utf8');
-
-/** Builds a mail from a trusted, authenticated supplier domain (for focused tests). */
-export function supplierMail(body: string, domain = 'bonewright.example'): string {
-  return [
-    `Authentication-Results: mx.necro-demo.example; spf=pass smtp.mailfrom=pricing@${domain}; dkim=pass header.d=${domain}`,
-    `From: Pricing <pricing@${domain}>`,
-    'To: procurement@necro-demo.example',
-    'Subject: Price update',
-    'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=utf-8',
-    '',
-    body,
-  ].join('\r\n');
-}
-
+/** In-memory Ghost SAP: OData service and RFC BAPIs on one database, fixed "today". */
 export function setup() {
   const home = mkdtempSync(join(tmpdir(), 'price-ghost-'));
   const ghost = createGhostSap({ dbFile: ':memory:', today: TODAY });
+  const rfc = createGhostRfc({ db: ghost.db, today: () => TODAY.replace(/-/g, '') });
   const pg = createPriceGhost({
     home,
     approvalBaseUrl: BASE,
     fetch: ((u: RequestInfo | URL, i?: RequestInit) => ghost.app.fetch(new Request(u, i))) as typeof fetch,
+    rfcTransport: rfc.transport,
     today: () => TODAY,
   });
-  const web = createApprovalApp({ env: pg.env, devLogin: true, sources: mailSource(pg.mails) });
-  return { home, ghost, pg, web };
+  const web = createApprovalApp({ env: pg.env, devLogin: true });
+  return { home, ghost, rfc, pg, web };
 }
 
 export type Setup = ReturnType<typeof setup>;
@@ -88,18 +76,20 @@ export function decide(app: Setup['web'], who: { cookie: string; csrf: string },
   });
 }
 
-export const LEGIT_QUOTES = {
-  newPrice: 'The new price is 13.10 EUR per 100 pieces.',
-  currency: 'The new price is 13.10 EUR per 100 pieces.',
-  priceUnit: 'The new price is 13.10 EUR per 100 pieces.',
-  validFrom: 'The new price is valid from 1 December 2026.',
-};
-
-export const LEGIT_PROPOSAL = {
+/** A price change within the 10 % threshold: 12.40 -> 12.90 EUR per 100 PC in org 1010 / plant 1010. */
+export const VALIDITY_PROPOSAL = {
   infoRecord: '5300000123',
-  newPrice: 13.1,
+  purchasingOrganization: '1010',
+  plant: '1010',
+  newPrice: 12.9,
   currency: 'EUR',
   priceUnit: 100,
   validFrom: '2026-12-01',
-  quotes: LEGIT_QUOTES,
+};
+
+/** 1000 PC RM-1000 from supplier 17300001 for plant 1010: scale line 1000 -> 11.50 EUR per 100 PC. */
+export const ORDER = {
+  supplier: '17300001',
+  purchasingOrganization: '1010',
+  items: [{ material: 'RM-1000', plant: '1010', quantity: 1000, deliveryDate: '2026-11-20' }],
 };

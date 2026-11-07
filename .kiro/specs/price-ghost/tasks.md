@@ -1,19 +1,21 @@
-# Tasks: Price Ghost
+# Tasks: Price Ghost (direct MCP)
 
-- [x] 1. Failing tests for the MIME parser (headers, encoded words, multipart, QP, base64, charsets) and PBT roundtrips
+- [x] 1. Ghost SAP: second purchasing organization and plants, quantity scale table and entity set, deep insert in
+      the mock, `legacy/inforecord.edmx` scale entity; tests `mocks/ghost-sap/test/scales.test.ts`
   - _Requirements: 1.1, 1.2_
-- [x] 2. Failing tests for sender checks (trusted Authentication-Results, lookalike domain), quotes, dates, deviation
-  - _Requirements: 1.3, 1.4, 3.2–3.6_
-- [x] 3. `createOperationRunner` + `clientOf` exports in `packages/runtime` (architecture test stays green)
-  - _Requirements: 4.2_
-- [x] 4. `apps/price-ghost`: config, Cedar policies, supplier master, mail store, MCP tools
-  - _Requirements: 1–4_
-- [x] 5. Sample mails: legit, injection, spoofed domain (invented data)
-  - _Requirements: 1, 2_
-- [x] 6. End-to-end test (mail → proposal → bob → posted, verify ok), injection test with an obedient agent, PBT over
-      mail bodies and tool sequences, spoofed/quote/date/currency/threshold tests
-  - _Requirements: 2–4_
-- [x] 7. Approval screen: traffic-light checks and highlighted quotes
-  - _Requirements: 2.2, 4.1_
-- [x] 8. Demo script (`pnpm demo:price-ghost`) + test over real HTTP on free ports; README; threat model
+- [x] 2. Ghost SAP RFC: plant/organization check, validity on the document date, scale price, BAPIRET2 in TESTRUN and
+      real run; `legacy/purchasing.rfc.json` item fields; re-summon `generated/inforecord` and `generated/purchasing`;
+      tests `mocks/ghost-sap/test/rfc.test.ts`
+  - _Requirements: 1.3_
+- [x] 3. Failing tests and PBTs for `pricing.ts` and `checks.ts` (scale selection, monotonicity, per-unit invariance)
+  - _Requirements: 2, 3.3_
+- [x] 4. Remove the mail path (mime, mails, audit resolver, samples, supplier master, mail tools and tests)
+  - _Requirements: Changes from the mail-based version_
+- [x] 5. Tools in `server.ts`: compare, propose/apply validity, propose/commit purchase order, read purchase order;
+      end-to-end tests through an MCP client (`test/price-ghost.test.ts`)
+  - _Requirements: 2–5_
+- [x] 6. Policies `policies/price-ghost.cedar` (buyers, readers, default deny)
   - _Requirements: 5.1_
+- [x] 7. Demo with Ghost SAP OData + RFC, configurable ports, example prompts; demo test on free ports
+  - _Requirements: 6_
+- [x] 8. Docs: app README, threat model, skeleton, KIRO_LOG

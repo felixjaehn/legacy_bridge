@@ -5,7 +5,7 @@
     "kind": "odata",
     "name": "API_INFORECORD_PROCESS_SRV",
     "description": "OData V2 service API_INFORECORD_PROCESS_SRV",
-    "sourceHash": "130b93d848a42591294bb3ea30145b9a5c81c3996c7e639956e7903db5163b0b",
+    "sourceHash": "3b1dd7f9803d57d0f009c8721ab320cad7d4a953679193d13136023013f01eb1",
     "sourceFile": "legacy/inforecord.edmx"
   },
   "types": {
@@ -507,6 +507,109 @@
           "category": "person-identifier",
           "sensitivitySource": "inferred",
           "confidence": 0.75
+        }
+      ]
+    },
+    "A_PurInfoRecdPrcgCndnScaleType": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "ConditionRecord",
+          "title": "Condition Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": true,
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
+        },
+        {
+          "name": "ConditionScaleLine",
+          "title": "Scale Line",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": true,
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
+        },
+        {
+          "name": "ConditionScaleQuantity",
+          "title": "Scale Quantity",
+          "description": "decimal as string, precision 15, scale 3",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "quantity",
+          "semantics": {
+            "unitField": "ConditionScaleQuantityUnit"
+          },
+          "sensitivitySource": "inferred",
+          "confidence": 0.9
+        },
+        {
+          "name": "ConditionScaleQuantityUnit",
+          "title": "Scale Unit",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "unit",
+          "semantics": {
+            "sapSemantics": "unit-of-measure"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
+        },
+        {
+          "name": "ConditionRateValue",
+          "title": "Amount",
+          "description": "decimal as string, precision 24, scale 9",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "amount",
+          "semantics": {
+            "currencyField": "ConditionRateValueUnit"
+          },
+          "sensitivitySource": "inferred",
+          "confidence": 0.9
+        },
+        {
+          "name": "ConditionRateValueUnit",
+          "title": "Currency",
+          "type": {
+            "kind": "string",
+            "maxLength": 5
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "currency",
+          "semantics": {
+            "sapSemantics": "currency-code"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
         }
       ]
     }
@@ -1475,6 +1578,193 @@
       }
     },
     {
+      "id": "A_PurInfoRecdPrcgCndnScale.list",
+      "toolName": "inforecord_list_pur_info_recd_prcg_cndn_scale",
+      "title": "List Price Condition Scale",
+      "description": "Lists Price Condition Scale records from A_PurInfoRecdPrcgCndnScale. All filters are optional and combined with AND (equality).",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "ConditionRecord",
+          "title": "Condition Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
+        },
+        {
+          "name": "ConditionScaleLine",
+          "title": "Scale Line",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
+        },
+        {
+          "name": "ConditionScaleQuantity",
+          "title": "Scale Quantity",
+          "description": "decimal as string, precision 15, scale 3",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "quantity",
+          "semantics": {
+            "unitField": "ConditionScaleQuantityUnit"
+          },
+          "sensitivitySource": "inferred",
+          "confidence": 0.9
+        },
+        {
+          "name": "ConditionScaleQuantityUnit",
+          "title": "Scale Unit",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "unit",
+          "semantics": {
+            "sapSemantics": "unit-of-measure"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
+        },
+        {
+          "name": "ConditionRateValue",
+          "title": "Amount",
+          "description": "decimal as string, precision 24, scale 9",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "amount",
+          "semantics": {
+            "currencyField": "ConditionRateValueUnit"
+          },
+          "sensitivitySource": "inferred",
+          "confidence": 0.9
+        },
+        {
+          "name": "ConditionRateValueUnit",
+          "title": "Currency",
+          "type": {
+            "kind": "string",
+            "maxLength": 5
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "currency",
+          "semantics": {
+            "sapSemantics": "currency-code"
+          },
+          "sensitivitySource": "declared",
+          "confidence": 1
+        }
+      ],
+      "output": {
+        "kind": "array",
+        "items": {
+          "kind": "ref",
+          "name": "A_PurInfoRecdPrcgCndnScaleType"
+        }
+      },
+      "paging": {
+        "style": "offset",
+        "defaultPageSize": 50
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "odata",
+        "version": "2",
+        "entitySet": "A_PurInfoRecdPrcgCndnScale",
+        "entityType": "A_PurInfoRecdPrcgCndnScaleType",
+        "keys": [
+          "ConditionRecord",
+          "ConditionScaleLine"
+        ],
+        "kind": "list",
+        "method": "GET"
+      }
+    },
+    {
+      "id": "A_PurInfoRecdPrcgCndnScale.get",
+      "toolName": "inforecord_get_pur_info_recd_prcg_cndn_scale",
+      "title": "Get Price Condition Scale",
+      "description": "Reads one Price Condition Scale by its key (ConditionRecord, ConditionScaleLine).",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "ConditionRecord",
+          "title": "Condition Record",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
+        },
+        {
+          "name": "ConditionScaleLine",
+          "title": "Scale Line",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
+        }
+      ],
+      "output": {
+        "kind": "ref",
+        "name": "A_PurInfoRecdPrcgCndnScaleType"
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "odata",
+        "version": "2",
+        "entitySet": "A_PurInfoRecdPrcgCndnScale",
+        "entityType": "A_PurInfoRecdPrcgCndnScaleType",
+        "keys": [
+          "ConditionRecord",
+          "ConditionScaleLine"
+        ],
+        "kind": "get",
+        "method": "GET"
+      }
+    },
+    {
       "id": "function.CheckPriceConditionValidity",
       "toolName": "inforecord_check_price_condition_validity",
       "title": "Dry run: check a new price validity",
@@ -1534,6 +1824,32 @@
           "category": "unit",
           "sensitivitySource": "inferred",
           "confidence": 0.85
+        },
+        {
+          "name": "PurchasingOrganization",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
+        },
+        {
+          "name": "Plant",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
         }
       ],
       "output": {

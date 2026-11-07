@@ -147,9 +147,9 @@ export async function createApp(generatedDir: string) {
 
 ## The two apps
 
-| App                    | Systems                                                                                                                 | Extension points used                                                                                                            |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/price-ghost`     | Ghost SAP OData (price validities, scales) and RFC (purchase order BAPI with `TESTRUN`, then `BAPI_TRANSACTION_COMMIT`) | own tools via `createOperationRunner`, `requiresSecondApproval` (price deviation), `evidence.summary`, dry run                   |
-| `apps/payroll-phantom` | COBOL copybook payroll master (changes as fixed-length batch-input records), SOAP verification of payee                 | `knownValues` (employee names), `readSensitive` / `revealSensitive`, `requiresSecondApproval` (salary limits), `evidence.checks` |
+| App                    | Systems                                                                                                                 | Extension points used                                                                                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/price-ghost`     | Ghost SAP OData (price validities, scales) and RFC (purchase order BAPI with `TESTRUN`, then `BAPI_TRANSACTION_COMMIT`) | own tools via `createOperationRunner` on two targets, `requiresSecondApproval` (price deviation), `evidence.summary`, `evidence.checks`, dry run (`TESTRUN`) |
+| `apps/payroll-phantom` | COBOL copybook payroll master (changes as fixed-length batch-input records), SOAP verification of payee                 | `knownValues` (employee names), `readSensitive` / `revealSensitive`, `requiresSecondApproval` (salary limits), `evidence.checks`                             |
 
-Both apps are rebuilt on this skeleton in a later step; the packages contain no app-specific code or wording.
+Price Ghost is built on this skeleton (direct MCP purchasing); Payroll Phantom follows. The packages contain no app-specific code or wording.
