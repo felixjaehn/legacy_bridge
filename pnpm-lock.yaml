@@ -11,6 +11,9 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.14.0)
+      '@hono/node-server':
+        specifier: ^2.1.6
+        version: 2.1.6(hono@4.13.16)
       '@legacy-bridge/adapters':
         specifier: workspace:*
         version: link:packages/adapters
@@ -29,12 +32,24 @@ importers:
       '@legacy-bridge/payee-check':
         specifier: workspace:*
         version: link:mocks/payee-check
+      '@legacy-bridge/payroll':
+        specifier: workspace:*
+        version: link:apps/payroll
+      '@legacy-bridge/procurement':
+        specifier: workspace:*
+        version: link:apps/procurement
       '@legacy-bridge/runtime':
         specifier: workspace:*
         version: link:packages/runtime
       '@legacy-bridge/sap-mock':
         specifier: workspace:*
         version: link:mocks/sap-mock
+      '@legacy-bridge/web':
+        specifier: workspace:*
+        version: link:packages/web
+      '@modelcontextprotocol/client':
+        specifier: ^2.4.0
+        version: 2.4.0
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.5

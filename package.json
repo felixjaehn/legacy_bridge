@@ -23,7 +23,9 @@
     "bootstrap": "tsx scripts/setup.ts",
     "web": "tsx packages/cli/src/bin.ts web",
     "demo:procurement": "pnpm --filter @legacy-bridge/procurement demo",
-    "demo:payroll": "pnpm --filter @legacy-bridge/payroll demo"
+    "demo:payroll": "pnpm --filter @legacy-bridge/payroll demo",
+    "demo:stack": "tsx scripts/demo-stack.ts",
+    "demo:screens": "tsx scripts/demo-screens.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -42,7 +44,12 @@
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.1",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "@hono/node-server": "^2.1.6",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@legacy-bridge/payroll": "workspace:*",
+    "@legacy-bridge/procurement": "workspace:*",
+    "@legacy-bridge/web": "workspace:*"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
