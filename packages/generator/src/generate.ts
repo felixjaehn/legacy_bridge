@@ -179,9 +179,14 @@ export function generate(file: string, o: GenerateOptions = {}): GenerateResult 
   const dir = join(o.outDir ?? join(cwd, 'generated'), first.ir.system.id);
   // Adapter settings can extend the description (e.g. a copybook's batchInput): the human-owned config wins.
   const cfgFile = join(dir, 'bridge.config.json');
-  const adapterConfig = existsSync(cfgFile)
+  const existingAdapter = existsSync(cfgFile)
     ? ((JSON.parse(readFileSync(cfgFile, 'utf8')) as { adapter?: Record<string, unknown> }).adapter ?? {})
-    : (o.adapter ?? {});
+    : undefined;
+  if (existingAdapter && o.adapter?.batchInput && !existingAdapter.batchInput)
+    throw new Error(
+      `${relative(cwd, cfgFile)} already exists and is human-owned, so the batch-input settings were not applied. Add them as adapter.batchInput there (file, copybook relative to ${relative(cwd, dir) || '.'}) and run bridge generate again.`,
+    );
+  const adapterConfig = existingAdapter ?? o.adapter ?? {};
   const described = Object.keys(adapterConfig).length
     ? describeFile(file, {
         cwd,

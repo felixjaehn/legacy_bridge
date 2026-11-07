@@ -1,0 +1,110 @@
+{
+  "irVersion": "1",
+  "system": {
+    "id": "payee-check",
+    "kind": "soap",
+    "name": "PayeeCheck",
+    "description": "Verification of payee: does the account holder name match the IBAN?",
+    "sourceHash": "246e5ae63cae4cd7bc129a30d125d5487083e6db8a7c634588adc98fb112481e",
+    "sourceFile": "legacy/payee-check.wsdl"
+  },
+  "types": {},
+  "operations": [
+    {
+      "id": "VerifyPayee",
+      "toolName": "payee_check_verify_payee",
+      "title": "Verify Payee",
+      "description": "Checks whether the account holder name matches the IBAN. Changes nothing. Its effect is unknown until a human classifies it.",
+      "classification": "read",
+      "classificationSource": "confirmed",
+      "input": [
+        {
+          "name": "iban",
+          "description": "IBAN without spaces, ISO 13616 (country, check digits, account)",
+          "type": {
+            "kind": "string",
+            "maxLength": 34
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "personal",
+          "category": "bank-account",
+          "sensitivitySource": "declared",
+          "confidence": 0.95
+        },
+        {
+          "name": "accountHolderName",
+          "description": "Name of the account holder as the payer knows it",
+          "type": {
+            "kind": "string",
+            "maxLength": 70
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "personal",
+          "category": "bank-account",
+          "sensitivitySource": "declared",
+          "confidence": 0.95
+        }
+      ],
+      "output": {
+        "kind": "object",
+        "fields": [
+          {
+            "name": "checkId",
+            "description": "Reference of this check at the payee's bank",
+            "type": {
+              "kind": "string"
+            },
+            "required": true,
+            "key": false,
+            "sensitivity": "internal",
+            "category": "identifier",
+            "sensitivitySource": "confirmed",
+            "confidence": 1
+          },
+          {
+            "name": "result",
+            "description": "MATCH, CLOSE_MATCH (see suggestedName), NO_MATCH or NOT_POSSIBLE (the bank does not take part); one of: MATCH, CLOSE_MATCH, NO_MATCH, NOT_POSSIBLE",
+            "type": {
+              "kind": "string"
+            },
+            "required": true,
+            "key": false,
+            "sensitivity": "internal",
+            "category": "other",
+            "sensitivitySource": "confirmed",
+            "confidence": 1
+          },
+          {
+            "name": "suggestedName",
+            "description": "Account holder name on record, only for CLOSE_MATCH",
+            "type": {
+              "kind": "string"
+            },
+            "required": false,
+            "key": false,
+            "sensitivity": "personal",
+            "category": "bank-account",
+            "sensitivitySource": "declared",
+            "confidence": 0.95
+          }
+        ]
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "soap",
+        "soapVersion": "1.1",
+        "kind": "call",
+        "operation": "VerifyPayee",
+        "soapAction": "urn:legacy-bridge:payee-check:1#VerifyPayee",
+        "endpoint": "http://localhost:4730/payee-check/VerificationService",
+        "namespace": "urn:legacy-bridge:payee-check:1",
+        "requestElement": "VerifyPayeeRequest",
+        "responseElement": "VerifyPayeeResponse",
+        "qualified": true,
+        "documentField": "checkId"
+      }
+    }
+  ]
+}

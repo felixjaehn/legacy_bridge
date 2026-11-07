@@ -33,3 +33,7 @@ generated/*/local-rfc.*
 
 # Output of the GnuCOBOL batch in Docker (mocks/cobol-batch/scripts/regenerate.sh)
 mocks/cobol-batch/.out/
+
+# Batch-input file of the payroll mock: written by approved changes, never committed
+mocks/cobol-batch/data/PAYCHG.DAT
+mocks/cobol-batch/data/.PAYCHG.DAT.*

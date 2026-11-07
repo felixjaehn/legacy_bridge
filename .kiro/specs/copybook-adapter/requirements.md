@@ -54,8 +54,8 @@ self-authored test system: a GnuCOBOL program plus a committed customer master f
 3. `list` SHALL return records in file order with an opaque `nextCursor`; walking all pages SHALL return the same
    records as one large page for every page size.
 4. `get` SHALL return the first record whose key matches (number or string) and explain an unknown key.
-5. THE adapter SHALL have no write path; the Gatekeeper masks sensitive fields and the audit log records every
-   call like for every other adapter.
+5. THE adapter SHALL never write the master file; the Gatekeeper masks sensitive fields and the audit log records
+   every call like for every other adapter. Changes go through batch input only (Requirement 5).
 
 ## Requirement 4 – Cobol Batch mock and generate
 
@@ -67,3 +67,20 @@ self-authored test system: a GnuCOBOL program plus a committed customer master f
 3. `bridge generate legacy/customer.cpy --system customer-master --mock @legacy-bridge/cobol-batch` SHALL write
    `generated/customer-master`, whose contract tests list, read back by key, page and call the samples against the
    in-memory mock.
+
+## Requirement 5 – batch input (change records as approved writes)
+
+1. WHEN `adapter.batchInput.copybook` in `bridge.config.json` names a change-record copybook THEN `describe()` SHALL
+   add one write operation per 01-level change layout (`<system>_append_<records>`), with classification `write`
+   and classification source `unknown`, so it stays `critical` until a person confirms it (security rule 10).
+2. One call SHALL take 1 to `maxRecords` records (default 100) as one array: one change, one approval.
+3. `dryRun` SHALL encode and check every record (lengths, PIC ranges, 88-level values, the referenced master key
+   exists, stamp fields left out), write nothing and return the records as the batch job will read them. Problems
+   SHALL name record and field, never the value.
+4. `invoke` SHALL refuse without a consumed approval (`ctx.approval`), check again, write the approval id and the
+   correlation id into the stamp fields and append all records atomically under an exclusive lock: a crash leaves
+   the old or the new file, two appends at once never lose a batch, a damaged file is refused.
+5. `invoke` SHALL return the document number `<FILE>-<yyyymmddhhmmss>/<first>-<last>` (record sequence range).
+6. `bridge generate` SHALL read the batch-input settings from an existing `bridge.config.json`, accept them on the
+   first run (`--batch-input <change.cpy> --batch-file <file>`), and explain a missing change copybook or settings
+   it cannot apply to a human-owned config in plain English.

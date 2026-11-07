@@ -31,6 +31,7 @@
     "@legacy-bridge/cobol-batch": "workspace:*",
     "@legacy-bridge/sap-mock": "workspace:*",
     "@legacy-bridge/parcel-tracking": "workspace:*",
+    "@legacy-bridge/payee-check": "workspace:*",
     "@legacy-bridge/ir": "workspace:*",
     "@legacy-bridge/runtime": "workspace:*",
     "@types/node": "^22.10.0",

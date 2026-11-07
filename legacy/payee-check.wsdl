@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Verification of payee service of an invented bank network (self-authored for Legacy Bridge, no real data).
+  Before a new bank account is used for a payment, the payer asks the payee's bank whether the account holder
+  name matches the IBAN. WSDL 1.1, SOAP 1.1, document/literal. Served by mocks/payee-check at
+  http://localhost:4730/payee-check/VerificationService?wsdl
+-->
+<wsdl:definitions name="PayeeCheck"
+    targetNamespace="urn:legacy-bridge:payee-check:1"
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:tns="urn:legacy-bridge:payee-check:1">
+
+  <wsdl:documentation>Verification of payee: does the account holder name match the IBAN?</wsdl:documentation>
+
+  <wsdl:types>
+    <xs:schema targetNamespace="urn:legacy-bridge:payee-check:1" elementFormDefault="qualified"
+        xmlns:bridge="urn:legacy-bridge:annotations:1">
+
+      <xs:simpleType name="Iban">
+        <xs:annotation><xs:documentation>IBAN without spaces, ISO 13616 (country, check digits, account)</xs:documentation></xs:annotation>
+        <xs:restriction base="xs:string">
+          <xs:maxLength value="34"/>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:simpleType name="VerificationResult">
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="MATCH"/>
+          <xs:enumeration value="CLOSE_MATCH"/>
+          <xs:enumeration value="NO_MATCH"/>
+          <xs:enumeration value="NOT_POSSIBLE"/>
+        </xs:restriction>
+      </xs:simpleType>
+
+      <xs:element name="VerifyPayeeRequest">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="iban" type="tns:Iban">
+              <xs:annotation><xs:appinfo><bridge:sensitivity>personal</bridge:sensitivity></xs:appinfo></xs:annotation>
+            </xs:element>
+            <xs:element name="accountHolderName">
+              <xs:annotation>
+                <xs:documentation>Name of the account holder as the payer knows it</xs:documentation>
+                <xs:appinfo><bridge:sensitivity>personal</bridge:sensitivity></xs:appinfo>
+              </xs:annotation>
+              <xs:simpleType>
+                <xs:restriction base="xs:string">
+                  <xs:maxLength value="70"/>
+                </xs:restriction>
+              </xs:simpleType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="VerifyPayeeResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="checkId" type="xs:string">
+              <xs:annotation><xs:documentation>Reference of this check at the payee's bank</xs:documentation></xs:annotation>
+            </xs:element>
+            <xs:element name="result" type="tns:VerificationResult">
+              <xs:annotation><xs:documentation>MATCH, CLOSE_MATCH (see suggestedName), NO_MATCH or NOT_POSSIBLE (the bank does not take part)</xs:documentation></xs:annotation>
+            </xs:element>
+            <xs:element name="suggestedName" type="xs:string" minOccurs="0">
+              <xs:annotation>
+                <xs:documentation>Account holder name on record, only for CLOSE_MATCH</xs:documentation>
+                <xs:appinfo><bridge:sensitivity>personal</bridge:sensitivity></xs:appinfo>
+              </xs:annotation>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+
+      <xs:element name="PayeeCheckFault">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="code" type="xs:string"/>
+            <xs:element name="message" type="xs:string"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </wsdl:types>
+
+  <wsdl:message name="VerifyPayeeInput"><wsdl:part name="body" element="tns:VerifyPayeeRequest"/></wsdl:message>
+  <wsdl:message name="VerifyPayeeOutput"><wsdl:part name="body" element="tns:VerifyPayeeResponse"/></wsdl:message>
+  <wsdl:message name="PayeeCheckFaultMessage"><wsdl:part name="fault" element="tns:PayeeCheckFault"/></wsdl:message>
+
+  <wsdl:portType name="VerificationPortType">
+    <wsdl:operation name="VerifyPayee">
+      <wsdl:documentation>Checks whether the account holder name matches the IBAN. Changes nothing.</wsdl:documentation>
+      <wsdl:input message="tns:VerifyPayeeInput"/>
+      <wsdl:output message="tns:VerifyPayeeOutput"/>
+      <wsdl:fault name="PayeeCheckFault" message="tns:PayeeCheckFaultMessage"/>
+    </wsdl:operation>
+  </wsdl:portType>
+
+  <wsdl:binding name="VerificationSoapBinding" type="tns:VerificationPortType">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="VerifyPayee">
+      <soap:operation soapAction="urn:legacy-bridge:payee-check:1#VerifyPayee"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+      <wsdl:fault name="PayeeCheckFault"><soap:fault name="PayeeCheckFault" use="literal"/></wsdl:fault>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:service name="VerificationService">
+    <wsdl:port name="VerificationPort" binding="tns:VerificationSoapBinding">
+      <soap:address location="http://localhost:4730/payee-check/VerificationService"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

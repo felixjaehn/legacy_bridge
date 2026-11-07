@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "description": "Cobol Batch – GnuCOBOL program and invented customer master file described by legacy/customer.cpy.",
+  "description": "Cobol Batch – GnuCOBOL programs and invented customer and payroll master files described by legacy/customer.cpy and legacy/payroll.cpy.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./payroll": "./src/payroll.ts"
   },
   "scripts": {
     "sample": "tsx src/write-sample.ts",
@@ -15,5 +16,8 @@
   },
   "dependencies": {
     "@legacy-bridge/adapter-copybook": "workspace:*"
+  },
+  "devDependencies": {
+    "@legacy-bridge/pii-guard": "workspace:*"
   }
 }

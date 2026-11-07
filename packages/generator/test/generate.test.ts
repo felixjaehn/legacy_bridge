@@ -163,3 +163,61 @@ describe('bridge generate – COBOL copybook (copybook-adapter Req 4)', () => {
     expect(readFileSync(join(r.dir, 'tests/contract.test.ts'), 'utf8')).toContain('...(m.adapter ?? {})');
   });
 });
+
+describe('bridge generate – copybook batch input (copybook-adapter Req 5)', () => {
+  const changeCpy = join(here, '../../adapter-copybook/test/fixtures/customer-change.cpy');
+  function cpyWorkspace() {
+    const root = mkdtempSync(join(tmpdir(), 'generate-batch-'));
+    const file = join(root, 'customer.cpy');
+    cpSync(join(here, '../../../legacy/customer.cpy'), file);
+    cpSync(changeCpy, join(root, 'customer-change.cpy'));
+    return { root, file, outDir: join(root, 'generated') };
+  }
+
+  it('adds the append tool on the first generate, critical until a person confirms it, and keeps the config', () => {
+    const { root, file, outDir } = cpyWorkspace();
+    const batchInput = { copybook: '../../customer-change.cpy', file: '../../CUSTCHG.DAT', maxRecords: 5 };
+    const r = generate(file, { cwd: root, outDir, systemId: 'customer-master', adapter: { batchInput } });
+    expect(r.ir.operations.map((o) => [o.toolName, o.classificationSource])).toEqual([
+      ['customer_master_list_customers', 'inferred'],
+      ['customer_master_get_customer', 'inferred'],
+      ['customer_master_append_customer_changes', 'unknown'],
+    ]);
+    expect(r.ir.system.description).toMatch(/customer-change\.cpy/);
+    expect(JSON.parse(readFileSync(join(r.dir, 'bridge.config.json'), 'utf8')).adapter).toEqual({ batchInput });
+    expect(readFileSync(join(r.dir, 'README.md'), 'utf8')).toMatch(
+      /`customer_master_append_customer_changes` \| critical \(unclassified\)/,
+    );
+    const cedar = readFileSync(join(r.dir, 'policies/customer-master.cedar'), 'utf8');
+    expect(cedar).toMatch(/Critical operations stay denied[\s\S]*customer_master_append_customer_changes/);
+    // A regeneration without options reads the batch input from the human-owned config.
+    const again = generate(file, { cwd: root, outDir, systemId: 'customer-master' });
+    expect(again.ir).toEqual(r.ir);
+    expect(again.kept).toContain('bridge.config.json');
+  });
+
+  it('explains a missing change copybook in plain English', () => {
+    const { root, file, outDir } = cpyWorkspace();
+    expect(() =>
+      generate(file, {
+        cwd: root,
+        outDir,
+        systemId: 'customer-master',
+        adapter: { batchInput: { copybook: '../../missing-change.cpy', file: 'CHG.DAT' } },
+      }),
+    ).toThrow(/adapter\.batchInput\.copybook points to .*missing-change\.cpy, which does not exist\. Fix the path/);
+  });
+
+  it('does not silently ignore batch-input settings when a human-owned config already exists', () => {
+    const { root, file, outDir } = cpyWorkspace();
+    generate(file, { cwd: root, outDir, systemId: 'customer-master' });
+    expect(() =>
+      generate(file, {
+        cwd: root,
+        outDir,
+        systemId: 'customer-master',
+        adapter: { batchInput: { copybook: '../../customer-change.cpy', file: 'CHG.DAT' } },
+      }),
+    ).toThrow(/already exists and is human-owned, so the batch-input settings were not applied/);
+  });
+});

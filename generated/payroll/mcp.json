@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "bridge-payroll": {
+      "command": "npx",
+      "args": ["tsx", "packages/cli/src/bin.ts", "serve", "generated/payroll"],
+      "env": {
+        "BRIDGE_PRINCIPAL": "alice",
+        "BRIDGE_GROUPS": "payroll-writers",
+        "BRIDGE_APPROVAL_URL": "http://localhost:4747"
+      },
+      "disabled": false
+    }
+  }
+}

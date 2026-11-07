@@ -1,0 +1,15 @@
+{
+  "adapter": {
+    "baseUrl": "http://localhost:4730"
+  },
+  "maxResults": 200,
+  "contract": {
+    "mock": "@legacy-bridge/payee-check",
+    "samples": {
+      "payee_check_verify_payee": {
+        "iban": "XX41TBNK000020000001",
+        "accountHolderName": "Jane Example"
+      }
+    }
+  }
+}

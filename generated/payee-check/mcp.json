@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "bridge-payee-check": {
+      "command": "npx",
+      "args": ["tsx", "packages/cli/src/bin.ts", "serve", "generated/payee-check"],
+      "env": {
+        "BRIDGE_PRINCIPAL": "alice",
+        "BRIDGE_GROUPS": "payee-check-writers",
+        "BRIDGE_APPROVAL_URL": "http://localhost:4747"
+      },
+      "disabled": false
+    }
+  }
+}

@@ -3,7 +3,7 @@
  * fixed-length batch-input file; a batch job applies them to the master file later. Pure helpers plus the atomic
  * append. The adapter (adapter.ts) refuses to append without a consumed approval.
  */
-import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { CodecError, type Encoding } from './charset.ts';
 import { decodeRecord, encodeRecord } from './codec.ts';
@@ -118,26 +118,88 @@ export function countRecords(data: Uint8Array, recordLength: number, file: strin
   return data.length / recordLength;
 }
 
+/** How long an append waits for another append to the same file before it gives up. */
+const LOCK_WAIT_MS = 10_000;
+const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/** Name of the lock file that serialises appends to a batch-input file (across processes). */
+export const lockFileOf = (file: string) => join(dirname(file), `.${basename(file)}.lock`);
+
 /**
- * Appends records atomically: the existing bytes plus the new records go to a temp file next to the target, which is
- * flushed (fsync) and renamed over it. A crash leaves the old file or the new one, never half a record.
+ * Takes the exclusive lock of a batch-input file: the lock file is created with O_EXCL ('wx'), so exactly one
+ * append holds it. Waits up to `waitMs`, then refuses in plain English. A lock left by a crashed process is never
+ * broken silently: a person has to check the file and remove the lock.
+ */
+function lock(file: string, waitMs: number): () => void {
+  const lockFile = lockFileOf(file);
+  const until = Date.now() + waitMs;
+  for (let pause = 2; ; pause = Math.min(pause * 2, 50)) {
+    try {
+      const fd = openSync(lockFile, 'wx', 0o600);
+      writeSync(fd, `${process.pid} ${new Date().toISOString()}\n`);
+      closeSync(fd);
+      return () => rmSync(lockFile, { force: true });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT')
+        throw new Error(
+          `The folder of the batch-input file ${basename(file)} (${dirname(file)}) does not exist. Create it or fix adapter.batchInput.file in bridge.config.json.`,
+          { cause: e },
+        );
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      if (Date.now() >= until)
+        throw new Error(
+          `Another append to ${basename(file)} has held its lock for more than ${Math.round(waitMs / 1000)} s, so nothing was appended. Request the change again in a moment; if no append is running, ask the batch operator to check the file and delete ${basename(lockFile)}.`,
+          { cause: e },
+        );
+      sleep(pause);
+    }
+  }
+}
+
+/** Flushes the directory entry after a rename where the platform allows opening a directory (not on Windows). */
+function fsyncDir(dir: string): void {
+  let fd: number | undefined;
+  try {
+    fd = openSync(dir, 'r');
+    fsyncSync(fd);
+  } catch {
+    /* directories cannot be opened or flushed on every platform; the rename itself is still atomic */
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+/**
+ * Appends records atomically: under an exclusive lock file, the existing bytes plus the new records go to a temp
+ * file next to the target, which is flushed (fsync) and renamed over it; then the directory is flushed. A crash
+ * leaves the old file or the new one, never half a record, and two appends at once never lose a batch.
  */
 export function appendAtomically(
   file: string,
   records: Uint8Array[],
   recordLength: number,
+  o: { lockWaitMs?: number } = {},
 ): { first: number; last: number } {
-  const existing = existsSync(file) ? readFileSync(file) : new Uint8Array();
-  const before = countRecords(existing, recordLength, file);
-  const tmp = join(dirname(file), `.${basename(file)}.${process.pid}.${Date.now()}.tmp`);
-  const fd = openSync(tmp, 'wx', 0o600);
+  const unlock = lock(file, o.lockWaitMs ?? LOCK_WAIT_MS);
   try {
-    writeSync(fd, existing);
-    for (const r of records) writeSync(fd, r);
-    fsyncSync(fd);
-  } finally {
+    const existing = existsSync(file) ? readFileSync(file) : new Uint8Array();
+    const before = countRecords(existing, recordLength, file);
+    const tmp = join(dirname(file), `.${basename(file)}.${process.pid}.${Date.now()}.tmp`);
+    const fd = openSync(tmp, 'wx', 0o600);
+    try {
+      writeSync(fd, existing);
+      for (const r of records) writeSync(fd, r);
+      fsyncSync(fd);
+    } catch (e) {
+      closeSync(fd);
+      rmSync(tmp, { force: true });
+      throw e;
+    }
     closeSync(fd);
+    renameSync(tmp, file);
+    fsyncDir(dirname(file));
+    return { first: before + 1, last: before + records.length };
+  } finally {
+    unlock();
   }
-  renameSync(tmp, file);
-  return { first: before + 1, last: before + records.length };
 }

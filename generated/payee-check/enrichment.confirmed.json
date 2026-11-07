@@ -1,0 +1,32 @@
+{
+  "system": "payee-check",
+  "confirmations": [
+    {
+      "id": "VerifyPayee",
+      "fingerprint": "46437d7e41739bfd754f222357af5a8da04c0e8a1fcc75c53135e77983699bb7",
+      "classification": "read",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:31:56.251Z"
+    }
+  ],
+  "fields": [
+    {
+      "operation": "VerifyPayee",
+      "path": "output.result",
+      "fieldFingerprint": "5af6b8381699efac7af5fac1da83fd49687164d7a62422d3574d729c4bff9303",
+      "category": "other",
+      "sensitivity": "internal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:31:56.546Z"
+    },
+    {
+      "operation": "VerifyPayee",
+      "path": "output.checkId",
+      "fieldFingerprint": "60cfb11fffe53f5cca3637c6ba0f86f342e123b04766b03fdd6ac42296482dea",
+      "category": "identifier",
+      "sensitivity": "internal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:31:56.856Z"
+    }
+  ]
+}

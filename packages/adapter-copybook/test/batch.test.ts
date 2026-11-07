@@ -1,7 +1,8 @@
 /**
  * Batch-input mode: change records from a second copybook are dry-run checked and appended only with an approval.
  */
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,7 @@ import {
   CopybookFileAdapter,
   decodeRecord,
   encodeRecord,
+  lockFileOf,
   parseCopybook,
   type BatchInputBinding,
 } from '../src/index.ts';
@@ -282,6 +284,54 @@ describe('batch-input properties (PBT)', () => {
     appendAtomically(file, [new Uint8Array(175), new Uint8Array(175)], 175);
     expect(readFileSync(file).length).toBe(525);
     expect(readFileSync(file).length % 175).toBe(0);
-    expect(existsSync(join(dir, '.CUSTCHG.DAT.tmp'))).toBe(false);
+    expect(readdirSync(dir).filter((f) => f.endsWith('.tmp') || f.endsWith('.lock'))).toEqual([]);
+  });
+});
+
+describe('batch-input concurrent appends', () => {
+  it('serialises appends from several processes: no batch is lost, no record is torn', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'copybook-concurrent-'));
+    const file = join(dir, 'CHANGES.DAT');
+    const worker = join(here, 'fixtures/append-worker.ts');
+    const tags = ['A', 'B', 'C', 'D'];
+    const perWorker = 20;
+    const codes = await Promise.all(
+      tags.map(
+        (tag) =>
+          new Promise<number | null>((done) =>
+            spawn(process.execPath, ['--import', 'tsx', worker, file, tag, String(perWorker)], {
+              cwd: root,
+              stdio: ['ignore', 'ignore', 'inherit'],
+            }).on('exit', done),
+          ),
+      ),
+    );
+    expect(codes).toEqual([0, 0, 0, 0]);
+    const text = readFileSync(file, 'latin1');
+    expect(text.length).toBe(tags.length * perWorker * 8);
+    const rows = text.match(/.{8}/g)!;
+    for (const tag of tags) {
+      const mine = rows.filter((r) => r.startsWith(tag)).map((r) => Number(r.slice(1)));
+      // Every record arrived once, in the order its process appended it.
+      expect(mine).toEqual(Array.from({ length: perWorker }, (_, i) => i));
+    }
+    expect(readdirSync(dir).sort()).toEqual(['CHANGES.DAT']);
+  }, 60_000);
+
+  it('refuses in plain English while another append holds the lock, and appends nothing', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'copybook-locked-'));
+    const file = join(dir, 'CHANGES.DAT');
+    writeFileSync(lockFileOf(file), '4242 2026-11-01T00:00:00.000Z\n');
+    expect(() => appendAtomically(file, [new Uint8Array(8)], 8, { lockWaitMs: 50 })).toThrow(
+      /Another append to CHANGES\.DAT has held its lock .* delete \.CHANGES\.DAT\.lock\./,
+    );
+    expect(existsSync(file)).toBe(false);
+    expect(existsSync(lockFileOf(file))).toBe(true);
+  });
+
+  it('names a missing batch-input folder instead of failing with a system error', () => {
+    expect(() => appendAtomically(join(tmpdir(), 'no-such-folder-4242', 'X.DAT'), [new Uint8Array(8)], 8)).toThrow(
+      /does not exist\. Create it or fix adapter\.batchInput\.file/,
+    );
   });
 });

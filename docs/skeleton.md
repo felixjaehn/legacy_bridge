@@ -54,6 +54,16 @@ Register a factory with `registerAdapter(kind, (ir, config, dir) => adapter)`; `
 that commits (`BAPI_TRANSACTION_COMMIT`) can refuse without it. Adapters never talk to Cedar, the PII Guard or the
 Audit log.
 
+**Writes to file-based systems: batch input.** The copybook adapter never writes a master file. With
+`adapter.batchInput` (a second copybook with change records, the batch-input file, stamp fields, `maxRecords`) it
+adds one `append` write per change layout: `dryRun` encodes and checks every record and returns the decoded preview
+for the approver, `invoke` refuses without `ctx.approval`, writes the approval id and correlation id into the record
+and appends all records of the call atomically under an exclusive lock; the batch job applies them later. The
+document number is `<FILE>-<yyyymmddhhmmss>/<first>-<last>`. First run:
+`bridge generate legacy/x.cpy --data-file <master> --batch-input <change.cpy> --batch-file <file> --approval-field
+<COBOL name> --correlation-field <COBOL name>`; the append stays `critical` until a person confirms it with
+`bridge enrich apply`. Details: `.kiro/specs/copybook-adapter/design.md`.
+
 ### 2. Policies (`*.cedar`)
 
 - **Default deny.** Nothing is allowed until a permit says so. Starter permits per system are in

@@ -18,3 +18,9 @@
 - [x] 7. Register in `packages/adapters` and the generator; contract template accepts `{ adapter }` mocks;
       `bridge generate` → `generated/customer-master`; runtime test (masking of bank and contact data, default deny)
   - _Requirements: 3.5, 4.3_
+- [x] 8. Batch input: change-record copybook → append operations (critical until confirmed), dry run with preview,
+      append only with a consumed approval, stamps, document number; PBT roundtrip and append-never-corrupts
+  - _Requirements: 5.1–5.5_
+- [x] 9. Exclusive lock and directory flush for appends (concurrent-process test); `bridge generate` with
+      `--data-file`, `--batch-input`, `--batch-file` and plain-English errors for missing or unappliable settings
+  - _Requirements: 5.4, 5.6_

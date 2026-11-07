@@ -1,0 +1,29 @@
+{
+  "adapter": {
+    "dataFile": "../../mocks/cobol-batch/data/PAYMAST.DAT",
+    "encoding": "ascii",
+    "batchInput": {
+      "copybook": "../../legacy/payroll-change.cpy",
+      "file": "../../mocks/cobol-batch/data/PAYCHG.DAT",
+      "stamp": {
+        "approvalId": "APPROVAL-REF",
+        "correlationId": "CORRELATION-ID"
+      },
+      "maxRecords": 20
+    },
+    "recordSeparator": "none",
+    "knownValueCategories": ["person-name", "bank-account"]
+  },
+  "maxResults": 200,
+  "contract": {
+    "mock": "@legacy-bridge/cobol-batch/payroll",
+    "samples": {
+      "payroll_get_employee": {
+        "employeeId": 10000001
+      },
+      "payroll_list_employees": {
+        "pageSize": 3
+      }
+    }
+  }
+}

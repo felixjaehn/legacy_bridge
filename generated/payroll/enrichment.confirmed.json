@@ -1,0 +1,293 @@
+{
+  "system": "payroll",
+  "confirmations": [
+    {
+      "id": "AppendPayChanges",
+      "fingerprint": "c5f00bbea3d714d8b5fca36e33fdc8011a8fc5c56aeccf4855a3530ecb20173a",
+      "classification": "write",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:31:55.946Z"
+    }
+  ],
+  "fields": [
+    {
+      "operation": "ListEmployees",
+      "path": "output.employeeId",
+      "fieldFingerprint": "2b08eff4f794e0af94a02c01e77e9e22892538db7dbca0af6e36a1f9e8712a49",
+      "category": "person-identifier",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:19.071Z"
+    },
+    {
+      "operation": "ListEmployees",
+      "path": "output.employeeName",
+      "fieldFingerprint": "e1f3461d6ddbbf09720bddb2fa1494574d4f115090850f28cadf8f849dd8cf1c",
+      "category": "person-name",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:19.370Z"
+    },
+    {
+      "operation": "ListEmployees",
+      "path": "output.employeeName.firstName",
+      "fieldFingerprint": "1f720bcb3c9328aba0af744285d8f0efd39609e653a80f8aa2d2c1865e789b39",
+      "category": "person-name",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:19.670Z"
+    },
+    {
+      "operation": "ListEmployees",
+      "path": "output.employeeName.lastName",
+      "fieldFingerprint": "8355b544143028c2f8b56abdfe004943feefbe962824735c65ad8b58aeb411a5",
+      "category": "person-name",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:19.976Z"
+    },
+    {
+      "operation": "ListEmployees",
+      "path": "output.payGrade",
+      "fieldFingerprint": "1994b5c76bbbaf03ea20c86af808939623e4ad47bda9015bef020b1032b35c00",
+      "category": "compensation",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:20.349Z"
+    },
+    {
+      "operation": "ListEmployees",
+      "path": "output.monthlySalary",
+      "fieldFingerprint": "edfe2f8ec63feb4cf41acc9ce1d20b222ae02a3eed36bba985dd3cb7b007e740",
+      "category": "compensation",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:20.677Z"
+    },
+    {
+      "operation": "ListEmployees",
+      "path": "output.salaryCurrency",
+      "fieldFingerprint": "bd69f9ffc5c0bb1487c01f14e96d081b320f485e42644746b37c98a55874cca2",
+      "category": "compensation",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:21.065Z"
+    },
+    {
+      "operation": "ListEmployees",
+      "path": "output.bankDetails",
+      "fieldFingerprint": "8617a4afb00741c2ac0dec27a438261fae1ff84b436b6be285c23ad3f227436e",
+      "category": "bank-account",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:21.379Z"
+    },
+    {
+      "operation": "ListEmployees",
+      "path": "output.bankDetails.accountHolder",
+      "fieldFingerprint": "37e4ec83dab15798575b2f3c94bd7dc78b0f64c80b4a097478b0b23403e32067",
+      "category": "bank-account",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:21.723Z"
+    },
+    {
+      "operation": "ListEmployees",
+      "path": "output.bankDetails.iban",
+      "fieldFingerprint": "7932cdcb34a08a7c62cfb1fcffcfd191e6e84ff76b62271a85ea9bf8c3dc1fb1",
+      "category": "bank-account",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:22.028Z"
+    },
+    {
+      "operation": "ListEmployees",
+      "path": "output.bankDetails.bic",
+      "fieldFingerprint": "68f4bf78d03657bd76159918e1bf41579554c061c326b7b89d87ae9c0120270b",
+      "category": "bank-account",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:22.331Z"
+    },
+    {
+      "operation": "GetEmployee",
+      "path": "input.employeeId",
+      "fieldFingerprint": "2b08eff4f794e0af94a02c01e77e9e22892538db7dbca0af6e36a1f9e8712a49",
+      "category": "person-identifier",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:22.658Z"
+    },
+    {
+      "operation": "GetEmployee",
+      "path": "output.employeeId",
+      "fieldFingerprint": "2b08eff4f794e0af94a02c01e77e9e22892538db7dbca0af6e36a1f9e8712a49",
+      "category": "person-identifier",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:22.992Z"
+    },
+    {
+      "operation": "GetEmployee",
+      "path": "output.employeeName",
+      "fieldFingerprint": "e1f3461d6ddbbf09720bddb2fa1494574d4f115090850f28cadf8f849dd8cf1c",
+      "category": "person-name",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:23.326Z"
+    },
+    {
+      "operation": "GetEmployee",
+      "path": "output.employeeName.firstName",
+      "fieldFingerprint": "1f720bcb3c9328aba0af744285d8f0efd39609e653a80f8aa2d2c1865e789b39",
+      "category": "person-name",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:23.663Z"
+    },
+    {
+      "operation": "GetEmployee",
+      "path": "output.employeeName.lastName",
+      "fieldFingerprint": "8355b544143028c2f8b56abdfe004943feefbe962824735c65ad8b58aeb411a5",
+      "category": "person-name",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:23.967Z"
+    },
+    {
+      "operation": "GetEmployee",
+      "path": "output.payGrade",
+      "fieldFingerprint": "1994b5c76bbbaf03ea20c86af808939623e4ad47bda9015bef020b1032b35c00",
+      "category": "compensation",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:24.289Z"
+    },
+    {
+      "operation": "GetEmployee",
+      "path": "output.monthlySalary",
+      "fieldFingerprint": "edfe2f8ec63feb4cf41acc9ce1d20b222ae02a3eed36bba985dd3cb7b007e740",
+      "category": "compensation",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:24.598Z"
+    },
+    {
+      "operation": "GetEmployee",
+      "path": "output.salaryCurrency",
+      "fieldFingerprint": "bd69f9ffc5c0bb1487c01f14e96d081b320f485e42644746b37c98a55874cca2",
+      "category": "compensation",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:24.911Z"
+    },
+    {
+      "operation": "GetEmployee",
+      "path": "output.bankDetails",
+      "fieldFingerprint": "8617a4afb00741c2ac0dec27a438261fae1ff84b436b6be285c23ad3f227436e",
+      "category": "bank-account",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:25.219Z"
+    },
+    {
+      "operation": "GetEmployee",
+      "path": "output.bankDetails.accountHolder",
+      "fieldFingerprint": "37e4ec83dab15798575b2f3c94bd7dc78b0f64c80b4a097478b0b23403e32067",
+      "category": "bank-account",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:25.520Z"
+    },
+    {
+      "operation": "GetEmployee",
+      "path": "output.bankDetails.iban",
+      "fieldFingerprint": "7932cdcb34a08a7c62cfb1fcffcfd191e6e84ff76b62271a85ea9bf8c3dc1fb1",
+      "category": "bank-account",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:25.825Z"
+    },
+    {
+      "operation": "GetEmployee",
+      "path": "output.bankDetails.bic",
+      "fieldFingerprint": "68f4bf78d03657bd76159918e1bf41579554c061c326b7b89d87ae9c0120270b",
+      "category": "bank-account",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:26.126Z"
+    },
+    {
+      "operation": "AppendPayChanges",
+      "path": "input.records.employeeId",
+      "fieldFingerprint": "2b08eff4f794e0af94a02c01e77e9e22892538db7dbca0af6e36a1f9e8712a49",
+      "category": "person-identifier",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:26.425Z"
+    },
+    {
+      "operation": "AppendPayChanges",
+      "path": "input.records.bankChange",
+      "fieldFingerprint": "33bd0e29725e8fa6f016a92837c1a2e2aa41053c27bc61498d540090dfb2645a",
+      "category": "bank-account",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:26.734Z"
+    },
+    {
+      "operation": "AppendPayChanges",
+      "path": "input.records.bankChange.newAccountHolder",
+      "fieldFingerprint": "bef460e4345fc9eb9b96d0e3fb75c1f65eff6da3d520d2724a7ec8893f5179df",
+      "category": "bank-account",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:27.059Z"
+    },
+    {
+      "operation": "AppendPayChanges",
+      "path": "input.records.bankChange.newIban",
+      "fieldFingerprint": "45e835698336ea092738def2b070c307adf0447c3a55ea95b16c16b4653d46f7",
+      "category": "bank-account",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:27.380Z"
+    },
+    {
+      "operation": "AppendPayChanges",
+      "path": "input.records.bankChange.newBic",
+      "fieldFingerprint": "d5874dbe19cfde324ba36fab47c6a2502563b520e8edf2a78e558d3b23ee9153",
+      "category": "bank-account",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:27.677Z"
+    },
+    {
+      "operation": "AppendPayChanges",
+      "path": "input.records.salaryChange",
+      "fieldFingerprint": "a2f0f4881be66f01ccaf7453b9fbb7dc0e042f2409980a3180c1fa269d3a84f3",
+      "category": "compensation",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:28.026Z"
+    },
+    {
+      "operation": "AppendPayChanges",
+      "path": "input.records.salaryChange.newMonthlySalary",
+      "fieldFingerprint": "360840ed7dfee6d482318673690c64264fbc1a4b2835fe6e4cea7ab24111da30",
+      "category": "compensation",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:28.351Z"
+    },
+    {
+      "operation": "AppendPayChanges",
+      "path": "input.records.salaryChange.newSalaryCurrency",
+      "fieldFingerprint": "175d9e2e942a845daeaed1422835bfe444d482bd32ab46d3b6ef0411dd2025c5",
+      "category": "compensation",
+      "sensitivity": "personal",
+      "confirmedBy": "carol",
+      "confirmedAt": "2026-11-07T10:32:28.655Z"
+    }
+  ]
+}

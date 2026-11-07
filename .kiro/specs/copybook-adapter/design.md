@@ -20,6 +20,7 @@ agent ──tool call──▶ runtime ──Gatekeeper──▶ CopybookFileAda
 | `parse.ts`   | Source format, period-terminated entries, entry tree, byte layout, IR fields and the two operations |
 | `codec.ts`   | `encodeRecord` / `decodeRecord` / `decodeTopField` over the layout                                  |
 | `adapter.ts` | `CopybookFileAdapter` (describe/invoke): file reading, record splitting, list paging, get by key    |
+| `batch.ts`   | batch input: `prepareBatch` (checks, encode, preview), `stampRecord`, `appendAtomically` (lock)     |
 
 Registered in `packages/adapters` (`registerAdapter('copybook', …)`, the runtime passes the generated directory as
 `baseDir`) and in the generator parser table (`packages/generator/src/describe.ts`).
@@ -39,8 +40,20 @@ Registered in `packages/adapters` (`registerAdapter('copybook', …)`, the runti
   negative digits is accepted when reading.
 - **REDEFINES = views.** All alternatives are optional in the IR. Reading keeps every view whose bytes decode and
   drops the others (for example a packed view over text); writing accepts only one alternative per byte range.
-- **Read-only by construction.** Batch files are snapshots; a write would bypass the batch's own checks. There is no
-  write path, so no approval flow is needed; both tools are `read` (classification source `inferred`).
+- **The master file is never written.** Batch files are snapshots; writing them would bypass the batch job's own
+  checks. The list and get tools are `read` (classification source `inferred`).
+- **Changes as batch input.** Mainframe shops change master data by appending change records to a batch-input file
+  that a nightly job applies (here `PAYUPD`). With `adapter.batchInput` the adapter does the same: a second copybook
+  describes the change records, each 01-level layout becomes one `append` write (source `unknown`, so `critical`
+  until a person confirms it). `dryRun` encodes and checks every record and returns the decoded preview for the
+  approval screen; `invoke` refuses without a consumed approval, re-checks, stamps approval id and correlation id
+  into the record (the batch job and the audit log can be joined) and appends. The document number is the batch id
+  plus the record sequence range. Problems name record and field only, values may be personal.
+- **Append = lock + temp file + rename.** `appendAtomically` takes an exclusive lock file (`.<file>.lock`, created
+  with `wx`, waits up to 10 s, a stale lock is never broken silently), writes old bytes plus new records to a temp
+  file, flushes it, renames it over the file and flushes the directory where the platform allows it. A crash leaves
+  the old or the new file; concurrent appends from several processes are serialised (tested with four processes).
+  Rewriting the whole file is fine for batch-input files (thousands of records, emptied by each batch run).
 - **COMP is big-endian, 2/4/8 bytes** (IBM). COMP-5 (native byte order) is refused. GnuCOBOL's default 1-byte
   binary for 1-2 digits differs; the sample copybook has no such field.
 - **Contract mock without HTTP.** A file system has no endpoint. The generated contract test template accepts mocks
@@ -57,6 +70,19 @@ Registered in `packages/adapters` (`registerAdapter('copybook', …)`, the runti
   (`--check` reports drift).
 - `Dockerfile` + `scripts/regenerate.sh` – build CUSTMAST with GnuCOBOL (Debian `gnucobol`), run it and compare its
   ASCII output byte for byte with `data/CUSTMAST.DAT`. Not run in the build sandbox (no Docker daemon, no `cobc`).
+
+## Batch-input settings (`bridge.config.json` → `adapter.batchInput`)
+
+| Key          | Meaning                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------- |
+| `copybook`   | change-record copybook, relative to the generated directory (read by `bridge generate`)           |
+| `file`       | the batch-input file the records are appended to, relative to the generated directory             |
+| `keyField`   | COBOL name of the change field that names the master record (default: the master key's name)      |
+| `stamp`      | `{ approvalId, correlationId }`: COBOL names of fields filled at execution, not part of the input |
+| `maxRecords` | most records per call (default 100)                                                               |
+
+First run: `bridge generate legacy/x.cpy --data-file <master> --batch-input <change.cpy> --batch-file <file>` writes
+these paths relative to the generated directory. Later runs read them from the human-owned config.
 
 ## Generated system
 

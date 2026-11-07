@@ -1,0 +1,996 @@
+{
+  "irVersion": "1",
+  "system": {
+    "id": "payroll",
+    "kind": "copybook",
+    "name": "Payroll",
+    "description": "Fixed-length EMPLOYEE-RECORD records described by the COBOL copybook payroll.cpy, with change records for a batch-input file described by payroll-change.cpy.",
+    "sourceHash": "80368df033e43ccca77bedfda5541da545dd094ff8fce34214438c39f68ae974",
+    "sourceFile": "legacy/payroll.cpy"
+  },
+  "types": {
+    "Employee": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "employeeId",
+          "title": "EMPLOYEE-ID",
+          "description": "PIC 9(8)",
+          "type": {
+            "kind": "integer",
+            "min": 0,
+            "max": 99999999
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "personal",
+          "category": "person-identifier",
+          "sensitivitySource": "confirmed",
+          "confidence": 1
+        },
+        {
+          "name": "employeeName",
+          "title": "EMPLOYEE-NAME",
+          "description": "group EMPLOYEE-NAME",
+          "type": {
+            "kind": "object",
+            "fields": [
+              {
+                "name": "firstName",
+                "title": "FIRST-NAME",
+                "description": "PIC X(25)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 25
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "personal",
+                "category": "person-name",
+                "sensitivitySource": "confirmed",
+                "confidence": 1
+              },
+              {
+                "name": "lastName",
+                "title": "LAST-NAME",
+                "description": "PIC X(30)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 30
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "personal",
+                "category": "person-name",
+                "sensitivitySource": "confirmed",
+                "confidence": 1
+              }
+            ]
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "personal",
+          "category": "person-name",
+          "sensitivitySource": "confirmed",
+          "confidence": 1
+        },
+        {
+          "name": "costCenter",
+          "title": "COST-CENTER",
+          "description": "PIC X(10)",
+          "type": {
+            "kind": "string",
+            "maxLength": 10
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
+        },
+        {
+          "name": "payGrade",
+          "title": "PAY-GRADE",
+          "description": "PIC X(4)",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "personal",
+          "category": "compensation",
+          "sensitivitySource": "confirmed",
+          "confidence": 1
+        },
+        {
+          "name": "monthlySalary",
+          "title": "MONTHLY-SALARY",
+          "description": "PIC S9(7)V99 COMP-3; decimal as string, up to 7 digits before and 2 after the point",
+          "type": {
+            "kind": "string",
+            "format": "decimal"
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "personal",
+          "category": "compensation",
+          "sensitivitySource": "confirmed",
+          "confidence": 1
+        },
+        {
+          "name": "salaryCurrency",
+          "title": "SALARY-CURRENCY",
+          "description": "PIC X(3)",
+          "type": {
+            "kind": "string",
+            "maxLength": 3
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "personal",
+          "category": "compensation",
+          "sensitivitySource": "confirmed",
+          "confidence": 1
+        },
+        {
+          "name": "bankDetails",
+          "title": "BANK-DETAILS",
+          "description": "group BANK-DETAILS",
+          "type": {
+            "kind": "object",
+            "fields": [
+              {
+                "name": "accountHolder",
+                "title": "ACCOUNT-HOLDER",
+                "description": "PIC X(35)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 35
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "personal",
+                "category": "bank-account",
+                "sensitivitySource": "confirmed",
+                "confidence": 1
+              },
+              {
+                "name": "iban",
+                "title": "IBAN",
+                "description": "PIC X(34)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 34
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "personal",
+                "category": "bank-account",
+                "sensitivitySource": "confirmed",
+                "confidence": 1
+              },
+              {
+                "name": "bic",
+                "title": "BIC",
+                "description": "PIC X(11)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 11
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "personal",
+                "category": "bank-account",
+                "sensitivitySource": "confirmed",
+                "confidence": 1
+              }
+            ]
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "personal",
+          "category": "bank-account",
+          "sensitivitySource": "confirmed",
+          "confidence": 1
+        },
+        {
+          "name": "employmentStatus",
+          "title": "EMPLOYMENT-STATUS",
+          "description": "PIC X; one of: \"A\" (EMPLOYEE-ACTIVE), \"L\" (EMPLOYEE-ON-LEAVE), \"X\" (EMPLOYEE-LEFT)",
+          "type": {
+            "kind": "string",
+            "maxLength": 1
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
+        },
+        {
+          "name": "lastChangeDate",
+          "title": "LAST-CHANGE-DATE",
+          "description": "PIC 9(8)",
+          "type": {
+            "kind": "integer",
+            "min": 0,
+            "max": 99999999
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
+        }
+      ]
+    },
+    "PayChange": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "changeType",
+          "title": "CHANGE-TYPE",
+          "description": "PIC X; one of: \"B\" (CHANGE-BANK-DETAILS), \"S\" (CHANGE-SALARY)",
+          "type": {
+            "kind": "string",
+            "maxLength": 1
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "other",
+          "sensitivitySource": "inferred",
+          "confidence": 0.7
+        },
+        {
+          "name": "employeeId",
+          "title": "EMPLOYEE-ID",
+          "description": "PIC 9(8)",
+          "type": {
+            "kind": "integer",
+            "min": 0,
+            "max": 99999999
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "personal",
+          "category": "person-identifier",
+          "sensitivitySource": "confirmed",
+          "confidence": 1
+        },
+        {
+          "name": "effectiveDate",
+          "title": "EFFECTIVE-DATE",
+          "description": "PIC 9(8)",
+          "type": {
+            "kind": "integer",
+            "min": 0,
+            "max": 99999999
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "date",
+          "sensitivitySource": "inferred",
+          "confidence": 0.8
+        },
+        {
+          "name": "bankChange",
+          "title": "BANK-CHANGE",
+          "description": "group BANK-CHANGE",
+          "type": {
+            "kind": "object",
+            "fields": [
+              {
+                "name": "newAccountHolder",
+                "title": "NEW-ACCOUNT-HOLDER",
+                "description": "PIC X(35)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 35
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "personal",
+                "category": "bank-account",
+                "sensitivitySource": "confirmed",
+                "confidence": 1
+              },
+              {
+                "name": "newIban",
+                "title": "NEW-IBAN",
+                "description": "PIC X(34)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 34
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "personal",
+                "category": "bank-account",
+                "sensitivitySource": "confirmed",
+                "confidence": 1
+              },
+              {
+                "name": "newBic",
+                "title": "NEW-BIC",
+                "description": "PIC X(11)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 11
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "personal",
+                "category": "bank-account",
+                "sensitivitySource": "confirmed",
+                "confidence": 1
+              }
+            ]
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "personal",
+          "category": "bank-account",
+          "sensitivitySource": "confirmed",
+          "confidence": 1
+        },
+        {
+          "name": "salaryChange",
+          "title": "SALARY-CHANGE",
+          "description": "group SALARY-CHANGE; same bytes as BANK-CHANGE (REDEFINES); omitted when the bytes do not fit this view",
+          "type": {
+            "kind": "object",
+            "fields": [
+              {
+                "name": "newMonthlySalary",
+                "title": "NEW-MONTHLY-SALARY",
+                "description": "PIC S9(7)V99 COMP-3; decimal as string, up to 7 digits before and 2 after the point",
+                "type": {
+                  "kind": "string",
+                  "format": "decimal"
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "personal",
+                "category": "compensation",
+                "sensitivitySource": "confirmed",
+                "confidence": 1
+              },
+              {
+                "name": "newSalaryCurrency",
+                "title": "NEW-SALARY-CURRENCY",
+                "description": "PIC X(3)",
+                "type": {
+                  "kind": "string",
+                  "maxLength": 3
+                },
+                "required": true,
+                "key": false,
+                "sensitivity": "personal",
+                "category": "compensation",
+                "sensitivitySource": "confirmed",
+                "confidence": 1
+              }
+            ]
+          },
+          "required": false,
+          "key": false,
+          "sensitivity": "personal",
+          "category": "compensation",
+          "sensitivitySource": "confirmed",
+          "confidence": 1
+        },
+        {
+          "name": "reasonCode",
+          "title": "REASON-CODE",
+          "description": "PIC X(4); one of: \"ACCT\" (REASON-NEW-ACCOUNT), \"PROM\" (REASON-PROMOTION), \"ANRV\" (REASON-ANNUAL-REVIEW), \"CORR\" (REASON-CORRECTION)",
+          "type": {
+            "kind": "string",
+            "maxLength": 4
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "internal",
+          "category": "identifier",
+          "sensitivitySource": "inferred",
+          "confidence": 0.75
+        }
+      ]
+    }
+  },
+  "operations": [
+    {
+      "id": "ListEmployees",
+      "toolName": "payroll_list_employees",
+      "title": "List Employees",
+      "description": "Lists EMPLOYEE-RECORD records (200 bytes each) from the fixed-length file of Payroll, in file order. Read-only.",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [],
+      "output": {
+        "kind": "array",
+        "items": {
+          "kind": "ref",
+          "name": "Employee"
+        }
+      },
+      "paging": {
+        "style": "offset",
+        "defaultPageSize": 50
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "copybook",
+        "entitySet": "EMPLOYEE-RECORD",
+        "record": "EMPLOYEE-RECORD",
+        "recordLength": 200,
+        "keys": [
+          "employeeId"
+        ],
+        "layout": {
+          "name": "EMPLOYEE-RECORD",
+          "field": "employeeRecord",
+          "offset": 0,
+          "size": 200,
+          "children": [
+            {
+              "name": "EMPLOYEE-ID",
+              "field": "employeeId",
+              "offset": 0,
+              "size": 8,
+              "kind": "zoned",
+              "pic": "9(8)",
+              "digits": 8,
+              "scale": 0,
+              "signed": false
+            },
+            {
+              "name": "EMPLOYEE-NAME",
+              "field": "employeeName",
+              "offset": 8,
+              "size": 55,
+              "children": [
+                {
+                  "name": "FIRST-NAME",
+                  "field": "firstName",
+                  "offset": 0,
+                  "size": 25,
+                  "kind": "alphanumeric",
+                  "pic": "X(25)"
+                },
+                {
+                  "name": "LAST-NAME",
+                  "field": "lastName",
+                  "offset": 25,
+                  "size": 30,
+                  "kind": "alphanumeric",
+                  "pic": "X(30)"
+                }
+              ]
+            },
+            {
+              "name": "COST-CENTER",
+              "field": "costCenter",
+              "offset": 63,
+              "size": 10,
+              "kind": "alphanumeric",
+              "pic": "X(10)"
+            },
+            {
+              "name": "PAY-GRADE",
+              "field": "payGrade",
+              "offset": 73,
+              "size": 4,
+              "kind": "alphanumeric",
+              "pic": "X(4)"
+            },
+            {
+              "name": "MONTHLY-SALARY",
+              "field": "monthlySalary",
+              "offset": 77,
+              "size": 5,
+              "kind": "packed",
+              "pic": "S9(7)V99",
+              "digits": 9,
+              "scale": 2,
+              "signed": true
+            },
+            {
+              "name": "SALARY-CURRENCY",
+              "field": "salaryCurrency",
+              "offset": 82,
+              "size": 3,
+              "kind": "alphanumeric",
+              "pic": "X(3)"
+            },
+            {
+              "name": "BANK-DETAILS",
+              "field": "bankDetails",
+              "offset": 85,
+              "size": 80,
+              "children": [
+                {
+                  "name": "ACCOUNT-HOLDER",
+                  "field": "accountHolder",
+                  "offset": 0,
+                  "size": 35,
+                  "kind": "alphanumeric",
+                  "pic": "X(35)"
+                },
+                {
+                  "name": "IBAN",
+                  "field": "iban",
+                  "offset": 35,
+                  "size": 34,
+                  "kind": "alphanumeric",
+                  "pic": "X(34)"
+                },
+                {
+                  "name": "BIC",
+                  "field": "bic",
+                  "offset": 69,
+                  "size": 11,
+                  "kind": "alphanumeric",
+                  "pic": "X(11)"
+                }
+              ]
+            },
+            {
+              "name": "EMPLOYMENT-STATUS",
+              "field": "employmentStatus",
+              "offset": 165,
+              "size": 1,
+              "kind": "alphanumeric",
+              "pic": "X"
+            },
+            {
+              "name": "LAST-CHANGE-DATE",
+              "field": "lastChangeDate",
+              "offset": 166,
+              "size": 8,
+              "kind": "zoned",
+              "pic": "9(8)",
+              "digits": 8,
+              "scale": 0,
+              "signed": false
+            },
+            {
+              "name": "FILLER",
+              "offset": 174,
+              "size": 26,
+              "kind": "alphanumeric",
+              "pic": "X(26)"
+            }
+          ]
+        },
+        "kind": "list"
+      }
+    },
+    {
+      "id": "GetEmployee",
+      "toolName": "payroll_get_employee",
+      "title": "Get Employee",
+      "description": "Reads one EMPLOYEE-RECORD record by EMPLOYEE-ID from the fixed-length file of Payroll. Read-only.",
+      "classification": "read",
+      "classificationSource": "inferred",
+      "input": [
+        {
+          "name": "employeeId",
+          "title": "EMPLOYEE-ID",
+          "description": "PIC 9(8)",
+          "type": {
+            "kind": "integer",
+            "min": 0,
+            "max": 99999999
+          },
+          "required": true,
+          "key": true,
+          "sensitivity": "personal",
+          "category": "person-identifier",
+          "sensitivitySource": "confirmed",
+          "confidence": 1
+        }
+      ],
+      "output": {
+        "kind": "ref",
+        "name": "Employee"
+      },
+      "supportsDryRun": false,
+      "binding": {
+        "protocol": "copybook",
+        "entitySet": "EMPLOYEE-RECORD",
+        "record": "EMPLOYEE-RECORD",
+        "recordLength": 200,
+        "keys": [
+          "employeeId"
+        ],
+        "layout": {
+          "name": "EMPLOYEE-RECORD",
+          "field": "employeeRecord",
+          "offset": 0,
+          "size": 200,
+          "children": [
+            {
+              "name": "EMPLOYEE-ID",
+              "field": "employeeId",
+              "offset": 0,
+              "size": 8,
+              "kind": "zoned",
+              "pic": "9(8)",
+              "digits": 8,
+              "scale": 0,
+              "signed": false
+            },
+            {
+              "name": "EMPLOYEE-NAME",
+              "field": "employeeName",
+              "offset": 8,
+              "size": 55,
+              "children": [
+                {
+                  "name": "FIRST-NAME",
+                  "field": "firstName",
+                  "offset": 0,
+                  "size": 25,
+                  "kind": "alphanumeric",
+                  "pic": "X(25)"
+                },
+                {
+                  "name": "LAST-NAME",
+                  "field": "lastName",
+                  "offset": 25,
+                  "size": 30,
+                  "kind": "alphanumeric",
+                  "pic": "X(30)"
+                }
+              ]
+            },
+            {
+              "name": "COST-CENTER",
+              "field": "costCenter",
+              "offset": 63,
+              "size": 10,
+              "kind": "alphanumeric",
+              "pic": "X(10)"
+            },
+            {
+              "name": "PAY-GRADE",
+              "field": "payGrade",
+              "offset": 73,
+              "size": 4,
+              "kind": "alphanumeric",
+              "pic": "X(4)"
+            },
+            {
+              "name": "MONTHLY-SALARY",
+              "field": "monthlySalary",
+              "offset": 77,
+              "size": 5,
+              "kind": "packed",
+              "pic": "S9(7)V99",
+              "digits": 9,
+              "scale": 2,
+              "signed": true
+            },
+            {
+              "name": "SALARY-CURRENCY",
+              "field": "salaryCurrency",
+              "offset": 82,
+              "size": 3,
+              "kind": "alphanumeric",
+              "pic": "X(3)"
+            },
+            {
+              "name": "BANK-DETAILS",
+              "field": "bankDetails",
+              "offset": 85,
+              "size": 80,
+              "children": [
+                {
+                  "name": "ACCOUNT-HOLDER",
+                  "field": "accountHolder",
+                  "offset": 0,
+                  "size": 35,
+                  "kind": "alphanumeric",
+                  "pic": "X(35)"
+                },
+                {
+                  "name": "IBAN",
+                  "field": "iban",
+                  "offset": 35,
+                  "size": 34,
+                  "kind": "alphanumeric",
+                  "pic": "X(34)"
+                },
+                {
+                  "name": "BIC",
+                  "field": "bic",
+                  "offset": 69,
+                  "size": 11,
+                  "kind": "alphanumeric",
+                  "pic": "X(11)"
+                }
+              ]
+            },
+            {
+              "name": "EMPLOYMENT-STATUS",
+              "field": "employmentStatus",
+              "offset": 165,
+              "size": 1,
+              "kind": "alphanumeric",
+              "pic": "X"
+            },
+            {
+              "name": "LAST-CHANGE-DATE",
+              "field": "lastChangeDate",
+              "offset": 166,
+              "size": 8,
+              "kind": "zoned",
+              "pic": "9(8)",
+              "digits": 8,
+              "scale": 0,
+              "signed": false
+            },
+            {
+              "name": "FILLER",
+              "offset": 174,
+              "size": 26,
+              "kind": "alphanumeric",
+              "pic": "X(26)"
+            }
+          ]
+        },
+        "kind": "get"
+      }
+    },
+    {
+      "id": "AppendPayChanges",
+      "toolName": "payroll_append_pay_changes",
+      "title": "Append Pay Changes",
+      "description": "Appends PAY-CHANGE-RECORD records (200 bytes each) to the batch-input file of Payroll; a batch job applies them to the EMPLOYEE-RECORD file later. All records of one call are one change with one approval. The dry run checks every record (lengths, PIC ranges, condition values, EMPLOYEE-ID exists in the EMPLOYEE-RECORD file) without writing.",
+      "classification": "write",
+      "classificationSource": "confirmed",
+      "input": [
+        {
+          "name": "records",
+          "title": "PAY-CHANGE-RECORD",
+          "description": "1 to 20 PAY-CHANGE-RECORD records; approvalRef and correlationId are filled at execution",
+          "type": {
+            "kind": "array",
+            "items": {
+              "kind": "ref",
+              "name": "PayChange"
+            },
+            "maxItems": 20
+          },
+          "required": true,
+          "key": false,
+          "sensitivity": "personal",
+          "category": "other",
+          "sensitivitySource": "declared",
+          "confidence": 1
+        }
+      ],
+      "output": {
+        "kind": "object",
+        "fields": [
+          {
+            "name": "batchId",
+            "type": {
+              "kind": "string"
+            },
+            "required": true,
+            "key": false,
+            "sensitivity": "internal"
+          },
+          {
+            "name": "file",
+            "type": {
+              "kind": "string"
+            },
+            "required": true,
+            "key": false,
+            "sensitivity": "internal"
+          },
+          {
+            "name": "firstSequence",
+            "type": {
+              "kind": "integer",
+              "min": 1
+            },
+            "required": true,
+            "key": false,
+            "sensitivity": "internal"
+          },
+          {
+            "name": "lastSequence",
+            "type": {
+              "kind": "integer",
+              "min": 1
+            },
+            "required": true,
+            "key": false,
+            "sensitivity": "internal"
+          },
+          {
+            "name": "recordCount",
+            "type": {
+              "kind": "integer",
+              "min": 1
+            },
+            "required": true,
+            "key": false,
+            "sensitivity": "internal"
+          }
+        ]
+      },
+      "supportsDryRun": true,
+      "binding": {
+        "protocol": "copybook",
+        "kind": "append",
+        "record": "PAY-CHANGE-RECORD",
+        "recordLength": 200,
+        "layout": {
+          "name": "PAY-CHANGE-RECORD",
+          "field": "payChangeRecord",
+          "offset": 0,
+          "size": 200,
+          "children": [
+            {
+              "name": "CHANGE-TYPE",
+              "field": "changeType",
+              "offset": 0,
+              "size": 1,
+              "kind": "alphanumeric",
+              "pic": "X"
+            },
+            {
+              "name": "EMPLOYEE-ID",
+              "field": "employeeId",
+              "offset": 1,
+              "size": 8,
+              "kind": "zoned",
+              "pic": "9(8)",
+              "digits": 8,
+              "scale": 0,
+              "signed": false
+            },
+            {
+              "name": "EFFECTIVE-DATE",
+              "field": "effectiveDate",
+              "offset": 9,
+              "size": 8,
+              "kind": "zoned",
+              "pic": "9(8)",
+              "digits": 8,
+              "scale": 0,
+              "signed": false
+            },
+            {
+              "name": "BANK-CHANGE",
+              "field": "bankChange",
+              "offset": 17,
+              "size": 80,
+              "children": [
+                {
+                  "name": "NEW-ACCOUNT-HOLDER",
+                  "field": "newAccountHolder",
+                  "offset": 0,
+                  "size": 35,
+                  "kind": "alphanumeric",
+                  "pic": "X(35)"
+                },
+                {
+                  "name": "NEW-IBAN",
+                  "field": "newIban",
+                  "offset": 35,
+                  "size": 34,
+                  "kind": "alphanumeric",
+                  "pic": "X(34)"
+                },
+                {
+                  "name": "NEW-BIC",
+                  "field": "newBic",
+                  "offset": 69,
+                  "size": 11,
+                  "kind": "alphanumeric",
+                  "pic": "X(11)"
+                }
+              ]
+            },
+            {
+              "name": "SALARY-CHANGE",
+              "field": "salaryChange",
+              "offset": 17,
+              "size": 80,
+              "redefines": "BANK-CHANGE",
+              "children": [
+                {
+                  "name": "NEW-MONTHLY-SALARY",
+                  "field": "newMonthlySalary",
+                  "offset": 0,
+                  "size": 5,
+                  "kind": "packed",
+                  "pic": "S9(7)V99",
+                  "digits": 9,
+                  "scale": 2,
+                  "signed": true
+                },
+                {
+                  "name": "NEW-SALARY-CURRENCY",
+                  "field": "newSalaryCurrency",
+                  "offset": 5,
+                  "size": 3,
+                  "kind": "alphanumeric",
+                  "pic": "X(3)"
+                },
+                {
+                  "name": "FILLER",
+                  "offset": 8,
+                  "size": 72,
+                  "kind": "alphanumeric",
+                  "pic": "X(72)"
+                }
+              ]
+            },
+            {
+              "name": "REASON-CODE",
+              "field": "reasonCode",
+              "offset": 97,
+              "size": 4,
+              "kind": "alphanumeric",
+              "pic": "X(4)"
+            },
+            {
+              "name": "APPROVAL-REF",
+              "field": "approvalRef",
+              "offset": 101,
+              "size": 36,
+              "kind": "alphanumeric",
+              "pic": "X(36)"
+            },
+            {
+              "name": "CORRELATION-ID",
+              "field": "correlationId",
+              "offset": 137,
+              "size": 36,
+              "kind": "alphanumeric",
+              "pic": "X(36)"
+            },
+            {
+              "name": "FILLER",
+              "offset": 173,
+              "size": 27,
+              "kind": "alphanumeric",
+              "pic": "X(27)"
+            }
+          ]
+        },
+        "masterKey": "employeeId",
+        "referenceField": "employeeId",
+        "stamp": {
+          "approvalId": "approvalRef",
+          "correlationId": "correlationId"
+        },
+        "allowedValues": {
+          "changeType": [
+            "B",
+            "S"
+          ],
+          "reasonCode": [
+            "ACCT",
+            "PROM",
+            "ANRV",
+            "CORR"
+          ]
+        },
+        "maxRecords": 20
+      }
+    }
+  ]
+}

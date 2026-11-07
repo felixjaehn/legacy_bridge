@@ -26,6 +26,9 @@ importers:
       '@legacy-bridge/parcel-tracking':
         specifier: workspace:*
         version: link:mocks/parcel-tracking
+      '@legacy-bridge/payee-check':
+        specifier: workspace:*
+        version: link:mocks/payee-check
       '@legacy-bridge/runtime':
         specifier: workspace:*
         version: link:packages/runtime
@@ -110,8 +113,28 @@ importers:
       '@legacy-bridge/adapter-copybook':
         specifier: workspace:*
         version: link:../../packages/adapter-copybook
+    devDependencies:
+      '@legacy-bridge/pii-guard':
+        specifier: workspace:*
+        version: link:../../packages/pii-guard
 
   mocks/parcel-tracking:
+    dependencies:
+      '@hono/node-server':
+        specifier: ^2.1.6
+        version: 2.1.6(hono@4.13.16)
+      fast-xml-parser:
+        specifier: ^5.12.0
+        version: 5.12.0
+      hono:
+        specifier: ^4.13.16
+        version: 4.13.16
+    devDependencies:
+      '@legacy-bridge/adapter-soap':
+        specifier: workspace:*
+        version: link:../../packages/adapter-soap
+
+  mocks/payee-check:
     dependencies:
       '@hono/node-server':
         specifier: ^2.1.6

@@ -1,0 +1,22 @@
+{
+  "name": "@legacy-bridge/payee-check",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Payee Check – SOAP 1.1 verification-of-payee mock (invented data) serving legacy/payee-check.wsdl.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.6",
+    "fast-xml-parser": "^5.12.0",
+    "hono": "^4.13.16"
+  },
+  "devDependencies": {
+    "@legacy-bridge/adapter-soap": "workspace:*"
+  }
+}
