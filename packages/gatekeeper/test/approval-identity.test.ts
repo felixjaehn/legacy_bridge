@@ -161,6 +161,51 @@ describe('a rejection reason reaches the agent and the chain only pseudonymised'
     });
     expect(readFileSync(book.file, 'utf8')).not.toContain('Mortimer');
   });
+
+  it('fail-closed: a reason that cannot be pseudonymised is neither stored nor recorded', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gate-reason-'));
+    const book = BookOfTheDead.open(join(dir, 'book'));
+    const approvals = new ApprovalStore(join(dir, 'approvals'), book, undefined, {
+      pseudonymiseText: () => {
+        throw new Error('vault unavailable');
+      },
+    });
+    const a = approvals.create({
+      correlationId: 'c-2',
+      system: 'hr',
+      tool: 'hr_pay_employee',
+      principal: 'alice',
+      params: { amount: 1 },
+      sensitivity: {},
+      requiresSecondApproval: false,
+    });
+    const before = book.entries().length;
+    expect(() => approvals.decide(a.id, { approver: 'bob', verdict: 'reject', reason: 'not on file' })).toThrow(
+      /could not be checked for personal data \(vault unavailable\), so nothing was decided/,
+    );
+    expect(approvals.get(a.id)!.status).toBe('pending');
+    expect(book.entries()).toHaveLength(before);
+  });
+
+  it('pseudonymises the reason with the hook before it is stored and recorded', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gate-reason-'));
+    const book = BookOfTheDead.open(join(dir, 'book'));
+    const approvals = new ApprovalStore(join(dir, 'approvals'), book, undefined, {
+      pseudonymiseText: (_a, text) => text.replace('Mortimer Grave', '[[PII_0a0a]]'),
+    });
+    const a = approvals.create({
+      correlationId: 'c-3',
+      system: 'hr',
+      tool: 'hr_pay_employee',
+      principal: 'alice',
+      params: { amount: 1 },
+      sensitivity: {},
+      requiresSecondApproval: false,
+    });
+    const r = approvals.decide(a.id, { approver: 'bob', verdict: 'reject', reason: 'Mortimer Grave left' });
+    expect(r.reason).toBe('[[PII_0a0a]] left');
+    expect(readFileSync(book.file, 'utf8')).not.toContain('Mortimer');
+  });
 });
 
 describe('an approved write survives a restart', () => {

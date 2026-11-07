@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { canonicalJson, type EntryInput } from '@necro/book-of-the-dead';
 import { wholeValueLabel, type DetectorOptions } from './detectors.ts';
-import { labelFor } from './placeholder.ts';
+import { findPlaceholders, labelFor } from './placeholder.ts';
 import {
   MIN_EXACT_LENGTH,
   MIN_SUBSTRING_LENGTH,
@@ -147,6 +147,26 @@ export class PiiGuard {
   }
 
   /**
+   * Pseudonymises free text a human typed for a request of session `sessionId` (e.g. a rejection reason) in that
+   * session: registered known values, detector hits and also every clear value behind the placeholders found in
+   * `related` (the request's parameters, dry run, evidence). The last part works in a process that never registered
+   * any known values, such as a standalone approval UI, because the values are looked up in the vault. Values of
+   * erased subjects and unknown placeholders are skipped. A name the request never contained is only caught if it
+   * is registered or matched by a detector.
+   */
+  pseudonymiseHumanText(sessionId: string, text: string, related: unknown): string {
+    const s = this.sessionById(sessionId);
+    for (const placeholder of collectPlaceholders(related)) {
+      const r = this.store.load(sessionId, placeholder);
+      if (r.status !== 'ok') continue;
+      const v = r.record.value;
+      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
+        s.pseudonymiseValue(v, r.record.label, r.record.subject);
+    }
+    return s.pseudonymiseText(text).text;
+  }
+
+  /**
    * Book of the Dead filter: replaces every known or pseudonymised clear value in the free-form parts of an entry
    * (intent, params, dry run, corrections, reason, decision reason, result message, data) with `[pii <LABEL> removed]`. Hashes, ids
    * and names of tools are left alone. Last line of defence; the Gatekeeper already records placeholders.
@@ -214,6 +234,14 @@ export class PiiGuard {
 }
 
 const removed = (label: string) => `[pii ${label} removed]`;
+
+/** Every distinct placeholder in the strings of a nested value. */
+function collectPlaceholders(value: unknown, out = new Set<string>()): Set<string> {
+  if (typeof value === 'string') for (const f of findPlaceholders(value)) out.add(f.placeholder);
+  else if (Array.isArray(value)) for (const v of value) collectPlaceholders(v, out);
+  else if (value && typeof value === 'object') for (const v of Object.values(value)) collectPlaceholders(v, out);
+  return out;
+}
 
 function longFirst(m: Map<string, KnownEntry>): KnownEntry[] {
   return [...m.values()]

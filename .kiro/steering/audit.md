@@ -18,7 +18,9 @@ inclusion: always
 - **Pseudonyms and fingerprints only.** Parameters, results and intents in the chain hold PII Guard placeholders or
   keyed `[redacted hmac-sha256:…]` fingerprints (unkeyed `sha256:` only without a PII guard); a book filter refuses
   any clear value the guard has seen (nothing is written). Human free text (rejection reasons) is pseudonymised
-  before it reaches the agent or the chain.
+  in the request's PII session before it is stored, reaches the agent or the chain: registered known values,
+  detector hits and every clear value behind the request's own placeholders (fail-closed). A name the request never
+  contained and no detector matches cannot be recognised. Screens never show unkeyed fingerprints.
 - **Reveals** of sensitive values are events (`pii-revealed` / `pii-reveal-denied`: who, approval, field, category,
   placeholder or fingerprint, policy) written before the value is sent; no entry, no value.
 - **Field-semantics confirmations** (`field-semantics-confirmed`) and classification confirmations record

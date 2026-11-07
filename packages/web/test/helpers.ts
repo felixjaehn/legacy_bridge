@@ -16,10 +16,9 @@ export const alice = { id: 'alice', groups: ['clerks'] };
 
 export function setup(
   o: Partial<Omit<ApprovalAppOptions, 'env'>> = {},
-  envOptions: { rateLimit?: false; policies?: string[] } = {},
+  envOptions: { rateLimit?: false; policies?: string[]; home?: string } = {},
 ) {
-  const home = mkdtempSync(join(tmpdir(), 'web-'));
-  const { policies = [], ...rest } = envOptions;
+  const { policies = [], home = mkdtempSync(join(tmpdir(), 'web-')), ...rest } = envOptions;
   const env = NecroEnvironment.open({ home, policies: [POLICIES, ...policies], approvalBaseUrl: BASE, ...rest });
   const app = createApprovalApp({ env, devLogin: true, ...o });
   return { home, env, app };

@@ -85,6 +85,12 @@ export function redactDeep(
 export interface ApprovalStoreOptions {
   /** Keyed fingerprint for clear values recorded in the chain (the runtime passes `PiiGuard.fingerprint`). */
   fingerprint?: Fingerprint;
+  /**
+   * Pseudonymises free text a human typed for a request (rejection or approval reason) before it is stored or
+   * recorded. The runtime passes the PII guard, which also catches the clear values behind the request's own
+   * placeholders. Without it only detector hits are fingerprinted in the chain.
+   */
+  pseudonymiseText?: (a: Approval, text: string) => string;
 }
 
 /**
@@ -152,8 +158,9 @@ export class ApprovalStore {
     if (this.isExpired(a)) throw new Error(`Approval ${id} expired at ${a.expiresAt}.`);
 
     const at = new Date(this.now()).toISOString();
+    const reason = v.reason ? this.humanText(a, v.reason) : undefined;
     if (v.verdict === 'reject') {
-      const next: Approval = { ...a, status: 'rejected', reason: v.reason ?? 'rejected', decidedAt: at };
+      const next: Approval = { ...a, status: 'rejected', reason: reason ?? 'rejected', decidedAt: at };
       if (a.approver) next.secondApprover = v.approver;
       else next.approver = v.approver;
       this.record(next, `rejected by ${v.approver}`);
@@ -178,7 +185,7 @@ export class ApprovalStore {
         corrections,
         decidedAt: at,
         status: a.requiresSecondApproval ? 'pending' : 'approved',
-        ...(v.reason ? { reason: v.reason } : {}),
+        ...(reason ? { reason } : {}),
       };
       this.record(
         next,
@@ -210,6 +217,20 @@ export class ApprovalStore {
     this.record(next, 'approval consumed by execution');
     this.save(next);
     return next;
+  }
+
+  /** Human free text as it may be stored and recorded (fail-closed: nothing is decided if this fails). */
+  private humanText(a: Approval, text: string): string {
+    const pseudonymise = this.opts.pseudonymiseText;
+    if (!pseudonymise) return text;
+    try {
+      return pseudonymise(a, text);
+    } catch (e) {
+      throw new Error(
+        `The reason could not be checked for personal data (${(e as Error).message}), so nothing was decided. Try again, or leave personal data out of the reason.`,
+        { cause: e },
+      );
+    }
   }
 
   private record(a: Approval, message: string): void {

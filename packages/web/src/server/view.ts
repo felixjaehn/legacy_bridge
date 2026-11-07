@@ -1,4 +1,4 @@
-import { redact, type FieldSensitivity } from '@necro/book-of-the-dead';
+import { redact, type FieldSensitivity, type Fingerprint } from '@necro/book-of-the-dead';
 import { recordableParams, type Approval } from '@necro/gatekeeper';
 import {
   Masker,
@@ -193,26 +193,42 @@ function summaryView(
 }
 
 /** Like redactDeep, but placeholders under sensitive keys stay (they carry no clear value and can be masked). */
-function redactKeepingPlaceholders(value: unknown, sensitivity: Record<string, FieldSensitivity>): unknown {
-  if (Array.isArray(value)) return value.map((v) => redactKeepingPlaceholders(v, sensitivity));
+function redactKeepingPlaceholders(
+  value: unknown,
+  sensitivity: Record<string, FieldSensitivity>,
+  fingerprint: Fingerprint,
+): unknown {
+  if (Array.isArray(value)) return value.map((v) => redactKeepingPlaceholders(v, sensitivity, fingerprint));
   if (value && typeof value === 'object')
     return Object.fromEntries(
       Object.entries(value).map(([k, v]) => [
         k,
         isSensitiveLevel(sensitivity[k]) && !isPlaceholder(v)
-          ? redact({ [k]: v }, sensitivity)[k]
-          : redactKeepingPlaceholders(v, sensitivity),
+          ? redact({ [k]: v }, sensitivity, fingerprint)[k]
+          : redactKeepingPlaceholders(v, sensitivity, fingerprint),
       ]),
     );
   return value;
 }
 
 /**
+ * Shown instead of a fingerprint when the caller has no keyed one: an unkeyed `sha256:` fingerprint of a short value
+ * (phone number, IBAN) could be brute-forced offline by anyone who sees the screen or the JSON API.
+ */
+export const hiddenFingerprint: Fingerprint = () => 'value hidden';
+
+/**
  * What the approval screen and the JSON API show. Sensitive values are masked (placeholders are looked up through
  * `lookup` and shown as e.g. `DE89 **** **** **** 3000`); clear values are never part of the view. The agent's words
- * are labelled data.
+ * are labelled data. Clear sensitive values that are not placeholders appear only as `fingerprint` (pass
+ * `PiiGuard.fingerprint`, the keyed one that also appears in the Book of the Dead; never an unkeyed hash).
  */
-export function approvalView(a: Approval, expired: boolean, lookup: PlaceholderLookup = noLookup): ApprovalView {
+export function approvalView(
+  a: Approval,
+  expired: boolean,
+  lookup: PlaceholderLookup = noLookup,
+  fingerprint: Fingerprint = hiddenFingerprint,
+): ApprovalView {
   const m = new Masker(lookup);
   const current = a.approvedParams ?? a.params;
   const maskedOf = (field: string, v: unknown): MaskedValue | undefined =>
@@ -223,14 +239,14 @@ export function approvalView(a: Approval, expired: boolean, lookup: PlaceholderL
         : undefined;
   // Placeholders stay, other sensitive values become fingerprints, placeholders inside text are masked.
   const shownValue = (field: string, v: unknown) => {
-    const r = recordableParams({ [field]: v }, a.sensitivity)[field];
+    const r = recordableParams({ [field]: v }, a.sensitivity, fingerprint)[field];
     return isPlaceholder(r) ? r : m.text(r);
   };
   const shown = (values: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(values).map(([k, v]) => [k, shownValue(k, v)]));
   const params = shown(a.params);
   const approvedParams = shown(current);
-  const evidence = m.text(redactKeepingPlaceholders(a.evidence ?? {}, a.sensitivity) ?? {}) as Record<string, unknown>;
+  const evidence = m.text(redactKeepingPlaceholders(a.evidence ?? {}, a.sensitivity, fingerprint) ?? {}) as Record<string, unknown>;
   const summary = changeSummary({ evidence });
   const quotes = Array.isArray(evidence.quotes) ? evidence.quotes.filter(isQuote) : [];
   const parameters: ParameterRow[] = Object.keys(a.params).map((name) => {
@@ -277,7 +293,7 @@ export function approvalView(a: Approval, expired: boolean, lookup: PlaceholderL
         ...(approvedMasked ? { approvedMasked } : {}),
       };
     }),
-    ...(a.dryRun !== undefined ? { dryRun: m.text(redactKeepingPlaceholders(a.dryRun, a.sensitivity)) } : {}),
+    ...(a.dryRun !== undefined ? { dryRun: m.text(redactKeepingPlaceholders(a.dryRun, a.sensitivity, fingerprint)) } : {}),
     checks: Array.isArray(evidence.checks) ? evidence.checks : [],
     evidence,
     ...(a.intent ? { agentStatement: { label: AGENT_STATEMENT_LABEL, text: m.text(a.intent) } } : {}),

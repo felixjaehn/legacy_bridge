@@ -371,3 +371,67 @@ describe('approval screen – masked sensitive values (FEAT-004)', () => {
     expect(checkHtml(html)).toEqual([]);
   });
 });
+
+describe('review v2: no clear value and no guessable fingerprint from the approval screen', () => {
+  const PAYEE = 'Jane Example';
+
+  it('pseudonymises a known value typed into a rejection reason in a standalone approval UI', async () => {
+    // The MCP server process knows the payee name as personal data of a subject and hands the agent a placeholder.
+    const server = setup();
+    server.env.piiGuard.registerKnownValues('payee-1', [{ value: PAYEE, category: 'person-name' }]);
+    const ph = server.env.piiGuard.session(alice.id).pseudonymise({ Payee: PAYEE }).data;
+    expect(ph.Payee).not.toContain(PAYEE);
+    const rec = recordingTarget();
+    const id = await requestApproval(server.env, rec.target, { message: 'pay out', Payee: ph.Payee });
+
+    // A separate approval UI process on the same state directory never registered any known values.
+    const ui = setup({}, { home: server.home });
+    const bob = await login(ui.app, 'bob');
+    const r = await decide(ui.app, bob, id, { verdict: 'reject', reason: `Payee ${PAYEE} is not on file.` });
+    expect(r.status).toBe(200);
+
+    const entries = chain(ui.env)
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as Entry);
+    const decision = entries.find((e) => e.kind === 'approval' && e.approval?.status === 'rejected');
+    expect(decision?.approval?.reason).toBe(`Payee ${ph.Payee} is not on file.`);
+    expect(ui.env.approvals.get(id)!.reason).toBe(`Payee ${ph.Payee} is not on file.`);
+    expectNoClearValues(ui.env, [PAYEE]);
+
+    // The agent sees the same placeholder it already holds.
+    const again = await server.env.gatekeeper.execute(
+      {
+        principal: alice,
+        system: 'echo',
+        tool: 'echo_store_message',
+        classification: 'write',
+        params: { message: 'pay out', Payee: ph.Payee },
+        approvalId: id,
+      },
+      rec.target,
+    );
+    expect(JSON.stringify(again)).not.toContain(PAYEE);
+    expect(JSON.stringify(again)).toContain(ph.Payee);
+    expectNoClearValues(server.env, [PAYEE]);
+  });
+
+  it('shows clear sensitive values with keyed fingerprints only, never guessable sha256 ones', async () => {
+    const s = setup();
+    const rec = recordingTarget();
+    const PHONE = '+49 170 1234567';
+    const id = await requestApproval(
+      s.env,
+      rec.target,
+      { message: 'call back', Phone: PHONE },
+      { sensitivity: { Phone: 'personal' }, evidence: { Phone: PHONE } },
+    );
+    const bob = await login(s.app, 'bob');
+    const api = await (await s.app.request(`${BASE}/api/approvals/${id}`, { headers: { cookie: bob.cookie } })).text();
+    const page = await getPage(s.app, bob, `/approve/${id}`);
+    for (const out of [api, page.html]) {
+      expect(out).not.toContain(PHONE);
+      expect(out).not.toMatch(/(?<!hmac-)sha256:[0-9a-f]{12}/);
+    }
+  });
+});

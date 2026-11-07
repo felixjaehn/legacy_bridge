@@ -1068,7 +1068,7 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
     return d.page(
       c,
       <ApprovalPage
-        view={approvalView(a, env.approvals.isExpired(a), approvalLookup(env.piiGuard, a))}
+        view={approvalView(a, env.approvals.isExpired(a), approvalLookup(env.piiGuard, a), env.piiGuard.fingerprint)}
         user={s.user}
         csrf={s.session.csrf}
         canReveal={false}

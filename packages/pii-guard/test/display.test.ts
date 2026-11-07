@@ -75,10 +75,18 @@ describe('maskForDisplay (approval screen)', () => {
         fc.pre(text.length > 6);
         const masked = maskForDisplay(value, label);
         expect(masked).not.toContain(text);
-        expect(masked.replace(/\s+/g, '')).not.toContain(text.replace(/\s+/g, ''));
+        // A whitespace-only value has nothing left to compare once whitespace is stripped (every string contains '').
+        const compact = text.replace(/\s+/g, '');
+        if (compact !== '') expect(masked.replace(/\s+/g, '')).not.toContain(compact);
       }),
       { numRuns: 500 },
     );
+  });
+
+  it('masks whitespace-only values without echoing them (seed 234850848 counterexample)', () => {
+    const masked = maskForDisplay('       ', 'IBAN');
+    expect(masked).not.toContain('       ');
+    expect(masked.trim()).not.toBe('');
   });
 });
 

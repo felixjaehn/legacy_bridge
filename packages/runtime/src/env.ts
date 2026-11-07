@@ -78,7 +78,19 @@ export class NecroEnvironment {
     });
     // Last line of defence: no clear value the guard has seen is ever written to the chain.
     book.addFilter(piiGuard.bookFilter);
-    const approvals = new ApprovalStore(paths.approvals, book, o.approvalTtlMs, { fingerprint: piiGuard.fingerprint });
+    const approvals = new ApprovalStore(paths.approvals, book, o.approvalTtlMs, {
+      fingerprint: piiGuard.fingerprint,
+      // Rejection reasons are pseudonymised in the request's own session before they are stored or recorded.
+      pseudonymiseText: (a, text) =>
+        piiGuard.pseudonymiseHumanText(a.piiSession ?? piiGuard.session(a.principal).id, text, [
+          a.params,
+          a.approvedParams,
+          a.corrections,
+          a.dryRun,
+          a.evidence,
+          a.intent,
+        ]),
+    });
     const killSwitch = new KillSwitch(paths.killSwitch);
     const engine = PolicyEngine.load({ appPolicies: o.policies });
     const base = o.approvalBaseUrl.replace(/\/$/, '');
