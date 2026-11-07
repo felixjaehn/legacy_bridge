@@ -38,6 +38,15 @@ paste the client configuration into your MCP client. Every hosted call goes thro
 and the project's own Audit log. Nothing is deployed; a hosted offering is a roadmap item. See
 [docs/hosted-console.md](docs/hosted-console.md).
 
+## Demo
+
+`pnpm demo:stack` starts both apps and the console on 127.0.0.1. The demo video follows
+[docs/demo/storyboard.md](docs/demo/storyboard.md): about 3 minutes in English, scene by scene with the URL, the
+user to sign in as, the exact prompt or command and the voice-over, from the fear of AI in German companies to the
+build flow that turns an interface description into a hosted, audited MCP endpoint. Recording tips and a fallback
+shot list: [docs/demo/recording-checklist.md](docs/demo/recording-checklist.md). Screenshots appear in
+`docs/demo/screens/` after you run `pnpm demo:screens` locally.
+
 ## Testing instructions
 
 Detailed judge instructions follow once the demo apps are complete (see [KIRO_LOG.md](KIRO_LOG.md)). What works end to
