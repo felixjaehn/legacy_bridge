@@ -85,8 +85,9 @@ const projectBook = (root: string, id = 'inforecord') =>
 const readIr = (root: string, id = 'inforecord') =>
   JSON.parse(readFileSync(join(root, 'projects', id, 'generated', id, 'ir.json'), 'utf8')) as NecroIR;
 
-async function issueToken(app: App, who: Who, principal: string, groups: string[]) {
-  const res = await post(app, who, '/projects/inforecord/tokens', { principal, groups });
+/** Tokens are personal: the console issues them for the signed-in person only. */
+async function issueToken(app: App, who: Who, groups: string[]) {
+  const res = await post(app, who, '/projects/inforecord/tokens', { groups });
   const html = await res.text();
   expect(res.status, html).toBe(200);
   const token =
@@ -268,7 +269,8 @@ describe('console: summon, review and confirm', () => {
 describe('console: hosted MCP endpoint', () => {
   it('an MCP client with the issued token calls a read tool: pseudonymised, intent + outcome in the project book', async () => {
     const { app, root, bob, home } = await hostedProject();
-    const token = await issueToken(app, bob, 'alice', ['inforecord-readers']);
+    const alice = await login(app, 'alice');
+    const token = await issueToken(app, alice, ['inforecord-readers']);
     // Only the hash is stored.
     expect(readFileSync(join(root, 'projects', 'inforecord', 'home', 'tokens.json'), 'utf8')).not.toContain(token);
 
@@ -310,7 +312,7 @@ describe('console: hosted MCP endpoint', () => {
 
   it('refuses wrong tokens, and a stopped endpoint refuses every call', async () => {
     const { app, bob } = await hostedProject();
-    const token = await issueToken(app, bob, 'alice', ['inforecord-readers']);
+    const token = await issueToken(app, bob, ['inforecord-readers']);
     const call = (t: string, path = '/mcp/inforecord') =>
       app.request(`${BASE}${path}`, {
         method: 'POST',
@@ -340,7 +342,8 @@ describe('console: hosted MCP endpoint', () => {
 
   it('holds a write for a different person on the project approval page, then commits it once', async () => {
     const { app, bob, ghost, root } = await hostedProject();
-    const token = await issueToken(app, bob, 'alice', ['inforecord-writers']);
+    const alice = await login(app, 'alice');
+    const token = await issueToken(app, alice, ['inforecord-writers']);
     const client = await mcp(app, token);
     const args = {
       PurchasingInfoRecord: '5300000123',
@@ -363,7 +366,7 @@ describe('console: hosted MCP endpoint', () => {
     const aid = link![1]!;
     expect(ghost.db.countValidities()).toBe(before);
 
-    const alice = await login(app, 'alice');
+    // alice cannot approve her own request, and the token she issued for herself changes nothing about that.
     expect((await post(app, alice, `/projects/inforecord/approve/${aid}`, { verdict: 'approve' })).status).toBe(403);
     const page = await getPage(app, bob, `/projects/inforecord/approve/${aid}`);
     expect(page.status).toBe(200);
@@ -388,7 +391,7 @@ describe('console: hosted MCP endpoint', () => {
 
   it('the project kill switch blocks writes while reads keep working, and is recorded', async () => {
     const { app, bob, root } = await hostedProject();
-    const token = await issueToken(app, bob, 'alice', ['inforecord-writers']);
+    const token = await issueToken(app, bob, ['inforecord-writers']);
     const killed = await post(app, bob, '/projects/inforecord/kill-switch', { writes: 'block' });
     expect(await killed.text()).toContain('data-writes-killed="yes"');
     const client = await mcp(app, token);
@@ -406,14 +409,40 @@ describe('console: hosted MCP endpoint', () => {
     expect(await released.text()).toContain('data-writes-killed="no"');
   });
 
-  it('token groups are limited to the project groups; requesters cannot start, stop or issue', async () => {
+  it('tokens are personal: nobody can issue one on behalf of another person (four eyes)', async () => {
+    const { app, bob, root } = await hostedProject();
+    // bob (approver) tries to mint a token for alice so he could approve "her" writes himself.
+    for (const principal of ['alice', 'bob-bot']) {
+      const res = await post(app, bob, '/projects/inforecord/tokens', { principal, groups: ['inforecord-writers'] });
+      expect(res.status, principal).toBe(403);
+      const html = await res.text();
+      expect(html).toMatch(/only for yourself/);
+      expect(html).not.toContain('id="issued-token"');
+    }
+    expect(existsSync(join(root, 'projects', 'inforecord', 'home', 'tokens.json'))).toBe(false);
+    expect(
+      projectBook(root)
+        .entries()
+        .some((e) => e.data?.type === 'token-issued'),
+    ).toBe(false);
+    // The own id is accepted (an older form may still send it), and the issuer is recorded.
+    const own = await post(app, bob, '/projects/inforecord/tokens', {
+      principal: 'bob',
+      groups: ['inforecord-readers'],
+    });
+    expect(own.status).toBe(200);
+    const issued = projectBook(root)
+      .entries()
+      .find((e) => e.data?.type === 'token-issued')!;
+    expect(issued.data).toMatchObject({ for: 'bob', by: 'bob' });
+    const host = await getPage(app, bob, '/projects/inforecord/host');
+    expect(host.html).not.toContain('name="principal"');
+  });
+
+  it('token groups are limited to the project groups; requesters issue only their own, cannot start or stop', async () => {
     const { app, bob } = await hostedProject();
-    for (const fields of [
-      { principal: 'alice', groups: ['admins'] },
-      { principal: 'alice', groups: [] as string[] },
-      { principal: '../alice', groups: ['inforecord-readers'] },
-    ]) {
-      const res = await post(app, bob, '/projects/inforecord/tokens', fields);
+    for (const groups of [['admins'], [] as string[]]) {
+      const res = await post(app, bob, '/projects/inforecord/tokens', { groups });
       expect(res.status).toBe(400);
       expect(await res.text()).not.toContain('id="issued-token"');
     }
@@ -421,12 +450,13 @@ describe('console: hosted MCP endpoint', () => {
     for (const path of ['/projects/inforecord/host/stop', '/projects/inforecord/kill-switch']) {
       expect((await post(app, alice, path, { writes: 'block' })).status).toBe(403);
     }
-    const t = await post(app, alice, '/projects/inforecord/tokens', {
-      principal: 'alice',
-      groups: ['inforecord-readers'],
-    });
-    expect(t.status).toBe(403);
-    expect(await t.text()).not.toContain('id="issued-token"');
+    const t = await post(app, alice, '/projects/inforecord/tokens', { groups: ['inforecord-readers'] });
+    expect(t.status).toBe(200);
+    expect(await t.text()).toContain('id="issued-token"');
+    const erin = await login(app, 'erin');
+    const e = await post(app, erin, '/projects/inforecord/tokens', { groups: ['inforecord-readers'] });
+    expect(e.status).toBe(403);
+    expect(await e.text()).not.toContain('id="issued-token"');
     // Re-uploading while the endpoint runs is refused.
     const again = await upload(app, bob, 'inforecord.edmx', INFORECORD);
     expect(again.status).toBe(409);
@@ -471,7 +501,7 @@ describe('console: web security and accessibility', () => {
 
   it('every console page passes the static accessibility checker', async () => {
     const { app, bob } = await hostedProject();
-    await issueToken(app, bob, 'alice', ['inforecord-readers']);
+    await issueToken(app, bob, ['inforecord-readers']);
     const erin = await login(app, 'erin');
     const pages: Array<[Who, string]> = [
       [bob, '/projects'],
@@ -486,10 +516,7 @@ describe('console: web security and accessibility', () => {
       expect(status, path).toBe(200);
       expect(checkHtml(html), path).toEqual([]);
     }
-    const issued = await post(app, bob, '/projects/inforecord/tokens', {
-      principal: 'alice',
-      groups: ['inforecord-readers'],
-    });
+    const issued = await post(app, bob, '/projects/inforecord/tokens', { groups: ['inforecord-readers'] });
     expect(checkHtml(await issued.text())).toEqual([]);
   });
 

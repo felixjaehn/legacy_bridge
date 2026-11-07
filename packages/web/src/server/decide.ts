@@ -56,6 +56,11 @@ export function decideApproval(
   const a = store.get(id);
   if (!a) return fail(404, `No approval ${id}. Check the link the agent gave you.`);
   if (user.id === a.principal) return fail(403, 'You cannot approve your own request. A second person must decide.');
+  if (a.tokenIssuedBy === user.id)
+    return fail(
+      403,
+      `You issued the token this request was made with on behalf of ${a.principal}, so you cannot decide it. A different person must decide.`,
+    );
   if (!user.roles.includes('approver'))
     return fail(403, `${user.id} is not an approver. Ask an approver to review this change.`);
   if (a.status !== 'pending') return fail(409, `This approval is already ${a.status}. Nothing was changed.`);

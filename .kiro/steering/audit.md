@@ -16,7 +16,9 @@ inclusion: always
 - **PII** never goes into the chain. It is encrypted next to it (AES-256-GCM, one key per data subject) and only
   referenced. GDPR erasure = destroy the key (crypto-shredding); the chain stays verifiable.
 - **Pseudonyms and fingerprints only.** Parameters, results and intents in the chain hold PII Guard placeholders or
-  `[redacted sha256:…]` fingerprints; a book filter refuses any clear value the guard has seen (nothing is written).
+  keyed `[redacted hmac-sha256:…]` fingerprints (unkeyed `sha256:` only without a PII guard); a book filter refuses
+  any clear value the guard has seen (nothing is written). Human free text (rejection reasons) is pseudonymised
+  before it reaches the agent or the chain.
 - **Reveals** of sensitive values are events (`pii-revealed` / `pii-reveal-denied`: who, approval, field, category,
   placeholder or fingerprint, policy) written before the value is sent; no entry, no value.
 - **Field-semantics confirmations** (`field-semantics-confirmed`) and classification confirmations record

@@ -113,6 +113,27 @@ describe('HostRegistry (hosted MCP endpoints)', () => {
     expect(env.book.verify().ok).toBe(true);
   });
 
+  it('the issuer of a token travels with every call: a write made with it cannot be approved by the issuer', async () => {
+    const { hosts, env } = await hosted();
+    const token = issueProjectToken(env, 'echo', { principal: 'alice', groups: ['echo-writers'], by: 'bob' });
+    const rec = JSON.parse(readFileSync(statePaths(env.paths.home).tokens, 'utf8')) as Array<{ issuedBy?: string }>;
+    expect(rec[0]!.issuedBy).toBe('bob');
+    const client = await connect(hosts, '/mcp/echo', token);
+    const pending = text(await client.callTool({ name: 'echo_store_message', arguments: { message: 'hello' } }));
+    const id = /approve\/([0-9a-f-]{36})/.exec(pending)?.[1];
+    expect(id, pending).toBeDefined();
+    const a = env.approvals.get(id!)!;
+    expect(a).toMatchObject({ principal: 'alice', tokenIssuedBy: 'bob' });
+    expect(() => env.approvals.decide(id!, { approver: 'bob', verdict: 'approve' })).toThrow(/issued the token/);
+    env.approvals.decide(id!, { approver: 'carol', verdict: 'approve' });
+    const done = await client.callTool({
+      name: 'echo_store_message',
+      arguments: { message: 'hello', necro_approval_id: id! },
+    });
+    expect(done.isError ?? false, text(done)).toBe(false);
+    expect(env.book.verify().ok).toBe(true);
+  });
+
   it('refuses missing tokens, tokens of another audience and tokens of another project', async () => {
     const a = await hosted('echo');
     const other = await hosted('echo');

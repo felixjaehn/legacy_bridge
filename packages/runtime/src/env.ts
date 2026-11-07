@@ -78,7 +78,7 @@ export class NecroEnvironment {
     });
     // Last line of defence: no clear value the guard has seen is ever written to the chain.
     book.addFilter(piiGuard.bookFilter);
-    const approvals = new ApprovalStore(paths.approvals, book, o.approvalTtlMs);
+    const approvals = new ApprovalStore(paths.approvals, book, o.approvalTtlMs, { fingerprint: piiGuard.fingerprint });
     const killSwitch = new KillSwitch(paths.killSwitch);
     const engine = PolicyEngine.load({ appPolicies: o.policies });
     const base = o.approvalBaseUrl.replace(/\/$/, '');

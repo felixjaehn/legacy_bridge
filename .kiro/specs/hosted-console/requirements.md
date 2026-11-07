@@ -61,10 +61,15 @@ hosted SaaS offering is a roadmap item (see `design.md`, "Local now, hosted late
 
 ## Requirement 5 – Tokens and client configuration
 
-1. WHEN an approver issues a token THE console SHALL show it once, store only its SHA-256 hash in the project's
-   registry and record `token-issued` (who, for whom, groups, label, never the token) before the token is stored.
+1. WHEN a requester or approver asks for a token THE console SHALL issue it for the signed-in person only, show it
+   once, store only its SHA-256 hash and its issuer in the project's registry and record `token-issued` (who, for
+   whom, groups, label, never the token) before the token is stored.
 2. THE groups of a token SHALL be limited to the project's starter groups (`<id>-readers`, `<id>-writers`).
-3. THE host page SHALL show an MCP client configuration snippet with the URL and a token placeholder, and the
+3. IF a token request names a principal other than the signed-in person THEN THE console SHALL refuse it with 403
+   and issue and record nothing.
+4. WHEN a request is made with a token issued by someone other than its principal THE approval SHALL record the
+   issuer, and THE ApprovalStore SHALL refuse any decision by that issuer.
+5. THE host page SHALL show an MCP client configuration snippet with the URL and a token placeholder, and the
    time-to-MCP from upload to the first audited call.
 
 ## Requirement 6 – Kill switch and approvals per project

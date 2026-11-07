@@ -1,5 +1,12 @@
-import { canonicalJson, sha256Hex, type BookOfTheDead, type FieldSensitivity } from '@necro/book-of-the-dead';
-import { PolicyEngine, type Approval, type Decision, type KillSwitch, type RateLimiter } from '@necro/gatekeeper';
+import { canonicalJson, type BookOfTheDead, type FieldSensitivity } from '@necro/book-of-the-dead';
+import {
+  PolicyEngine,
+  type Approval,
+  type ApprovalStore,
+  type Decision,
+  type KillSwitch,
+  type RateLimiter,
+} from '@necro/gatekeeper';
 import {
   findPlaceholders,
   labelFor,
@@ -148,9 +155,22 @@ export function approvalRefs(a: Approval): Map<string, RefInfo> {
 export interface RevealDeps {
   book: BookOfTheDead;
   engine: PolicyEngine;
-  piiGuard: Pick<PiiGuard, 'lookup'>;
+  piiGuard: Pick<PiiGuard, 'lookup' | 'fingerprint'>;
   killSwitch: Pick<KillSwitch, 'state'>;
+  approvals: Pick<ApprovalStore, 'isExpired'>;
   limiter?: RateLimiter;
+}
+
+/**
+ * A request is open while a decision or its execution is still ahead: pending, or approved but not yet executed.
+ * Reveals exist to support that decision, so closed requests (rejected, executed, expired) refuse them.
+ */
+export function closedReason(deps: Pick<RevealDeps, 'approvals'>, a: Approval): string | undefined {
+  if (a.status === 'rejected' || a.status === 'consumed')
+    return `approval ${a.id} is already ${a.status}, so its values can no longer be revealed. Reveals only support open decisions.`;
+  if (deps.approvals.isExpired(a))
+    return `approval ${a.id} expired at ${a.expiresAt}, so its values can no longer be revealed. Reveals only support open decisions.`;
+  return undefined;
 }
 
 export type RevealResult =
@@ -190,7 +210,7 @@ export function revealValue(deps: RevealDeps, user: DemoUser, a: Approval, ref: 
   const label = info?.label ?? parsePlaceholder(ref)?.label ?? 'PII';
   const field = info?.path ?? '(not part of this approval)';
   const reference = info?.clear
-    ? { fingerprint: `sha256:${sha256Hex(canonicalJson(info.clear.value ?? null)).slice(0, 12)}` }
+    ? { fingerprint: deps.piiGuard.fingerprint(info.clear.value ?? null) }
     : { placeholder: ref };
 
   const record = (decision: Decision, message: string) =>
@@ -230,6 +250,8 @@ export function revealValue(deps: RevealDeps, user: DemoUser, a: Approval, ref: 
   if (limit && !limit.ok) return deny(429, ['rate-limit'], `${limit.message}.`);
   if (!info)
     return deny(404, [], `${ref} is not part of approval ${a.id}. Only values shown on this approval can be revealed.`);
+  const closed = closedReason(deps, a);
+  if (closed) return deny(410, ['approval-closed'], closed);
   const decision = mayReveal(deps, user, a);
   if (decision.effect !== 'allow')
     return deny(

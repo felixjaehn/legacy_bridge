@@ -19,7 +19,7 @@ forbid (principal, action, resource == Tool::"crm/crm_purge");
 describe('probePermits (data map: who may call what)', () => {
   const engine = PolicyEngine.load({ appPolicies: [APP] });
 
-  it('reads the principals from permit heads only', () => {
+  it('reads the principals named in permit policies', () => {
     expect(permitCandidates([APP]).map((c) => c.label)).toEqual([
       'Group::"crm-readers"',
       'Group::"crm-writers"',
@@ -37,6 +37,31 @@ describe('probePermits (data map: who may call what)', () => {
     ]);
     expect(probePermits(engine, [APP], { system: 'crm', tool: 'crm_list', action: 'readSensitive' })).toEqual([
       { policy: 'crm-dora-pii', principal: 'User::"dora"' },
+    ]);
+  });
+
+  it('finds principals scoped in when clauses, list forms and `is` heads', () => {
+    const scoped = `
+@id("hr-pii-when")
+permit (principal, action == Action::"readSensitive", resource in System::"hr")
+when { principal in Group::"hr" };
+
+@id("hr-pii-both")
+permit (principal is User in Group::"payroll", action == Action::"readSensitive", resource in System::"hr")
+when { principal in Group::"auditors" };
+
+@id("hr-read-list")
+permit (principal, action == Action::"read", resource in System::"hr")
+when { principal in [Group::"clerks"] || principal == User::"ivy" };
+`;
+    const e = PolicyEngine.load({ appPolicies: [scoped] });
+    expect(probePermits(e, [scoped], { system: 'hr', tool: 'hr_get', action: 'readSensitive' })).toEqual([
+      { policy: 'hr-pii-both', principal: 'Group::"auditors" + Group::"payroll"' },
+      { policy: 'hr-pii-when', principal: 'Group::"hr"' },
+    ]);
+    expect(probePermits(e, [scoped], { system: 'hr', tool: 'hr_get', action: 'read' })).toEqual([
+      { policy: 'hr-read-list', principal: 'Group::"clerks"' },
+      { policy: 'hr-read-list', principal: 'User::"ivy"' },
     ]);
   });
 

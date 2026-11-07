@@ -17,6 +17,11 @@ export type PolicyAction = Action | 'readSensitive' | 'revealSensitive';
 export interface Principal {
   id: string;
   groups: string[];
+  /**
+   * Who issued the credential (token) this principal authenticated with, if someone other than the principal did.
+   * That person can never approve the principal's requests (four eyes). Not used by Cedar.
+   */
+  issuedBy?: string;
 }
 
 export interface GateContext {

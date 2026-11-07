@@ -29,9 +29,10 @@ approvers, `alice` is a requester, `erin` is an auditor.
    proposed X, human set Y").
 3. **Data map** (`/projects/<id>/data-map`): data categories, sensitive and unconfirmed fields per tool, and which
    Cedar policies permit the call or clear values.
-4. **Host** (`/projects/<id>/host`, approvers operate): start or stop the endpoint at `/mcp/<id>`, issue a token
-   (shown once), copy the MCP client configuration, block all writes (kill switch), see writes waiting for a second
-   person. The stopwatch shows the time from upload to the first audited call.
+4. **Host** (`/projects/<id>/host`, approvers operate): start or stop the endpoint at `/mcp/<id>`, get your own token
+   (shown once; requesters and approvers, never on behalf of someone else), copy the MCP client configuration, block
+   all writes (kill switch), see writes waiting for a second person. The stopwatch shows the time from upload to the
+   first audited call.
 5. **Approvals**: a write over the endpoint returns a link to `/projects/<id>/approve/<approval>`; an approver who is
    not the requester decides there, then the agent repeats the call with `necro_approval_id`.
 6. **Audit** (`/projects/<id>/audit`, auditors): chain status and cases of the project's own book.
@@ -63,18 +64,18 @@ Users and sessions of the console stay in the console's own NECRO_HOME. Project 
 
 ## Security model
 
-| Concern                     | Control                                                                                                                                                                    |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Network exposure            | One listener on 127.0.0.1; `necro web` has no option to bind elsewhere                                                                                                     |
-| DNS rebinding               | Host and Origin checked on every request, including `/mcp/<id>`                                                                                                            |
-| Cross-site requests         | Every POST needs a session, the same origin and the session's CSRF token; cookies are `SameSite=Strict`                                                                    |
-| Malicious upload            | Plain file names only, allowed extensions, size cap (body capped before parsing), UTF-8 text only, parsed in a staging folder, content treated as data, never run          |
-| Server-side request forgery | Target base URL limited to allowed hosts (default localhost), no credentials in URLs                                                                                       |
-| Token theft / passthrough   | Tokens per project audience `necro:project:<id>`, shown once, stored as SHA-256 hash, never forwarded; the adapter uses its own credentials                                |
-| Project enumeration         | Unknown and stopped projects get the same 404 answer                                                                                                                       |
-| Self-service privileges     | Only approvers start/stop endpoints, issue tokens and use the kill switch; token groups are limited to `<id>-readers` / `<id>-writers`; a write still needs another person |
-| Missing audit trail         | Upload, start, stop, token issue, kill switch, confirmations and every call are Book of the Dead entries; start and token issue are fail-closed                            |
-| Personal data to the model  | PII guard is part of every endpoint; results carry placeholders unless a Cedar policy permits `readSensitive`                                                              |
+| Concern                     | Control                                                                                                                                                                                                                                                                                                              |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Network exposure            | One listener on 127.0.0.1; `necro web` has no option to bind elsewhere                                                                                                                                                                                                                                               |
+| DNS rebinding               | Host and Origin checked on every request, including `/mcp/<id>`                                                                                                                                                                                                                                                      |
+| Cross-site requests         | Every POST needs a session, the same origin and the session's CSRF token; cookies are `SameSite=Strict`                                                                                                                                                                                                              |
+| Malicious upload            | Plain file names only, allowed extensions, size cap (body capped before parsing), UTF-8 text only, parsed in a staging folder, content treated as data, never run                                                                                                                                                    |
+| Server-side request forgery | Target base URL limited to allowed hosts (default localhost), no credentials in URLs                                                                                                                                                                                                                                 |
+| Token theft / passthrough   | Tokens per project audience `necro:project:<id>`, shown once, stored as SHA-256 hash, never forwarded; the adapter uses its own credentials                                                                                                                                                                          |
+| Project enumeration         | Unknown and stopped projects get the same 404 answer                                                                                                                                                                                                                                                                 |
+| Self-service privileges     | Only approvers start/stop endpoints and use the kill switch; tokens are personal (issued for the signed-in requester or approver only, the issuer is stored and can never approve requests made with the token); token groups are limited to `<id>-readers` / `<id>-writers`; every write still needs another person |
+| Missing audit trail         | Upload, start, stop, token issue, kill switch, confirmations and every call are Book of the Dead entries; start and token issue are fail-closed                                                                                                                                                                      |
+| Personal data to the model  | PII guard is part of every endpoint; results carry placeholders unless a Cedar policy permits `readSensitive`                                                                                                                                                                                                        |
 
 Tests: `packages/web/test/console.test.ts` (end to end with the MCP SDK v2 client over HTTP against the in-process
 Ghost SAP mock, upload validation, tokens, roles, CSRF/origin, kill switch, approvals, accessibility) and

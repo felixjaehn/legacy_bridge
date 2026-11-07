@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { BookOfTheDead, FieldSensitivity } from '@necro/book-of-the-dead';
+import type { BookOfTheDead, FieldSensitivity, Fingerprint } from '@necro/book-of-the-dead';
 import { redact } from '@necro/book-of-the-dead';
 import { PLACEHOLDER_RE, fingerprintPii, findPlaceholders } from '@necro/pii-guard';
 
@@ -33,6 +33,8 @@ export interface Approval {
   evidence?: Record<string, unknown>;
   /** PII guard session that minted the placeholders in `params` (for an audited reveal on the approval screen). */
   piiSession?: string;
+  /** Person who issued the token the request was made with (when not the principal). Can never approve it. */
+  tokenIssuedBy?: string;
 }
 
 export interface Verdict {
@@ -55,24 +57,34 @@ const onlyPlaceholders = (v: unknown): boolean =>
 export function recordableParams(
   params: Record<string, unknown>,
   sensitivity: Record<string, FieldSensitivity | undefined>,
+  fingerprint?: Fingerprint,
 ): Record<string, unknown> {
   const kept = Object.keys(params).filter((k) => onlyPlaceholders(params[k]));
-  return redact(params, { ...sensitivity, ...Object.fromEntries(kept.map((k) => [k, undefined])) });
+  return redact(params, { ...sensitivity, ...Object.fromEntries(kept.map((k) => [k, undefined])) }, fingerprint);
 }
 
 /** Redacts sensitive fields wherever they appear as keys in a nested value (e.g. a dry-run result echoing params). */
-export function redactDeep(value: unknown, sensitivity: Record<string, FieldSensitivity>): unknown {
-  if (Array.isArray(value)) return value.map((v) => redactDeep(v, sensitivity));
+export function redactDeep(
+  value: unknown,
+  sensitivity: Record<string, FieldSensitivity>,
+  fingerprint?: Fingerprint,
+): unknown {
+  if (Array.isArray(value)) return value.map((v) => redactDeep(v, sensitivity, fingerprint));
   if (value && typeof value === 'object') {
-    const shallow = redact(value as Record<string, unknown>, sensitivity);
+    const shallow = redact(value as Record<string, unknown>, sensitivity, fingerprint);
     return Object.fromEntries(
       Object.entries(shallow).map(([k, v]) => [
         k,
-        v === (value as Record<string, unknown>)[k] ? redactDeep(v, sensitivity) : v,
+        v === (value as Record<string, unknown>)[k] ? redactDeep(v, sensitivity, fingerprint) : v,
       ]),
     );
   }
   return value;
+}
+
+export interface ApprovalStoreOptions {
+  /** Keyed fingerprint for clear values recorded in the chain (the runtime passes `PiiGuard.fingerprint`). */
+  fingerprint?: Fingerprint;
 }
 
 /**
@@ -86,6 +98,7 @@ export class ApprovalStore {
     readonly dir: string,
     private readonly book: BookOfTheDead,
     private readonly ttlMs = 24 * 3600_000,
+    private readonly opts: ApprovalStoreOptions = {},
   ) {
     mkdirSync(dir, { recursive: true });
   }
@@ -131,6 +144,10 @@ export class ApprovalStore {
     if (!v.approver) throw new Error('An approver id is required.');
     if (v.approver === a.principal)
       throw new Error('You cannot approve your own request – a second person must decide.');
+    if (a.tokenIssuedBy && v.approver === a.tokenIssuedBy)
+      throw new Error(
+        `${v.approver} issued the token this request was made with on behalf of ${a.principal}, so ${v.approver} cannot decide it – a different person must decide.`,
+      );
     if (a.status !== 'pending') throw new Error(`Approval ${id} is already ${a.status}.`);
     if (this.isExpired(a)) throw new Error(`Approval ${id} expired at ${a.expiresAt}.`);
 
@@ -198,13 +215,18 @@ export class ApprovalStore {
   private record(a: Approval, message: string): void {
     // Corrections go into the chain with the same redaction as parameters (no PII in the chain): placeholders
     // stay, other sensitive values become fingerprints, detector hits in any string too.
+    const fingerprint = this.opts.fingerprint;
+    const fpOpts = fingerprint ? { fingerprint } : {};
     const corrections = a.corrections.map((c) => {
       const s = { [c.field]: a.sensitivity[c.field] };
-      return fingerprintPii({
-        field: c.field,
-        proposed: recordableParams({ [c.field]: c.proposed }, s)[c.field],
-        approved: recordableParams({ [c.field]: c.approved }, s)[c.field],
-      });
+      return fingerprintPii(
+        {
+          field: c.field,
+          proposed: recordableParams({ [c.field]: c.proposed }, s, fingerprint)[c.field],
+          approved: recordableParams({ [c.field]: c.approved }, s, fingerprint)[c.field],
+        },
+        fpOpts,
+      );
     });
     const corrected = corrections.length
       ? `; ${corrections
@@ -219,20 +241,23 @@ export class ApprovalStore {
       principal: a.principal,
       tool: a.tool,
       system: a.system,
-      params: fingerprintPii(recordableParams(a.approvedParams ?? a.params, a.sensitivity)),
+      params: fingerprintPii(recordableParams(a.approvedParams ?? a.params, a.sensitivity, fingerprint), fpOpts),
       approval: {
         id: a.id,
         status: a.status === 'consumed' ? 'approved' : a.status,
         ...(a.approver ? { approver: a.approver } : {}),
         ...(a.decidedAt ? { at: a.decidedAt } : {}),
-        ...(a.dryRun !== undefined ? { dryRun: fingerprintPii(redactDeep(a.dryRun, a.sensitivity)) } : {}),
+        ...(a.dryRun !== undefined
+          ? { dryRun: fingerprintPii(redactDeep(a.dryRun, a.sensitivity, fingerprint), fpOpts) }
+          : {}),
         ...(corrections.length ? { corrections } : {}),
-        ...(a.reason ? { reason: fingerprintPii(a.reason) } : {}),
+        ...(a.reason ? { reason: fingerprintPii(a.reason, fpOpts) } : {}),
       },
       data: {
         message: `${message}${corrected}`,
         ...(a.secondApprover ? { secondApprover: a.secondApprover } : {}),
         ...(a.status === 'consumed' ? { consumed: true } : {}),
+        ...(a.tokenIssuedBy ? { tokenIssuedBy: a.tokenIssuedBy } : {}),
       },
     });
   }

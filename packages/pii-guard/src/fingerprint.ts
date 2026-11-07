@@ -1,19 +1,25 @@
-import { sha256Hex } from '@necro/book-of-the-dead';
+import { sha256Fingerprint, type Fingerprint } from '@necro/book-of-the-dead';
 import { detect, type DetectorOptions } from './detectors.ts';
+
+export interface FingerprintOptions extends DetectorOptions {
+  /** Keyed fingerprint of the PII guard (`PiiGuard.fingerprint`). Default: unkeyed SHA-256 (no guard at hand). */
+  fingerprint?: Fingerprint;
+}
 
 /**
  * Stateless variant for places without a session (e.g. the approval screen process writing corrections to the
- * Book of the Dead): every detector hit in any string becomes `[redacted <LABEL> sha256:<12 hex>]`, the same
+ * Book of the Dead): every detector hit in any string becomes `[redacted <LABEL> <fingerprint>]`, the same
  * fingerprint style the Book of the Dead uses for redacted parameters.
  */
-export function fingerprintPii<T>(value: T, o: DetectorOptions = {}): T {
+export function fingerprintPii<T>(value: T, o: FingerprintOptions = {}): T {
+  const fp = o.fingerprint ?? sha256Fingerprint;
   const text = (s: string): string => {
     const spans = detect(s, o);
     if (!spans.length) return s;
     let out = '';
     let at = 0;
     for (const sp of spans) {
-      out += s.slice(at, sp.start) + `[redacted ${sp.label} sha256:${sha256Hex(sp.value).slice(0, 12)}]`;
+      out += s.slice(at, sp.start) + `[redacted ${sp.label} ${fp(sp.value)}]`;
       at = sp.end;
     }
     return out + s.slice(at);

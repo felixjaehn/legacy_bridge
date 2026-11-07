@@ -26,7 +26,7 @@ import { ApprovalPage, ListPage, LoginPage, NotFoundPage } from './pages.tsx';
 import { SESSION_COOKIE, SessionStore, sameOrigin, tokensEqual, type Session } from './sessions.ts';
 import { UserDirectory, type DemoUser } from './users.ts';
 import { renderPdf } from './pdf.ts';
-import { approvalLookup, mayReveal, protectCorrections, revealValue } from './sensitive.ts';
+import { approvalLookup, closedReason, mayReveal, protectCorrections, revealValue } from './sensitive.ts';
 import { approvalView } from './view.ts';
 
 export interface ApprovalAppOptions {
@@ -101,6 +101,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
     engine: o.env.engine,
     piiGuard: o.env.piiGuard,
     killSwitch: o.env.killSwitch,
+    approvals: store,
     limiter: new RateLimiter(o.revealRateLimit ?? DEFAULT_REVEAL_RATE_LIMIT),
   };
   const protect = (a: Approval, corrections: Record<string, unknown>) =>
@@ -118,7 +119,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
         view={visible(a)}
         user={s.user}
         csrf={s.session.csrf}
-        canReveal={mayReveal(revealDeps, s.user, a).effect === 'allow'}
+        canReveal={!closedReason(revealDeps, a) && mayReveal(revealDeps, s.user, a).effect === 'allow'}
         {...extra}
       />,
       status,

@@ -123,6 +123,7 @@ export class Gatekeeper {
 
   async execute(call: GateCall, target: GateTarget): Promise<GateResult> {
     const isWrite = call.classification !== 'read';
+    const pii = call.pii ?? this.piiGuard.session(call.principal.id);
     let approval: Approval | undefined;
     let approvalProblem: string | undefined;
     // An approval of this principal and tool links every attempt to its story, also a refused one (rejected, used).
@@ -130,7 +131,7 @@ export class Gatekeeper {
     if (call.approvalId) {
       approval = this.o.approvals.get(call.approvalId);
       if (approval && !this.checkBinding(approval, call)) story = approval.correlationId;
-      approvalProblem = this.checkApproval(approval, call);
+      approvalProblem = this.checkApproval(approval, call, pii);
       if (approvalProblem) approval = undefined;
     }
     const correlationId = story ?? call.correlationId ?? randomUUID();
@@ -166,7 +167,6 @@ export class Gatekeeper {
     if (limited) decision = { effect: 'deny', policies: ['rate-limit'], reason: limited };
 
     const effectiveParams = approval?.approvedParams ?? call.params;
-    const pii = call.pii ?? this.piiGuard.session(call.principal.id);
     const common = {
       correlationId,
       principal: call.principal.id,
@@ -178,7 +178,7 @@ export class Gatekeeper {
 
     try {
       // Recorded with placeholders (as the agent sent them) or fingerprints, never with clear personal values.
-      const recorded = pii.pseudonymise(recordableParams(effectiveParams, sensitivity), {
+      const recorded = pii.pseudonymise(recordableParams(effectiveParams, sensitivity, this.piiGuard.fingerprint), {
         ...(call.categories ? { categories: call.categories } : {}),
       }).data;
       this.o.book.append({
@@ -212,7 +212,14 @@ export class Gatekeeper {
         }
       }
       // Placeholders become real values only here, after the approval was consumed and right before the call.
-      const resolved = this.resolveParams(pii, effectiveParams, common, decision.policies);
+      // Approved parameters resolve in the session the approval was opened in (bound to the same principal above),
+      // so a reconnect or restart between request and approval does not strand the approved write.
+      const resolved = this.resolveParams(
+        this.approvalSession(approval) ?? pii,
+        effectiveParams,
+        common,
+        decision.policies,
+      );
       if ('blocked' in resolved) return resolved.blocked;
       let res: { data: unknown; documentNumber?: string };
       try {
@@ -307,6 +314,9 @@ export class Gatekeeper {
             sensitivity,
             requiresSecondApproval: call.requiresSecondApproval ?? false,
             piiSession: pii.id,
+            ...(call.principal.issuedBy && call.principal.issuedBy !== call.principal.id
+              ? { tokenIssuedBy: call.principal.issuedBy }
+              : {}),
             ...(dryRun !== undefined ? { dryRun } : {}),
             ...(call.evidence ? { evidence: call.evidence } : {}),
           });
@@ -372,12 +382,31 @@ export class Gatekeeper {
     return undefined;
   }
 
-  private checkApproval(a: Approval | undefined, call: GateCall): string | undefined {
+  /** The PII session recorded on an approval, if it is well-formed (approval files are local state). */
+  private approvalSession(a: Approval | undefined): PseudonymSession | undefined {
+    if (!a?.piiSession) return undefined;
+    try {
+      return this.piiGuard.sessionById(a.piiSession);
+    } catch {
+      return undefined;
+    }
+  }
+
+  private checkApproval(a: Approval | undefined, call: GateCall, pii: PseudonymSession): string | undefined {
     if (!a) return `Approval ${call.approvalId} not found.`;
     const binding = this.checkBinding(a, call);
     if (binding) return binding;
     if (a.status === 'pending') return undefined;
-    if (a.status === 'rejected') return `Approval ${a.id} was rejected: ${a.reason ?? 'no reason given'}.`;
+    if (a.status === 'rejected') {
+      // Free text a human typed: it reaches the agent and the chain only pseudonymised (rule 11).
+      let reason: string;
+      try {
+        reason = a.reason ? pii.pseudonymiseText(a.reason).text : 'no reason given';
+      } catch {
+        reason = 'the reason was withheld because it could not be pseudonymised; read it on the approval screen';
+      }
+      return `Approval ${a.id} was rejected: ${reason.replace(/[.\s]+$/, '')}.`;
+    }
     if (a.status === 'consumed') return `Approval ${a.id} was already used.`;
     if (this.o.approvals.isExpired(a)) return `Approval ${a.id} expired at ${a.expiresAt}.`;
     return undefined;

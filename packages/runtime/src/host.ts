@@ -81,7 +81,8 @@ const notRunning = () =>
 
 /**
  * Issues a bearer token for a project's audience. Recorded in the project's Book of the Dead first (who, for whom,
- * groups, label – never the token); if that fails nothing is issued. Only the SHA-256 hash is stored.
+ * groups, label – never the token); if that fails nothing is issued. Only the SHA-256 hash is stored, together with
+ * the issuer: when `by` differs from `principal`, `by` can never approve requests made with the token.
  */
 export function issueProjectToken(
   env: Pick<NecroEnvironment, 'book' | 'paths'>,
@@ -103,6 +104,7 @@ export function issueProjectToken(
     principal: r.principal,
     groups: r.groups,
     label,
+    issuedBy: r.by,
   });
 }
 

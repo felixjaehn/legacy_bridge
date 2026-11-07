@@ -12,6 +12,8 @@ export interface TokenRecord {
   groups: string[];
   label: string;
   createdAt: string;
+  /** Who issued the token, when that is known (console). They can never approve the principal's requests. */
+  issuedBy?: string;
 }
 
 /**
@@ -21,7 +23,7 @@ export interface TokenRecord {
 export class TokenRegistry {
   constructor(readonly file: string) {}
 
-  issue(r: { audience: string; principal: string; groups: string[]; label: string }): string {
+  issue(r: { audience: string; principal: string; groups: string[]; label: string; issuedBy?: string }): string {
     const token = `necro_${randomBytes(24).toString('base64url')}`;
     const all = this.all();
     all.push({ ...r, hash: sha256Hex(token), createdAt: new Date().toISOString() });
@@ -75,9 +77,15 @@ export function createHttpFetch(
 ): ((req: Request) => Promise<Response>) & { close: () => Promise<void> } {
   const hosts = o.allowedHosts ?? ['localhost', '127.0.0.1', '[::1]'];
   const handler = createMcpHandler(({ authInfo }) => {
-    const extra = (authInfo?.extra ?? {}) as { principal?: string; groups?: string[] };
+    const extra = (authInfo?.extra ?? {}) as { principal?: string; groups?: string[]; issuedBy?: string };
     if (!extra.principal) throw new Error('unauthenticated');
-    return o.factory({ principal: { id: extra.principal, groups: extra.groups ?? [] } });
+    return o.factory({
+      principal: {
+        id: extra.principal,
+        groups: extra.groups ?? [],
+        ...(extra.issuedBy && extra.issuedBy !== extra.principal ? { issuedBy: extra.issuedBy } : {}),
+      },
+    });
   });
 
   const fn = async (req: Request): Promise<Response> => {
@@ -105,7 +113,7 @@ export function createHttpFetch(
         token: m![1]!,
         clientId: rec.label,
         scopes: [],
-        extra: { principal: rec.principal, groups: rec.groups },
+        extra: { principal: rec.principal, groups: rec.groups, ...(rec.issuedBy ? { issuedBy: rec.issuedBy } : {}) },
       },
     });
   };

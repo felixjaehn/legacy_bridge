@@ -89,7 +89,6 @@ export interface ConsoleDeps {
 type Signed = NonNullable<ReturnType<ConsoleDeps['signedIn']>>;
 
 const BRAND = 'Necro-Bridge · Console';
-const PRINCIPAL_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const APPROVAL_ID_RE = /^[0-9a-f-]{36}$/;
 const starterGroups = (id: string) => [`${id}-readers`, `${id}-writers`];
 const tokenVar = (id: string) => `NECRO_TOKEN_${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
@@ -492,13 +491,13 @@ export function HostPage(props: {
         ) : (
           ''
         )}
-        {canOperate ? (
+        {mayUpload(props.user) ? (
           <form method="post" action={`/projects/${id}/tokens`}>
             <input type="hidden" name="csrf" value={props.csrf} />
-            <div class="ui-field">
-              <label for="principal">On whose behalf the agent works (principal id)</label>
-              <input id="principal" type="text" name="principal" required value={props.user.id} autocomplete="off" />
-            </div>
+            <p>
+              The token works on behalf of you (<strong>{props.user.id}</strong>): every call is recorded under your id,
+              and your writes must be approved by another person. Tokens are personal; each person gets their own.
+            </p>
             <fieldset>
               <legend>Groups</legend>
               {starterGroups(id).map((g, i) => (
@@ -516,7 +515,7 @@ export function HostPage(props: {
             </div>
           </form>
         ) : (
-          <p>Ask an approver for a token.</p>
+          <p>Auditors do not get tokens: the audit view is read-only.</p>
         )}
       </section>
 
@@ -959,11 +958,22 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
     const g = await postGuard(c, c.req.param('id'));
     if ('res' in g) return g.res;
     const { s, p, form } = g;
-    const denied = operatorOnly(c, s, p, 'issue tokens');
-    if (denied) return denied;
-    const principal = str(form.principal).trim();
-    if (!PRINCIPAL_RE.test(principal))
-      return hostPage(c, s, p, { error: 'Give a principal id of lowercase letters, digits, ".", "_" or "-".' }, 400);
+    if (!mayUpload(s.user))
+      return hostPage(c, s, p, { error: `${s.user.id} cannot get tokens. Ask a requester or an approver.` }, 403);
+    // Tokens are personal. A token for someone else would let one person act as two (issue for "alice", then
+    // approve "her" writes), so the principal is always the signed-in person.
+    const asked = str(form.principal).trim();
+    const principal = s.user.id;
+    if (asked && asked !== principal)
+      return hostPage(
+        c,
+        s,
+        p,
+        {
+          error: `Tokens are issued only for yourself (${principal}). Ask ${asked} to sign in and get their own token, so every call and every approval stays with a real person.`,
+        },
+        403,
+      );
     const raw = form.groups;
     const groups = [...new Set((Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).map(str))];
     const allowed = starterGroups(p.id);

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +10,7 @@ import {
   PlaceholderError,
   VaultMappingStore,
   findPlaceholders,
+  fingerprintPii,
   parsePlaceholder,
   type PiiFieldInfo,
 } from '../src/index.ts';
@@ -138,7 +140,7 @@ describe('resolve', () => {
     );
   });
 
-  it('PBT (c): placeholders minted in session A are rejected in session B and by a fresh process', () => {
+  it('PBT (c): placeholders of principal A are rejected for principal B, by an opened session and under another key', () => {
     const a = persistent();
     fc.assert(
       fc.property(personArb, (person: Person) => {
@@ -147,11 +149,41 @@ describe('resolve', () => {
         expect(sa.resolve(p).data).toEqual(person);
         const sb = a.guard.session('bob');
         expect(() => sb.resolve({ iban: p.iban })).toThrow(PlaceholderError);
-        // A fresh process: same state directory and master key, but no session id → no mapping.
-        const fresh = persistent(a.dir).guard.session('alice');
-        expect(() => fresh.resolve(p.name)).toThrow(/not issued in this session/);
+        expect(() => a.guard.openSession().resolve({ iban: p.iban })).toThrow(PlaceholderError);
+        // A restart (same state directory and master key) keeps alice's placeholders resolvable for alice only.
+        const restarted = persistent(a.dir).guard;
+        expect(restarted.session('alice').resolve(p).data).toEqual(person);
+        expect(() => restarted.session('bob').resolve({ name: p.name })).toThrow(/not issued in this session/);
+        // Another master key (another installation) derives other sessions.
+        const foreign = new PiiGuard({
+          store: new VaultMappingStore(a.dir, a.vault),
+          key: new Uint8Array(32).fill(9),
+        }).session('alice');
+        expect(() => foreign.resolve(p.name)).toThrow(/not issued in this session/);
       }),
       { numRuns: 50 },
+    );
+  });
+
+  it('fingerprints are keyed: stable under one key, different under another, never the plain SHA-256', () => {
+    const g = new PiiGuard({ key: KEY });
+    const iban = makeIban('DE', '370400440532013000');
+    const f = g.fingerprint(iban);
+    expect(f).toMatch(/^hmac-sha256:[0-9a-f]{12}$/);
+    expect(g.fingerprint(iban)).toBe(f);
+    expect(new PiiGuard({ key: new Uint8Array(32).fill(9) }).fingerprint(iban)).not.toBe(f);
+    expect(f).not.toContain(createHash('sha256').update(JSON.stringify(iban)).digest('hex').slice(0, 12));
+    expect(f).not.toContain(createHash('sha256').update(iban).digest('hex').slice(0, 12));
+    expect(fingerprintPii(`pay ${iban}`, { fingerprint: g.fingerprint })).toBe(`pay [redacted IBAN ${f}]`);
+  });
+
+  it('the book filter still catches the longest value first after many mints', () => {
+    const g = new PiiGuard({ key: KEY });
+    const s = g.session('alice');
+    for (let i = 0; i < 2000; i++) s.pseudonymiseValue(`Customer ${i}`, 'PERSON');
+    s.pseudonymiseValue('Customer 1999 Ravenmoor', 'PERSON');
+    expect(g.scrubClear('to Customer 1999 Ravenmoor and Customer 7')).toBe(
+      'to [pii PERSON removed] and [pii PERSON removed]',
     );
   });
 

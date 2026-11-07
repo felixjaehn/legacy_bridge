@@ -309,6 +309,40 @@ describe('approval screen – masked sensitive values (FEAT-004)', () => {
     expect(env.book.verify().ok).toBe(true);
   });
 
+  it('reveals only while the request is open: rejected, executed and expired approvals refuse (recorded)', async () => {
+    const rejected = await ibanCase({ reveal: true });
+    const bob = await login(rejected.app, 'bob');
+    expect((await decide(rejected.app, bob, rejected.id, { verdict: 'reject', reason: 'wrong supplier' })).status).toBe(
+      200,
+    );
+    const r1 = await reveal(rejected.app, bob, rejected.id, rejected.ph.Iban);
+    expect(r1.status).toBe(410);
+    const body = await r1.text();
+    expect(body).toMatch(/already rejected/);
+    expect(body).not.toContain(IBAN);
+    const denied = events(rejected.env, 'pii-reveal-denied');
+    expect(denied).toHaveLength(1);
+    expect(denied[0]!.decision!.policies).toEqual(['approval-closed']);
+
+    const executed = await ibanCase({ reveal: true });
+    const bob2 = await login(executed.app, 'bob');
+    await decide(executed.app, bob2, executed.id, { verdict: 'approve' });
+    // Approved but not yet executed: still open, the approver may check the value once more.
+    expect((await reveal(executed.app, bob2, executed.id, executed.ph.Iban)).status).toBe(200);
+    executed.env.approvals.consume(executed.id);
+    const r2 = await reveal(executed.app, bob2, executed.id, executed.ph.Iban);
+    expect(r2.status).toBe(410);
+    expect(await r2.text()).toMatch(/already consumed/);
+
+    const expired = await ibanCase({ reveal: true });
+    const bob3 = await login(expired.app, 'bob');
+    expired.env.approvals.now = () => Date.now() + 48 * 3600_000;
+    const r3 = await reveal(expired.app, bob3, expired.id, expired.ph.Iban);
+    expect(r3.status).toBe(410);
+    expect(await r3.text()).toMatch(/expired/);
+    expectNoClearValues(expired.env, [IBAN, EMAIL]);
+  });
+
   it('refuses a placeholder correction that was not issued for this request', async () => {
     const { env, app, id } = await ibanCase();
     const bob = await login(app, 'bob');

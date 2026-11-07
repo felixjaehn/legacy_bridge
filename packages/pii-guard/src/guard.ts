@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto';
-import type { EntryInput } from '@necro/book-of-the-dead';
+import { canonicalJson, type EntryInput } from '@necro/book-of-the-dead';
 import { wholeValueLabel, type DetectorOptions } from './detectors.ts';
 import { labelFor } from './placeholder.ts';
 import {
@@ -36,13 +36,15 @@ export class PiiGuard {
   private knownLong: KnownEntry[] = [];
   /** Clear values this process pseudonymised (typed key → entry), for the Book of the Dead filter. */
   private readonly clear = new Map<string, KnownEntry>();
-  private clearLong: KnownEntry[] = [];
+  private clearLong: KnownEntry[] | undefined;
   private readonly ctx: SessionContext;
+  private readonly fingerprintKey: Buffer;
 
   constructor(o: PiiGuardOptions = {}) {
     this.store = o.store ?? new MemoryMappingStore();
     this.key = o.key ?? new Uint8Array(randomBytes(32));
     if (this.key.length < 32) throw new Error('The PII guard key must have at least 32 bytes.');
+    this.fingerprintKey = createHmac('sha256', this.key).update('necro-pii-fingerprint').digest();
     this.detectors = o.detectors ?? {};
     this.ctx = {
       store: this.store,
@@ -54,15 +56,36 @@ export class PiiGuard {
     };
   }
 
-  /** The session of a principal in this process (created on first use). */
+  /**
+   * The session of a principal. Its id is derived from the master key and the principal, so the same principal gets
+   * the same session (and the same placeholders) after a restart of a server on the same state directory, while
+   * another principal or another installation (other key) never does.
+   */
   session(principal: string): PseudonymSession {
     let s = this.sessions.get(principal);
     if (!s) {
-      s = this.openSession();
+      const id = createHmac('sha256', this.key).update(`necro-pii-principal:${principal}`).digest('hex').slice(0, 16);
+      s = this.allSessions.find((x) => x.id === id) ?? this.openSession(id);
       this.sessions.set(principal, s);
     }
     return s;
   }
+
+  /** The session with this id (an existing one of this process, or opened to look its placeholders up). */
+  sessionById(id: string): PseudonymSession {
+    if (!SESSION_ID_RE.test(id)) throw new Error(`Invalid PII session id "${id}".`);
+    return this.allSessions.find((x) => x.id === id) ?? this.openSession(id);
+  }
+
+  /**
+   * Keyed fingerprint (`hmac-sha256:<12 hex>`) for values that must be referenced in the Book of the Dead without
+   * being stored. Without the master key a reader of the chain cannot test guesses (phone numbers, dates, IBANs).
+   */
+  readonly fingerprint = (value: unknown): string =>
+    `hmac-sha256:${createHmac('sha256', this.fingerprintKey)
+      .update(canonicalJson(value ?? null))
+      .digest('hex')
+      .slice(0, 12)}`;
 
   /** A new session with a random id (or an existing id, to look placeholders up from another process). */
   openSession(id: string = randomBytes(8).toString('hex')): PseudonymSession {
@@ -103,7 +126,7 @@ export class PiiGuard {
     this.knownLong = longFirst(this.known);
     for (const s of this.allSessions) s.forgetSubject(subject);
     for (const [k, e] of this.clear) if (e.subject === subject) this.clear.delete(k);
-    this.clearLong = longFirst(this.clear);
+    this.clearLong = undefined;
   }
 
   /** Looks a placeholder up in a session's mapping (for an audited reveal on the approval screen). */
@@ -125,7 +148,7 @@ export class PiiGuard {
 
   /**
    * Book of the Dead filter: replaces every known or pseudonymised clear value in the free-form parts of an entry
-   * (intent, params, dry run, corrections, reason, result message, data) with `[pii <LABEL> removed]`. Hashes, ids
+   * (intent, params, dry run, corrections, reason, decision reason, result message, data) with `[pii <LABEL> removed]`. Hashes, ids
    * and names of tools are left alone. Last line of defence; the Gatekeeper already records placeholders.
    */
   readonly bookFilter = (e: EntryInput): EntryInput => {
@@ -145,6 +168,7 @@ export class PiiGuard {
           }
         : {}),
       ...(e.result?.message !== undefined ? { result: { ...e.result, message: scrub(e.result.message) } } : {}),
+      ...(e.decision?.reason !== undefined ? { decision: { ...e.decision, reason: scrub(e.decision.reason) } } : {}),
       ...(e.data ? { data: scrub(e.data) } : {}),
     };
   };
@@ -157,7 +181,7 @@ export class PiiGuard {
       if (known) return known;
       return typeof v === 'string' && v.length < MIN_EXACT_LENGTH ? undefined : this.clear.get(typed(v));
     };
-    const long = [...this.clearLong, ...this.knownLong];
+    const long = [...(this.clearLong ??= longFirst(this.clear)), ...this.knownLong];
     const walk = (v: unknown): unknown => {
       if (typeof v === 'number') {
         const hit = exact(v);
@@ -184,7 +208,8 @@ export class PiiGuard {
   private noteClear(value: unknown, label: string, subject: string): void {
     if (typeof value !== 'string' && typeof value !== 'number') return;
     this.clear.set(typed(value), { value, label, subject });
-    this.clearLong = longFirst(this.clear);
+    // Sorted lazily on the next Book of the Dead write, not on every mint.
+    this.clearLong = undefined;
   }
 }
 
