@@ -10,7 +10,9 @@ Legacy Bridge turns a legacy interface description into a guarded, audited MCP s
 - **Pitch:** "Any legacy interface. One command. Every call on the record."
 - **Building blocks**
   1. **Generator** (`bridge generate`) – parses a description into the Bridge IR and generates a typed MCP server.
-  2. **Gatekeeper** – Cedar policies, default-deny, reads pass, every write waits for a second human.
+  2. **Gatekeeper** – Cedar policies, default-deny, reads pass, every write waits for a second human unless an
+     explicit Cedar `autoApprove` rule permits that low-risk write (never `critical`, never above the four-eyes
+     threshold).
   3. **Audit log** – hash-chained, append-only audit log: who, on whose behalf, what, why, result.
   4. **PII Guard** – personal data reaches the model only as session-bound placeholders (pseudonymisation); clear
      values only where a Cedar policy permits `readSensitive`, audited reveals behind `revealSensitive`.

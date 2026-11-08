@@ -115,6 +115,37 @@ describe('auditor view – timeline, chain light, filters (task 12)', () => {
     expect(page.html).toContain('Source mail mail-0123456789abcdef');
   });
 
+  it('shows an auto-approved write as approved automatically by policy, not as approved by a person', async () => {
+    const s = setup(
+      {},
+      {
+        policies: [
+          '@id("echo-auto-approve") permit (principal in Group::"clerks", action == Action::"autoApprove", resource in System::"echo");',
+        ],
+      },
+    );
+    const rec = recordingTarget();
+    const done = await s.env.gatekeeper.execute(
+      {
+        principal: { id: 'alice', groups: ['clerks'] },
+        system: 'echo',
+        tool: 'echo_store_message',
+        classification: 'write',
+        params: { message: 'hello' },
+      },
+      rec.target,
+    );
+    expect(done).toMatchObject({ status: 'ok', autoApprovedBy: ['echo-auto-approve'] });
+    const erin = await login(s.app, 'erin');
+    const page = await getPage(s.app, erin, `/audit/case/${done.correlationId}`);
+    expect(page.status).toBe(200);
+    expect(page.html).toContain('approved automatically by policy echo-auto-approve (no human approval)');
+    expect(page.html).not.toMatch(/approved by /);
+    const lineNo = /href="\/audit\/line\/(\d+)"/.exec(page.html)![1];
+    const line = await getPage(s.app, erin, `/audit/line/${lineNo}`);
+    expect(line.html).toContain('approved automatically by policy echo-auto-approve');
+  });
+
   it('filters by person, system, tool and policy', async () => {
     const s = await auditSetup();
     const get = async (q: string) =>

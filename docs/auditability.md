@@ -38,6 +38,16 @@ opens it at `/audit/case/<correlationId>`: a timeline of the intent, approval, o
 a link to its raw chain line at `/audit/line/<n>`. The auditor home `/audit` prints the chain status as a word
 ("Chain intact" or "Chain broken at line n") and the newest anchor; see [docs/ui-redesign.md](ui-redesign.md).
 
+## Automatic approvals in the chain
+
+A write that a Cedar `autoApprove` permit let run without a human still has two entries under one correlation id.
+The intent entry has the decision with the write permit and the auto-approving policy ids, an `approval` object
+`{ id: "automatic", status: "approved", autoApprovedBy: [<policy ids>] }` with no approver, and `data.facts` (the
+business facts the rule saw, pseudonymised like every parameter). The outcome entry records the result and document
+number as for any write; a failed dry run ends in an `error` outcome and nothing is executed. There is no `approval`
+entry, because no person decided. The auditor view shows "approved automatically by policy <id> (no human
+approval)". Tests: `packages/gatekeeper/test/auto-approve.test.ts` (b), `packages/web/test/audit.test.ts`.
+
 ## Gaps the suite found and fixed
 
 - An approval request whose `approval` entry could not be written left its intent without outcome. The Gatekeeper now

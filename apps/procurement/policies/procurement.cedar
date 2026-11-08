@@ -1,5 +1,6 @@
 // Procurement app policies. Base policies (packages/gatekeeper/policies/base.cedar) always apply on top:
-// every write waits for an approval by a different person, above the threshold for two different people.
+// every write waits for an approval by a different person, above the threshold for two different people. The one
+// exception is the autoApprove rule for small purchase orders at the end of this file.
 // Approvers decide on the approval screen; they need no permit here. Everything not permitted is denied
 // (no readSensitive: personal fields such as CreatedByUser stay placeholders).
 
@@ -64,3 +65,23 @@ permit (
   action == Action::"write",
   resource == Tool::"purchasing/purchasing_create_purchase_order"
 );
+
+// Automatic approval: a purchase order below 500.00 EUR from a known supplier runs without a second person.
+// The Gatekeeper asks this only for writes below the four-eyes threshold and with no kill switch on, and still
+// requires the TESTRUN to pass. The facts come from the Procurement app, priced from the info records in SAP:
+// amount is the order value in cents, counterparty the supplier number. Price validities are never auto-approved.
+// Remove this policy and every purchase order waits for a different person again.
+@id("procurement-auto-approve-small-orders")
+permit (
+  principal in Group::"procurement-buyers",
+  action == Action::"autoApprove",
+  resource == Tool::"purchasing/purchasing_create_purchase_order"
+)
+when {
+  context.facts has amount &&
+  context.facts.amount < 50000 &&
+  context.facts has currency &&
+  context.facts.currency == "EUR" &&
+  context.facts has counterparty &&
+  ["17300001", "17300002"].contains(context.facts.counterparty)
+};

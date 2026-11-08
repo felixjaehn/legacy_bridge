@@ -95,7 +95,9 @@ A salary review for a team works the same way: `payroll_propose_salary_changes` 
 approval screen, or a `payroll-approvers` group) may reveal masked values (`revealSensitive`, rate limited, every
 attempt recorded as `pii-revealed` or `pii-reveal-denied`). Nobody has `readSensitive`, so the agent never gets clear
 values. Everything else is denied. The base policies of the Gatekeeper always apply: no write without an approval by
-a different person, and above the limits two different approvers.
+a different person, and above the limits two different approvers. `payroll-never-auto-approve` forbids `autoApprove`
+for the whole payroll system, so bank and salary changes always keep four eyes, even if another policy file permits
+automatic approval.
 
 ## Limits
 

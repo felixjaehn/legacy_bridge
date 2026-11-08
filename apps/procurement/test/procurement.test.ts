@@ -3,6 +3,7 @@ import { CREATE_PO_TOOL, CREATE_VALIDITY_TOOL } from '../src/index.ts';
 import {
   BASE,
   ORDER,
+  SMALL_ORDER,
   VALIDITY_PROPOSAL,
   alice,
   connect,
@@ -278,7 +279,7 @@ describe('Procurement app – purchase order (propose with TESTRUN → approval 
       items: Array<{ netPrice: string; scaleFrom?: number; value: string }>;
     }>(p);
     expect(out.testRun).toBe('ok');
-    expect(out.items[0]).toMatchObject({ netPrice: '11.50', scaleFrom: 1000, value: '115.00' });
+    expect(out.items[0]).toMatchObject({ netPrice: '11.50', scaleFrom: 1000, value: '575.00' });
     expect(out.testRunMessages.map((m) => m.type)).toContain('S');
     expect(out.testRunMessages.some((m) => /net price 11\.50 EUR per 100 PC from the scale/.test(m.message))).toBe(
       true,
@@ -294,7 +295,7 @@ describe('Procurement app – purchase order (propose with TESTRUN → approval 
           PO_ITEM: '00010',
           MATERIAL: 'RM-1000',
           PLANT: '1010',
-          QUANTITY: '1000',
+          QUANTITY: '5000',
           PO_UNIT: 'PC',
           NET_PRICE: '11.50',
           PRICE_UNIT: '100',
@@ -329,7 +330,7 @@ describe('Procurement app – purchase order (propose with TESTRUN → approval 
     expect(commits(s)).toBe(1);
     expect(s.rfc.purchaseOrders.get(documentNumber)!.items[0]).toMatchObject({
       NET_PRICE: '11.50',
-      QUANTITY: '1000.000',
+      QUANTITY: '5000.000',
     });
 
     const read = await call(client, 'procurement_read_purchase_order', { purchaseOrder: documentNumber });
@@ -401,9 +402,11 @@ describe('Procurement app – purchase order (propose with TESTRUN → approval 
   it('a TESTRUN with an E message is reported as failed; the approval shows it, and committing it creates nothing', async () => {
     const s = setup();
     const client = await connect(s, closers);
-    // 50 PC is below the minimum order quantity of 100 PC; only the TESTRUN in the SAP mock checks that.
+    // 50 PC is below the minimum order quantity of 100 PC; only the TESTRUN in the SAP mock checks that. Supplier
+    // 17300004 is not on the list of the auto-approve policy, so the order goes to a person.
     const p = await call(client, 'procurement_propose_purchase_order', {
       ...ORDER,
+      supplier: '17300004',
       items: [{ material: 'RM-1000', plant: '1010', quantity: 50 }],
     });
     expect(p.isError).toBe(true);
@@ -443,7 +446,7 @@ describe('Procurement app – purchase order (propose with TESTRUN → approval 
     const { approvalId } = structured<{ approvalId: string }>(p);
     const approval = s.pg.env.approvals.get(approvalId)!;
     const item = (approval.params.POITEM as Array<Record<string, unknown>>)[0]!;
-    expect(item).toMatchObject({ QUANTITY: '1000', NET_PRICE: '11.50', MATERIAL: 'RM-1000' });
+    expect(item).toMatchObject({ QUANTITY: '5000', NET_PRICE: '11.50', MATERIAL: 'RM-1000' });
     expect(String(item.SHORT_TEXT)).toBe(injection.slice(0, 40));
     expect(approval.status).toBe('pending');
     expect(commits(s)).toBe(0);
@@ -469,5 +472,92 @@ describe('Procurement app – purchase order (propose with TESTRUN → approval 
     expect(r.isError).toBe(true);
     expect(s.pg.env.approvals.list()).toEqual([]);
     expect(alice.principal.groups).toContain('procurement-buyers');
+  });
+});
+
+describe('Procurement app – automatic approval of small orders (Cedar autoApprove)', () => {
+  it('a small EUR order from a known supplier is created and committed without approval; the audit log names the policy', async () => {
+    const s = setup();
+    const client = await connect(s, closers);
+    const p = await call(client, 'procurement_propose_purchase_order', {
+      ...SMALL_ORDER,
+      bridge_intent: 'Weekly replenishment of steel brackets.',
+    });
+    expect(p.isError, text(p)).toBeFalsy();
+    const out = structured<{ status: string; autoApprovedBy: string[]; documentNumber: string; correlationId: string }>(
+      p,
+    );
+    expect(out).toMatchObject({
+      status: 'ok',
+      autoApprovedBy: ['procurement-auto-approve-small-orders'],
+      documentNumber: '4500000002',
+    });
+    expect(text(p)).toMatch(
+      /Created and committed automatically under policy procurement-auto-approve-small-orders \(order value 115\.00 EUR, supplier 17300001/,
+    );
+    expect(s.pg.env.approvals.list()).toEqual([]);
+    expect(commits(s)).toBe(1);
+    // TESTRUN first, then the real run with its commit.
+    expect(s.rfc.calls.filter((c) => c.functionModule === 'BAPI_PO_CREATE1').map((c) => c.testRun)).toEqual([
+      true,
+      false,
+    ]);
+    expect(s.rfc.purchaseOrders.get(out.documentNumber)!.items[0]).toMatchObject({ QUANTITY: '1000.000' });
+
+    const v = s.pg.env.book.verify();
+    expect(v.ok).toBe(true);
+    expect(v.openCorrelations).toEqual([]);
+    const chain = s.pg.env.book.entries().filter((e) => e.correlationId === out.correlationId);
+    expect(chain.map((e) => e.kind)).toEqual(['intent', 'outcome']);
+    expect(chain[0]!.tool).toBe(CREATE_PO_TOOL);
+    expect(chain[0]!.decision!.policies).toEqual(
+      expect.arrayContaining(['procurement-buyers-request-purchase-order', 'procurement-auto-approve-small-orders']),
+    );
+    expect(chain[0]!.approval).toMatchObject({
+      status: 'approved',
+      autoApprovedBy: ['procurement-auto-approve-small-orders'],
+    });
+    expect(chain[0]!.data).toMatchObject({ facts: { amount: 11500, currency: 'EUR' } });
+    expect(chain[1]!.result).toMatchObject({ status: 'ok', documentNumber: out.documentNumber });
+  });
+
+  it('the same order waits for a different person from an unlisted supplier, in another currency or at 500 EUR and above', async () => {
+    const s = setup();
+    const client = await connect(s, closers);
+    const cases: Array<Record<string, unknown>> = [
+      // 17300004 also supplies RM-1000 in EUR, but is not on the policy's list of known suppliers.
+      { ...SMALL_ORDER, supplier: '17300004' },
+      // 1000 PC in purchasing organization 1710 is priced in USD.
+      {
+        ...SMALL_ORDER,
+        purchasingOrganization: '1710',
+        items: [{ material: 'RM-1000', plant: '1710', quantity: 1000 }],
+      },
+      // 5000 PC: 575.00 EUR.
+      ORDER,
+    ];
+    for (const order of cases) {
+      const p = await call(client, 'procurement_propose_purchase_order', order);
+      expect(p.isError, text(p)).toBeFalsy();
+      expect(structured<{ status: string }>(p).status, JSON.stringify(order)).toBe('pending');
+    }
+    expect(s.pg.env.approvals.list()).toHaveLength(3);
+    expect(commits(s)).toBe(0);
+  });
+
+  it('a small order whose TESTRUN fails is not created, and no approval is opened', async () => {
+    const s = setup();
+    const client = await connect(s, closers);
+    // 50 PC is below the minimum order quantity of 100 PC.
+    const p = await call(client, 'procurement_propose_purchase_order', {
+      ...SMALL_ORDER,
+      items: [{ material: 'RM-1000', plant: '1010', quantity: 50 }],
+    });
+    expect(p.isError).toBe(true);
+    expect(text(p)).toMatch(/dry run .* failed, so it was not executed: .*below the minimum order quantity 100/);
+    expect(commits(s)).toBe(0);
+    expect(s.rfc.calls.filter((c) => c.functionModule === 'BAPI_PO_CREATE1' && !c.testRun)).toEqual([]);
+    expect(s.pg.env.approvals.list()).toEqual([]);
+    expect(s.pg.env.book.verify().ok).toBe(true);
   });
 });

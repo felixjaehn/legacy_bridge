@@ -12,7 +12,7 @@ import { PiiGuard, PlaceholderError, type PseudonymSession, type Replacement } f
 import { recordableParams, type Approval, type ApprovalStore } from './approvals.ts';
 import type { KillSwitch } from './kill-switch.ts';
 import type { RateLimiter } from './rate-limit.ts';
-import { PolicyEngine, type Action, type GateContext, type Principal } from './policy.ts';
+import { PolicyEngine, type Action, type GateContext, type GateFacts, type Principal } from './policy.ts';
 
 export interface GateCall {
   principal: Principal;
@@ -47,6 +47,11 @@ export interface GateCall {
    * cannot succeed after a failed dry run, so no human approves a change that cannot be written.
    */
   requireValidDryRun?: boolean;
+  /**
+   * Writes only: business facts for Cedar autoApprove rules (amount in minor units, currency, counterparty, labels).
+   * Apps compute them from target-system data, never from the agent's free text.
+   */
+  facts?: GateFacts;
 }
 
 /**
@@ -56,6 +61,11 @@ export interface GateCall {
 export interface GateExecution {
   correlationId: string;
   approval?: { id: string; approver: string; secondApprover?: string };
+  /**
+   * Set instead of `approval` when no human approved: a `write` that explicit Cedar autoApprove permits (listed here)
+   * let run on its own. Never set for critical operations, above the four-eyes threshold or under a kill switch.
+   */
+  autoApproval?: { policies: string[] };
 }
 
 export interface GateTarget {
@@ -67,7 +77,15 @@ export interface GateTarget {
 }
 
 export type GateResult =
-  | { status: 'ok'; correlationId: string; data: unknown; documentNumber?: string; approvalId?: string }
+  | {
+      status: 'ok';
+      correlationId: string;
+      data: unknown;
+      documentNumber?: string;
+      approvalId?: string;
+      /** Cedar autoApprove permits that let this write run without a human approval. */
+      autoApprovedBy?: string[];
+    }
   | {
       status: 'pending';
       correlationId: string;
@@ -118,6 +136,16 @@ function dryRunProblem(dryRun: unknown): string | undefined {
   const text = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.trim() : fallback);
   if (d.error !== undefined) return text(d.error, 'the dry run reported an error.');
   if (d.valid === false) return text(d.message, 'the dry run reported the change as invalid.');
+  if ((d as { wouldSucceed?: unknown }).wouldSucceed === false) {
+    const messages = (d as { messages?: unknown }).messages;
+    const errors = Array.isArray(messages)
+      ? messages
+          .filter((m) => m && typeof m === 'object' && ['E', 'A'].includes(String((m as { type?: unknown }).type)))
+          .map((m) => String((m as { message?: unknown }).message ?? '').trim())
+          .filter(Boolean)
+      : [];
+    return errors.length ? `${errors.join('; ')}.` : 'the dry run reported that the change would not succeed.';
+  }
   return undefined;
 }
 
@@ -162,6 +190,8 @@ export class Gatekeeper {
       requiresSecondApproval: approval?.requiresSecondApproval ?? call.requiresSecondApproval ?? false,
       toolKilled: kill.tools.includes(call.tool),
       writesKilled: kill.writesKilled,
+      autoApproved: false,
+      facts: (isWrite && call.facts) || { labels: [] },
     };
     const request = {
       principal: call.principal,
@@ -181,6 +211,30 @@ export class Gatekeeper {
     const limit = this.o.rateLimiter?.take(call.principal.id, `${call.system}/${call.tool}`);
     const limited = limit && !limit.ok ? limit.message : undefined;
     if (limited) decision = { effect: 'deny', policies: ['rate-limit'], reason: limited };
+
+    // The one exception to "every write waits for a human": a write (never critical) that an explicit Cedar
+    // autoApprove permit matches, below the four-eyes threshold, with no kill switch on. The write is then asked
+    // again with autoApproved = true, so every base forbid still applies.
+    let autoApprovedBy: string[] | undefined;
+    if (
+      call.classification === 'write' &&
+      !call.approvalId &&
+      decision.effect === 'deny' &&
+      !approvalProblem &&
+      !limited &&
+      !context.requiresSecondApproval &&
+      !context.toolKilled &&
+      !context.writesKilled
+    ) {
+      const auto = this.o.engine.decide({ ...request, action: 'autoApprove' });
+      if (auto.effect === 'allow' && auto.policies.length) {
+        const again = this.o.engine.decide({ ...request, context: { ...context, autoApproved: true } });
+        if (again.effect === 'allow') {
+          autoApprovedBy = auto.policies;
+          decision = { effect: 'allow', policies: [...new Set([...again.policies, ...auto.policies])] };
+        }
+      }
+    }
 
     const effectiveParams = approval?.approvedParams ?? call.params;
     const common = {
@@ -203,6 +257,10 @@ export class Gatekeeper {
         ...(call.intent ? { intent: pii.pseudonymiseText(call.intent).text } : {}),
         params: recorded,
         decision,
+        ...(autoApprovedBy ? { approval: { id: 'automatic', status: 'approved' as const, autoApprovedBy } } : {}),
+        ...(isWrite && call.facts
+          ? { data: { facts: pii.pseudonymise({ ...call.facts }).data as unknown as Record<string, unknown> } }
+          : {}),
         ...(approval
           ? {
               approval: {
@@ -219,7 +277,7 @@ export class Gatekeeper {
     }
 
     if (decision.effect === 'allow') {
-      if (isWrite) {
+      if (isWrite && !autoApprovedBy) {
         if (!approval) return this.outcomeBlocked(common, 'write without approval', decision.policies);
         try {
           this.o.approvals.consume(approval.id);
@@ -237,6 +295,20 @@ export class Gatekeeper {
         decision.policies,
       );
       if ('blocked' in resolved) return resolved.blocked;
+      // An auto-approved write runs only if the target's dry run passes (when the target offers one).
+      if (autoApprovedBy && target.dryRun) {
+        let dryRun: unknown;
+        try {
+          dryRun = scrubSecrets(await target.dryRun(resolved.params));
+        } catch (e) {
+          dryRun = { error: scrubText((e as Error).message ?? String(e)) };
+        }
+        const problem = dryRunProblem(dryRun);
+        if (problem) {
+          const message = `The dry run of ${call.tool} failed, so it was not executed: ${safeText(pii, problem)} Fix the request and try again; it runs automatically only when the dry run passes.`;
+          return this.safeOutcome(common, { status: 'error', message }, { status: 'error', correlationId, message });
+        }
+      }
       let res: { data: unknown; documentNumber?: string };
       try {
         // Only a consumed write approval is passed on; reads never look approved to the adapter.
@@ -251,6 +323,7 @@ export class Gatekeeper {
                 },
               }
             : {}),
+          ...(isWrite && autoApprovedBy ? { autoApproval: { policies: autoApprovedBy } } : {}),
         };
         // Secrets this process loaded never leave it, not even when a legacy system echoes them.
         res = scrubSecrets(await target.invoke(resolved.params, execution));
@@ -289,6 +362,7 @@ export class Gatekeeper {
         data: out.data,
         ...(res.documentNumber ? { documentNumber: res.documentNumber } : {}),
         ...(approval ? { approvalId: approval.id } : {}),
+        ...(autoApprovedBy ? { autoApprovedBy } : {}),
       };
     }
 

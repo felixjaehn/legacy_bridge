@@ -174,6 +174,20 @@ describe('batch-input append', () => {
     expect(existsSync(file)).toBe(false);
   });
 
+  it('accepts a Gatekeeper auto approval (stamped AUTO); an empty policy list is refused', async () => {
+    const { adapter, file } = setup();
+    await expect(
+      adapter.invoke(append, { records: [bank(1000)] }, { principal: 'alice', autoApproval: { policies: [] } }),
+    ).rejects.toThrow(/only after a different person approved them/);
+    expect(existsSync(file)).toBe(false);
+    await adapter.invoke(
+      append,
+      { records: [bank(1000)] },
+      { principal: 'alice', autoApproval: { policies: ['some-auto-policy'] }, correlationId: 'corr-a' },
+    );
+    expect(decodeAll(readFileSync(file))[0]).toMatchObject({ approvalRef: 'AUTO', correlationId: 'corr-a' });
+  });
+
   it('appends all records of one call atomically, stamps approval and correlation id, returns a document number', async () => {
     const { adapter, file } = setup();
     const ctx = { principal: 'alice', approval, correlationId: 'corr-1' };

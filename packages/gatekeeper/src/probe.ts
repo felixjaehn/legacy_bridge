@@ -59,13 +59,11 @@ export function permitCandidates(policyTexts: string[]): Candidate[] {
 
 /** Context in which a write is as allowed as it can be: approved by two different people, no kill switch. */
 function bestCaseContext(action: PolicyAction): GateContext {
-  if (action === 'read' || action === 'readSensitive' || action === 'revealSensitive')
+  if (action === 'read' || action === 'readSensitive' || action === 'revealSensitive' || action === 'autoApprove')
     return PolicyEngine.emptyContext();
   return {
+    ...PolicyEngine.emptyContext(),
     approval: { status: 'approved', approver: 'bridge-probe-approver-1', secondApprover: 'bridge-probe-approver-2' },
-    requiresSecondApproval: false,
-    toolKilled: false,
-    writesKilled: false,
   };
 }
 

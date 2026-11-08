@@ -61,13 +61,21 @@ agent: procurement_compare_prices { material: "RM-1000", quantity: 1000 }
     from 1: 12.40, from 500: 12.00, from 1000: 11.50 · for 1000 PC: 11.50 per 100 = 115.00 EUR
   ★ 5300000123 … purchasing organization 1710 / plant 1710: 13.20 USD per 100 PC … for 1000 PC: 12.60 per 100
 agent: procurement_propose_purchase_order { supplier: "17300001", purchasingOrganization: "1010",
-         items: [{ material: "RM-1000", plant: "1010", quantity: 1000, deliveryDate: "2026-11-20" }] }
+         items: [{ material: "RM-1000", plant: "1010", quantity: 5000, deliveryDate: "2026-11-20" }] }
   Not created yet: a different person must approve this purchase order.
   TESTRUN passed: S Item 10: net price 11.50 EUR per 100 PC from the scale (1000 PC and more) …
 bob approves on the approval screen
 agent: procurement_commit_purchase_order { approvalId: "…" }
   Purchase order created and committed. Document number: 4500000002
+agent: procurement_propose_purchase_order { supplier: "17300001", purchasingOrganization: "1010",
+         items: [{ material: "RM-1000", plant: "1010", quantity: 1000 }] }
+  Created and committed automatically under policy procurement-auto-approve-small-orders (order value 115.00 EUR,
+  supplier 17300001: a small order from a known supplier, no second person needed).
+  Document number: 4500000003
 ```
+
+The second order (115.00 EUR) is below 500 EUR and comes from a supplier on the policy's list, so the rule
+`procurement-auto-approve-small-orders` lets it run once the TESTRUN passed. The first (575.00 EUR) waits for a person.
 
 If the TESTRUN returns an error (for example a quantity below the minimum order quantity), the tool answers
 "TESTRUN FAILED" with the messages and asks for the request to be rejected; the approval screen shows the messages.
@@ -79,6 +87,12 @@ Even if someone approves it, the SAP mock refuses the real run and nothing is co
 tools and request the two writes; `procurement-readers` may only read; everything else is denied. No
 `readSensitive`, so personal fields such as `CreatedByUser` stay placeholders. The base policies of the Gatekeeper
 always apply (every write waits for a different person).
+
+One rule lets a write run without a second person: `procurement-auto-approve-small-orders` permits `autoApprove` for
+purchase orders below 500.00 EUR (`amount < 50000` cents, currency EUR) from the suppliers `17300001` and `17300002`.
+The order value and supplier come from the app, priced from the info records in SAP, not from the agent. The TESTRUN
+must pass, and the audit log names the policy in the intent entry. Price validities are never auto-approved. Delete
+the policy to send every purchase order to a person again; change the amount or supplier list to tune it.
 
 ## Configuration
 
@@ -92,7 +106,9 @@ with the RFC transport module), policy files, `deviationThreshold`, `validTo` fo
   accepts deep inserts, but the generated create operation has no navigation field.
 - Prices are compared only within a currency (no exchange rates).
 - An approval is opened before the TESTRUN result is known (the Gatekeeper runs the dry run while creating it).
-- No order-value threshold for a second approver on purchase orders.
+- Purchase orders have no order-value threshold for a second approver: orders from 500 EUR need one approver, and
+  orders below 500 EUR from a listed supplier need none (see Policies). An order split into several small ones is not
+  detected across requests.
 
 ## Tests
 

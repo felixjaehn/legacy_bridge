@@ -105,6 +105,24 @@ describe('RfcAdapter writes: TESTRUN, commit gate, RETURN (Req 3)', () => {
     expect(sap.calls).toEqual([]);
   });
 
+  it('accepts a Gatekeeper auto approval under a named Cedar policy; an empty policy list is refused', async () => {
+    const { sap, adapter } = setup();
+    const create = op('BAPI_PO_CREATE1');
+    await expect(
+      adapter.invoke(create, order(), { principal: 'alice', autoApproval: { policies: [] } }),
+    ).rejects.toThrow(/second person/);
+    await expect(
+      adapter.invoke(create, order(), { principal: 'alice', autoApproval: { policies: [''] } }),
+    ).rejects.toThrow(/second person/);
+    expect(sap.calls).toEqual([]);
+    const r = await adapter.invoke(create, order(), {
+      principal: 'alice',
+      autoApproval: { policies: ['procurement-auto-approve-small-orders'] },
+    });
+    expect(r.documentNumber).toBe('4500000002');
+    expect(sap.calls.map((c) => c.functionModule)).toEqual(['BAPI_PO_CREATE1', 'BAPI_TRANSACTION_COMMIT']);
+  });
+
   it('with approval: BAPI, then BAPI_TRANSACTION_COMMIT in the same session, and the document number', async () => {
     const { sap, adapter } = setup();
     const r = await adapter.invoke(op('BAPI_PO_CREATE1'), order(), approved);

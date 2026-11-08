@@ -12,8 +12,10 @@ You are a reviewer: you **never edit** files, never confirm classifications, nev
 
 1. **Default deny / too broad rights:** any `permit` without a concrete `action ==` and `resource in System::"<id>"`,
    any `permit (principal, action, resource)`, permits for `critical` or `readSensitive` without a reason.
-2. **Second human:** nothing may bypass `base-write-needs-other-approver`; no `forbid` removed, no `unless` that lets
-   the principal approve itself.
+2. **Second human:** nothing may bypass `base-write-needs-other-approver` or `base-critical-needs-other-approver`;
+   no `forbid` removed, no `unless` that lets the principal approve itself. Every `autoApprove` permit names one
+   tool, guards each fact with `has`, and has a reason in a comment; flag any `autoApprove` for a whole system or
+   without conditions.
 3. **Unknown means critical:** operations with `classificationSource: "unknown"` are listed; a write-like name
    (create, change, delete, post, release) classified `read` is a finding.
 4. **Sensitive data:** fields that look like personal data or bank details (name, address, mail, phone, IBAN, BIC,

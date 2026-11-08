@@ -37,6 +37,11 @@ export interface ApprovalInfo {
   /** "agent proposed X, human set Y" */
   corrections?: Array<{ field: string; proposed: unknown; approved: unknown }>;
   reason?: string;
+  /**
+   * Set when no human approved: the ids of the Cedar autoApprove permits that let this write run on its own. Only a
+   * `write` can carry it, never a `critical` operation.
+   */
+  autoApprovedBy?: string[];
 }
 
 export interface ResultInfo {

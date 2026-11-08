@@ -10,6 +10,11 @@ export interface InvokeContext {
    * entry is already in the audit log). Adapters that commit (RFC BAPI_TRANSACTION_COMMIT) refuse without it.
    */
   approval?: { id: string; approver: string; secondApprover?: string };
+  /**
+   * Set by the Gatekeeper instead of `approval` for a `write` that explicit Cedar autoApprove permits (listed here) let
+   * run without a human; the intent entry naming them is already in the audit log. Never set for critical operations.
+   */
+  autoApproval?: { policies: string[] };
 }
 
 export interface InvokeResult {

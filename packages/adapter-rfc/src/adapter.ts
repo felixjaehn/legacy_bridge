@@ -28,6 +28,8 @@ export interface RfcContext {
   principal: string;
   correlationId?: string;
   approval?: { id: string; approver: string; secondApprover?: string };
+  /** A Gatekeeper auto approval: the Cedar autoApprove permits that let this write run without a human. */
+  autoApproval?: { policies: string[] };
 }
 
 export interface ReturnMessage {
@@ -140,9 +142,14 @@ export class RfcAdapter {
     }
   }
 
-  /** The commit gate: no approval by a different person, no commit – and not even the BAPI call. */
+  /**
+   * The commit gate: no approval by a different person (or Gatekeeper auto approval under a named Cedar policy), no
+   * commit – and not even the BAPI call.
+   */
   private requireApproval(op: Operation, b: RfcBinding, ctx: RfcContext | undefined): void {
     const a = ctx?.approval;
+    const auto = ctx?.autoApproval?.policies;
+    if (Array.isArray(auto) && auto.length && auto.every((p) => typeof p === 'string' && p.trim())) return;
     if (!a || !a.id || !a.approver || a.approver === ctx.principal)
       throw new Error(
         `${b.functionModule} changes data in ${this.ir.system.name} and needs an approval by a second person before ${b.commit ? b.commitFunction : 'it'} may run. Nothing was sent. Call ${op.toolName} through the Legacy Bridge server so the Gatekeeper can ask for approval.`,

@@ -87,9 +87,21 @@ export const VALIDITY_PROPOSAL = {
   validFrom: '2026-12-01',
 };
 
-/** 1000 PC RM-1000 from supplier 17300001 for plant 1010: scale line 1000 -> 11.50 EUR per 100 PC. */
+/**
+ * 5000 PC RM-1000 from supplier 17300001 for plant 1010: scale line 1000 -> 11.50 EUR per 100 PC, order value
+ * 575.00 EUR. At or above 500 EUR, so it always waits for a different person (four eyes).
+ */
 export const ORDER = {
   supplier: '17300001',
   purchasingOrganization: '1010',
-  items: [{ material: 'RM-1000', plant: '1010', quantity: 1000, deliveryDate: '2026-11-20' }],
+  items: [{ material: 'RM-1000', plant: '1010', quantity: 5000, deliveryDate: '2026-11-20' }],
+};
+
+/**
+ * 1000 PC of the same item: order value 115.00 EUR from a known supplier, so the Cedar policy
+ * procurement-auto-approve-small-orders lets it run without a second person.
+ */
+export const SMALL_ORDER = {
+  ...ORDER,
+  items: [{ ...ORDER.items[0]!, quantity: 1000 }],
 };

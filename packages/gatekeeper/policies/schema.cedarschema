@@ -16,18 +16,38 @@ type Approval = {
   secondApprover: String,
 };
 
+// Business facts of a write, computed by app code from target-system data (never from the agent's free text).
+// Optional attributes: a policy must check them with `has` first (the validator rejects unguarded access), so a
+// fact that is missing never matches a rule.
+type Facts = {
+  // Value of the change in minor units of `currency` (e.g. cents: 49999 is 499.99 EUR). Whole numbers only.
+  amount?: Long,
+  // ISO currency code of `amount`, e.g. "EUR".
+  currency?: String,
+  // The other party of the change, e.g. the supplier number of a purchase order.
+  counterparty?: String,
+  // Free labels the app sets, e.g. "priced-from-info-record".
+  labels: Set<String>,
+};
+
 type GateContext = {
   approval: Approval,
   requiresSecondApproval: Bool,
   toolKilled: Bool,
   writesKilled: Bool,
+  // True only when the Gatekeeper asks for a `write` after an explicit autoApprove permit matched.
+  autoApproved: Bool,
+  facts: Facts,
 };
 
 // readSensitive: may this principal receive clear personal/secret values instead of PII guard pseudonyms
 // (placeholders like [[IBAN_20c2]])? Default deny.
 // revealSensitive: may this person reveal one masked value of a request on the approval screen (each reveal is
 // recorded in the audit log)? Asked with the tool of the request as resource. Default deny.
-action read, write, critical, readSensitive, revealSensitive appliesTo {
+// autoApprove: may this `write` run without a human approval? Asked only for writes (never critical), never above
+// the four-eyes threshold and never while a kill switch is on. Default deny: nothing runs without a human unless a
+// policy permits it.
+action read, write, critical, readSensitive, revealSensitive, autoApprove appliesTo {
   principal: [User],
   resource: [Tool],
   context: GateContext,

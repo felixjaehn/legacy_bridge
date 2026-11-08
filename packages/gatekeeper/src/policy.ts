@@ -10,9 +10,36 @@ export const CEDAR_SCHEMA = readFileSync(join(POLICY_DIR, 'schema.cedarschema'),
 export type Action = 'read' | 'write' | 'critical';
 /**
  * `readSensitive` is only asked for when a result holds personal/secret fields; `revealSensitive` when a person
- * reveals one masked value on the approval screen. Nothing permits either by default.
+ * reveals one masked value on the approval screen. `autoApprove` is asked only for a `write` without an approval: if
+ * an explicit permit matches, the write runs without a human. Nothing permits any of them by default.
  */
-export type PolicyAction = Action | 'readSensitive' | 'revealSensitive';
+export type PolicyAction = Action | 'readSensitive' | 'revealSensitive' | 'autoApprove';
+
+/**
+ * Business facts of a write for Cedar rules such as "a purchase order under 500 EUR from a known supplier". Apps
+ * compute them from target-system data, never from the agent's free text.
+ */
+export interface GateFacts {
+  /** Value of the change in minor units of `currency` (whole number, e.g. 49999 cents for 499.99 EUR). */
+  amount?: number;
+  /** ISO currency code, e.g. "EUR". */
+  currency?: string;
+  /** The other party, e.g. the supplier number of a purchase order. */
+  counterparty?: string;
+  labels: string[];
+}
+
+/** Why a facts object cannot go to Cedar, or undefined if it can. */
+export function factsProblem(f: GateFacts): string | undefined {
+  if (f.amount !== undefined && !Number.isSafeInteger(f.amount))
+    return `The order value ${String(f.amount)} is not a whole number of minor units (for example cents). Fix the app's facts hook so it rounds the amount.`;
+  if (!Array.isArray(f.labels) || f.labels.some((l) => typeof l !== 'string'))
+    return "The facts labels must be a list of strings. Fix the app's facts hook.";
+  for (const k of ['currency', 'counterparty'] as const)
+    if (f[k] !== undefined && typeof f[k] !== 'string')
+      return `The fact "${k}" must be a string. Fix the app's facts hook.`;
+  return undefined;
+}
 
 export interface Principal {
   id: string;
@@ -29,6 +56,9 @@ export interface GateContext {
   requiresSecondApproval: boolean;
   toolKilled: boolean;
   writesKilled: boolean;
+  /** Set only by the Gatekeeper, after an explicit autoApprove permit matched for this write. */
+  autoApproved: boolean;
+  facts: GateFacts;
 }
 
 export interface DecisionRequest {
@@ -89,6 +119,8 @@ export class PolicyEngine {
       requiresSecondApproval: false,
       toolKilled: false,
       writesKilled: false,
+      autoApproved: false,
+      facts: { labels: [] },
     };
   }
 
@@ -102,15 +134,28 @@ export class PolicyEngine {
     return r.validationErrors.map((e) => `${e.policyId}: ${e.error.message}`);
   }
 
-  /** Default deny; any evaluation error denies (fail-closed). */
+  /** Default deny; any evaluation error denies (fail-closed). Invalid facts deny as well. */
   decide(req: DecisionRequest): Decision {
     const resourceId = `${req.system}/${req.tool}`;
     const groups = [...new Set(req.principal.groups)];
+    const facts = req.context.facts ?? { labels: [] };
+    const problem = factsProblem(facts);
+    if (problem) return { effect: 'deny', policies: [], reason: problem };
+    // Cedar reads JSON arrays as sets; optional facts are left out instead of being sent as null.
+    const context = {
+      ...req.context,
+      autoApproved: req.context.autoApproved === true,
+      facts: Object.fromEntries(
+        Object.entries({ ...facts, labels: [...new Set(facts.labels)] }).filter(([, v]) => v !== undefined),
+      ),
+    };
+    // An autoApprove request is about a write: the tool keeps its classification for base forbids.
+    const classification = req.action === 'autoApprove' ? 'write' : req.action;
     const answer = isAuthorized({
       principal: { type: 'User', id: req.principal.id },
       action: { type: 'Action', id: req.action },
       resource: { type: 'Tool', id: resourceId },
-      context: req.context as unknown as Record<string, never>,
+      context: context as unknown as Record<string, never>,
       policies: { staticPolicies: this.policies },
       entities: [
         {
@@ -121,7 +166,7 @@ export class PolicyEngine {
         ...groups.map((g) => ({ uid: { type: 'Group', id: g }, attrs: {}, parents: [] })),
         {
           uid: { type: 'Tool', id: resourceId },
-          attrs: { classification: req.action, system: req.system },
+          attrs: { classification, system: req.system },
           parents: [{ type: 'System', id: req.system }],
         },
         { uid: { type: 'System', id: req.system }, attrs: {}, parents: [] },

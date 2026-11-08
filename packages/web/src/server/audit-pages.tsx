@@ -514,9 +514,17 @@ export function AuditHomePage(props: {
   );
 }
 
+/** "approved automatically by policy <id>" for a write a Cedar autoApprove permit let run without a human. */
+const autoApprovalText = (a: NonNullable<AuditEntry['approval']>) =>
+  a.autoApprovedBy?.length
+    ? `approved automatically by policy ${a.autoApprovedBy.join(', ')} (no human approval)`
+    : undefined;
+
 function approvalText(e: AuditEntry): string {
   const a = e.approval;
   if (!a) return '';
+  const auto = autoApprovalText(a);
+  if (auto) return auto;
   const second = typeof e.data?.secondApprover === 'string' ? `, second ${e.data.secondApprover}` : '';
   const corr = (a.corrections ?? []).map(
     (c) => `; ${c.field}: agent proposed ${JSON.stringify(c.proposed)}, human set ${JSON.stringify(c.approved)}`,
@@ -905,7 +913,9 @@ function entryFacts(l: ChainLine): KeyValueItem[] {
     },
     !!e.approval && {
       key: 'Approval',
-      value: `${e.approval.id}: ${e.approval.status}${e.approval.approver ? ` by ${e.approval.approver}` : ''}${e.approval.at ? ` at ${e.approval.at}` : ''}`,
+      value:
+        autoApprovalText(e.approval) ??
+        `${e.approval.id}: ${e.approval.status}${e.approval.approver ? ` by ${e.approval.approver}` : ''}${e.approval.at ? ` at ${e.approval.at}` : ''}`,
     },
     !!e.result && {
       key: 'Result',

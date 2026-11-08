@@ -110,6 +110,8 @@ describe('PolicyEngine', () => {
               requiresSecondApproval,
               toolKilled,
               writesKilled,
+              autoApproved: false,
+              facts: { labels: [] },
             },
           });
           if (d.effect !== 'allow') return;

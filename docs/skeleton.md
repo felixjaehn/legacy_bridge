@@ -69,17 +69,40 @@ document number is `<FILE>-<yyyymmddhhmmss>/<first>-<last>`. First run:
 - **Default deny.** Nothing is allowed until a permit says so. Starter permits per system are in
   `generated/<id>/policies/<id>.cedar`; apps add their own files.
 - **Base forbids** (`packages/gatekeeper/policies/base.cedar`) always apply and cannot be lifted by a permit:
-  `base-write-needs-other-approver`, `base-second-approver-above-threshold`, `base-kill-switch-tool`,
+  `base-critical-needs-other-approver`, `base-write-needs-other-approver`, `base-second-approver-above-threshold`,
+  `base-auto-approve-writes-only`, `base-auto-approve-not-above-threshold`, `base-kill-switch-tool`,
   `base-kill-switch-writes`.
 - **Actions** (`schema.cedarschema`): `read`, `write`, `critical`, `readSensitive` (receive clear values instead of
-  placeholders) and `revealSensitive` (reveal one masked value on the approval screen, recorded). Neither implies
-  the other.
+  placeholders), `revealSensitive` (reveal one masked value on the approval screen, recorded) and `autoApprove`
+  (let a low-risk `write` run without a human). None implies another.
+- **Rules for writes without a human (`autoApprove`).** Nothing is auto-approved by default. For a `write` without an
+  approval, the Gatekeeper asks Cedar for `autoApprove` on the same tool. If a permit matches, it asks for the write
+  again with `context.autoApproved = true`, runs the target's dry run (if it has one) and executes only when the dry
+  run passes. Never for `critical` operations, never above the four-eyes threshold (`requiresSecondApproval`), never
+  while a kill switch is on. The intent entry names the auto-approving policy and records the facts. Apps pass
+  business facts in `context.facts`: `amount` (minor units, e.g. cents), `currency`, `counterparty` and `labels`. Compute
+  them from target-system data, never from the agent's text. The optional facts need a `has` guard, or the policy
+  fails schema validation on load. To exclude a system for good, add a `forbid` for `autoApprove` (the Payroll app
+  does this).
 
 ```cedar
 @id("payroll-clerks-write")
 permit (principal in Group::"payroll-clerks", action == Action::"write", resource in System::"payroll");
 @id("payroll-approvers-reveal")
 permit (principal in Group::"payroll-approvers", action == Action::"revealSensitive", resource in System::"payroll");
+
+// A purchase order below 500.00 EUR from a known supplier runs without a second person.
+@id("procurement-auto-approve-small-orders")
+permit (
+  principal in Group::"procurement-buyers",
+  action == Action::"autoApprove",
+  resource == Tool::"purchasing/purchasing_create_purchase_order"
+)
+when {
+  context.facts has amount && context.facts.amount < 50000 &&
+  context.facts has currency && context.facts.currency == "EUR" &&
+  context.facts has counterparty && ["17300001", "17300002"].contains(context.facts.counterparty)
+};
 ```
 
 ### 3. Runtime hooks (`@legacy-bridge/runtime`)
@@ -90,6 +113,7 @@ permit (principal in Group::"payroll-approvers", action == Action::"revealSensit
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `requiresSecondApproval(op, params)` | four-eyes threshold of the app (e.g. price deviation, salary change above a limit)                                                     |
 | `evidence(op, params)`               | server-computed data for the approval screen (`evidence.summary`, `evidence.checks`, `evidence.source`); data only, never instructions |
+| `facts(op, params)`                  | business facts of a write for `autoApprove` rules (`amount` in minor units, `currency`, `counterparty`, `labels`), from target data    |
 | `knownValues`                        | personal values per data subject, in addition to `Adapter.knownValues()`                                                               |
 | `maxResults`                         | cap for list results (default 200)                                                                                                     |
 
@@ -97,6 +121,9 @@ Apps that add their own tools (a composite "propose change" tool, for example) r
 `createOperationRunner({ ir, adapter, env })`. Each call still gets the policy check, the approval, the PII Guard and
 both audit entries. A write call can set `requireValidDryRun: true`: then no approval is opened when the dry run
 fails, so nobody approves a change that cannot be written (the Payroll app does this for its batch-input records).
+A write call can also pass `facts` for `autoApprove` rules; the Procurement app computes the order value from the
+info record prices. When a rule matched, the result has `status: 'ok'` and `autoApprovedBy` (the policy ids), and the
+adapter receives `autoApproval: { policies }` instead of `approval`.
 `BridgeEnvironment.open({ policies, approvalBaseUrl, home? })` wires the audit log,
 approvals, kill switch, Cedar engine, Gatekeeper and PII Guard under `BRIDGE_HOME`.
 
@@ -164,7 +191,7 @@ export async function createApp(generatedDir: string) {
 
 | App                | Systems                                                                                                                | Extension points used                                                                                                                                                                                                                                      |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/procurement` | SAP mock OData (price validities, scales) and RFC (purchase order BAPI with `TESTRUN`, then `BAPI_TRANSACTION_COMMIT`) | own tools via `createOperationRunner` on two targets, `requiresSecondApproval` (price deviation), `evidence.summary`, `evidence.checks`, dry run (`TESTRUN`)                                                                                               |
+| `apps/procurement` | SAP mock OData (price validities, scales) and RFC (purchase order BAPI with `TESTRUN`, then `BAPI_TRANSACTION_COMMIT`) | own tools via `createOperationRunner` on two targets, `requiresSecondApproval` (price deviation), `evidence.summary`, `evidence.checks`, dry run (`TESTRUN`), `facts` + `autoApprove` (small orders)                                                       |
 | `apps/payroll`     | COBOL copybook payroll master (changes as fixed-length batch-input records), SOAP verification of payee                | own tools via `createOperationRunner` on two targets, adapter `knownValues` (employee names, account holders), `revealSensitive`, `requiresSecondApproval` (payee check, salary limits), `evidence.summary.rows`, `evidence.checks`, dry run (batch input) |
 
 Both apps are built on this skeleton and only on its public package APIs. The Procurement app does direct MCP

@@ -9,7 +9,7 @@ import {
   type ServerContext,
 } from '@modelcontextprotocol/server';
 import { scrubSecrets, scrubText, type FieldSensitivity } from '@legacy-bridge/audit-log';
-import type { GateResult, GateTarget, Principal } from '@legacy-bridge/gatekeeper';
+import type { GateFacts, GateResult, GateTarget, Principal } from '@legacy-bridge/gatekeeper';
 import {
   effectiveClassification,
   effectiveSensitivity,
@@ -42,6 +42,11 @@ export interface ServerOptions {
   requiresSecondApproval?: (op: Operation, params: Record<string, unknown>) => boolean;
   /** App hook: evidence shown on the approval screen (data only, never instructions). */
   evidence?: (op: Operation, params: Record<string, unknown>) => Record<string, unknown> | undefined;
+  /**
+   * App hook: business facts of a write for Cedar autoApprove rules (amount in minor units, currency, counterparty,
+   * labels). Compute them from target-system data, never from the agent's free text.
+   */
+  facts?: (op: Operation, params: Record<string, unknown>) => GateFacts | undefined;
   /** Values known to be personal data, per data subject; pseudonymised wherever they appear (see also Adapter.knownValues). */
   knownValues?: KnownValueSet[];
   serverName?: string;
@@ -65,6 +70,7 @@ function makeTarget(op: Operation, adapter: Adapter, ctx: InvokeContext): GateTa
         ...ctx,
         ...(execution?.correlationId ? { correlationId: execution.correlationId } : {}),
         ...(execution?.approval ? { approval: execution.approval } : {}),
+        ...(execution?.autoApproval ? { autoApproval: execution.autoApproval } : {}),
       });
       return {
         data: r.nextCursor ? { items: r.data, nextCursor: r.nextCursor } : r.data,
@@ -90,6 +96,8 @@ export interface OperationCall {
   evidence?: Record<string, unknown>;
   /** Writes only: open no approval if the dry run fails (see GateCall.requireValidDryRun). */
   requireValidDryRun?: boolean;
+  /** Writes only: business facts for Cedar autoApprove rules (see GateCall.facts). */
+  facts?: GateFacts;
   /** Pseudonym session of the caller. Default: the environment's PII guard session of the principal. */
   pii?: PseudonymSession;
 }
@@ -128,11 +136,14 @@ export function createOperationRunner(o: {
           : {}),
         ...(isWrite && call.evidence ? { evidence: call.evidence } : {}),
         ...(isWrite && call.requireValidDryRun ? { requireValidDryRun: true } : {}),
+        ...(isWrite && call.facts ? { facts: call.facts } : {}),
       },
       makeTarget(call.op, adapter, { principal: call.principal.id }),
     );
   };
 }
+
+const withFacts = (facts: GateFacts | undefined) => (facts ? { facts } : {});
 
 function capResults(data: unknown, max: number): { data: unknown; truncated: boolean } {
   if (Array.isArray(data) && data.length > max) return { data: data.slice(0, max), truncated: true };
@@ -237,7 +248,9 @@ export function createBridgeServerFactory(o: ServerOptions): (identity: Identity
       const description = [
         op.description,
         isWrite
-          ? `\n\n⚠ ${classification.toUpperCase()} operation: it is never executed directly. The first call returns an approval link for a second person; after approval call again with bridge_approval_id.`
+          ? classification === 'write'
+            ? '\n\n⚠ WRITE operation: it runs directly only when a Cedar autoApprove policy permits it. Otherwise the first call returns an approval link for a second person; after approval call again with bridge_approval_id.'
+            : '\n\n⚠ CRITICAL operation: it is never executed directly. The first call returns an approval link for a second person; after approval call again with bridge_approval_id.'
           : '',
         `\n\nSystem: ${ir.system.name}. Every call is recorded in the audit log.`,
         `\n\n${PLACEHOLDER_NOTE}`,
@@ -283,6 +296,7 @@ export function createBridgeServerFactory(o: ServerOptions): (identity: Identity
               ? { requiresSecondApproval: o.requiresSecondApproval(op, params) }
               : {}),
             ...(isWrite && o.evidence ? { evidence: o.evidence(op, params) ?? {} } : {}),
+            ...(isWrite && o.facts ? withFacts(o.facts(op, params)) : {}),
           });
 
           switch (result.status) {
@@ -294,10 +308,13 @@ export function createBridgeServerFactory(o: ServerOptions): (identity: Identity
               }
               const { data, truncated } = capResults(result.data, maxResults);
               const doc = result.documentNumber ? `Document number: ${result.documentNumber}\n` : '';
+              const auto = result.autoApprovedBy?.length
+                ? `Executed without a human approval under policy ${result.autoApprovedBy.join(', ')}.\n`
+                : '';
               const more = truncated
                 ? `\n(Result capped at ${maxResults} items. Narrow your filter or use the cursor.)`
                 : '';
-              return ok(`${doc}${JSON.stringify(data, null, 2)}${more}\n\n[audit ${result.correlationId}]`);
+              return ok(`${auto}${doc}${JSON.stringify(data, null, 2)}${more}\n\n[audit ${result.correlationId}]`);
             }
             case 'pending': {
               if (client.supportsUrlElicitation && !state) {

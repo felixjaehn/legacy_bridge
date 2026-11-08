@@ -178,14 +178,16 @@ export function buildCases(lines: ChainLine[], status: ChainStatus): AuditCase[]
 export type CaseStatus = 'allowed' | 'approved' | 'rejected' | 'denied' | 'failed' | 'expired' | 'pending';
 
 /**
- * allowed = ran without an approval (a read); approved = ran after a second person approved it; rejected = a person
+ * allowed = ran without a human approval (a read, or a write a Cedar autoApprove policy permitted); approved = ran
+ * after a second person approved it; rejected = a person
  * said no; denied = the Gatekeeper refused it; failed = the target system answered with an error; expired = nobody
  * decided in time; pending = intent recorded, no final outcome yet.
  */
 export function caseStatus(c: Pick<AuditCase, 'entries'>): CaseStatus {
   const approval = c.entries.filter((e) => e.approval).at(-1)?.approval?.status;
   const outcome = c.entries.filter((e) => e.kind === 'outcome').at(-1)?.result?.status;
-  if (outcome === 'ok') return approval === 'approved' ? 'approved' : 'allowed';
+  const automatic = c.entries.some((e) => e.approval?.autoApprovedBy?.length);
+  if (outcome === 'ok') return approval === 'approved' && !automatic ? 'approved' : 'allowed';
   if (outcome === 'error') return 'failed';
   if (approval === 'rejected') return 'rejected';
   if (outcome === 'blocked') return 'denied';

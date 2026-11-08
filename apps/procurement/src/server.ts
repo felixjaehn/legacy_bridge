@@ -1,7 +1,8 @@
 /**
  * Procurement MCP server: purchasing over MCP. An agent compares price validities across purchasing organizations
  * and plants (with quantity scales), proposes a new price validity, and proposes purchase orders that run as a
- * BAPI_PO_CREATE1 TESTRUN first and are committed only after a different person approved them.
+ * BAPI_PO_CREATE1 TESTRUN first and are committed only after a different person approved them, unless a Cedar
+ * autoApprove policy permits the order (procurement-auto-approve-small-orders: under 500 EUR from a known supplier).
  *
  * The generated inforecord read tools are exposed as they are. The two raw write tools are not: every price change
  * goes through procurement_propose_validity / procurement_apply_validity and every purchase order through
@@ -12,7 +13,7 @@ import type { CallToolResult, McpServer, ServerContext } from '@modelcontextprot
 import { ODataAdapter, type ODataAdapterConfig } from '@legacy-bridge/adapter-odata';
 import { RfcAdapter, type RfcAdapterConfig, type RfcTransport, type ReturnMessage } from '@legacy-bridge/adapter-rfc';
 import type { FieldSensitivity } from '@legacy-bridge/audit-log';
-import type { GateResult } from '@legacy-bridge/gatekeeper';
+import type { GateFacts, GateResult } from '@legacy-bridge/gatekeeper';
 import { effectiveClassification, type BridgeIR, type Operation } from '@legacy-bridge/ir';
 import {
   BridgeEnvironment,
@@ -85,6 +86,11 @@ export interface PreparedProposal {
   checks: Check[];
   requiresSecondApproval: boolean;
   evidence: Record<string, unknown>;
+  /**
+   * Business facts for Cedar autoApprove rules, computed from target-system data (info record prices), never from the
+   * agent's text.
+   */
+  facts?: GateFacts;
 }
 
 const ok = (text: string, structured?: Record<string, unknown>): CallToolResult => ({
@@ -750,6 +756,13 @@ export function createProcurementServerFactory(o: PriceSapMockOptions): (identit
         requiresSecondApproval: false,
         lines,
         evidence: { checks, items: lines },
+        // Order value in cents, priced from the info records above; the supplier number is the one ordered from.
+        facts: {
+          amount: Math.round(total * 100),
+          currency,
+          counterparty: a.supplier,
+          labels: ['priced-from-info-record'],
+        },
       };
     }
 
@@ -757,7 +770,7 @@ export function createProcurementServerFactory(o: PriceSapMockOptions): (identit
       'procurement_propose_purchase_order',
       {
         title: 'Propose a purchase order',
-        description: `Builds a purchase order for one supplier and one purchasing organization (at most ${config.maxOrderItems} items), prices every item from the info record price valid today and its quantity scale, runs BAPI_PO_CREATE1 as a TESTRUN and opens an approval request for a different person. Nothing is created until it is approved and committed with procurement_commit_purchase_order.`,
+        description: `Builds a purchase order for one supplier and one purchasing organization (at most ${config.maxOrderItems} items), prices every item from the info record price valid today and its quantity scale, runs BAPI_PO_CREATE1 as a TESTRUN and opens an approval request for a different person. Nothing is created until it is approved and committed with procurement_commit_purchase_order. Exception: if a Cedar autoApprove policy permits the order (for example a small order from a known supplier) and the TESTRUN passes, it is created and committed at once and the answer names the policy.`,
         inputSchema: z.object({
           supplier: z
             .string()
@@ -805,7 +818,30 @@ export function createProcurementServerFactory(o: PriceSapMockOptions): (identit
           params: value.params,
           requiresSecondApproval: value.requiresSecondApproval,
           evidence: value.evidence,
+          ...(value.facts ? { facts: value.facts } : {}),
         });
+        if (gate.status === 'ok') {
+          // A Cedar autoApprove policy matched: the TESTRUN passed and the order was created and committed.
+          const policies = gate.autoApprovedBy ?? [];
+          const amount = money((value.facts?.amount ?? 0) / 100);
+          return ok(
+            [
+              `Created and committed automatically under policy ${policies.join(', ')} (order value ${amount} ${value.facts?.currency ?? ''}, supplier ${args.supplier}: a small order from a known supplier, no second person needed).`,
+              `Document number: ${gate.documentNumber ?? 'none'}`,
+              'Procurement app checks:',
+              ...value.checks.filter((c) => c.id !== 'testrun').map(light),
+              `[audit ${gate.correlationId}]`,
+            ].join('\n'),
+            {
+              status: 'ok',
+              autoApprovedBy: policies,
+              documentNumber: gate.documentNumber ?? '',
+              correlationId: gate.correlationId,
+              items: value.lines,
+              checks: value.checks,
+            },
+          );
+        }
         if (gate.status !== 'pending') return fail(`Purchase order not opened: ${gateProblem(gate) || gate.status}`);
         const messages = messagesOf(gate.dryRun);
         const testRunOk = (gate.dryRun as { wouldSucceed?: unknown } | undefined)?.wouldSucceed === true;

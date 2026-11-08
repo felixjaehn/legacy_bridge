@@ -4,7 +4,7 @@
 
 Legacy Bridge turns a legacy interface description – SAP OData `$metadata`, SOAP WSDL, RFC/BAPI signatures or COBOL
 copybooks – into a typed MCP server. Every call passes the **Gatekeeper** (Cedar policies, default-deny, every write
-waits for a second human), personal data reaches the model only as placeholders (**PII Guard**), and every call lands
+waits for a second human unless an explicit Cedar rule permits that low-risk write), personal data reaches the model only as placeholders (**PII Guard**), and every call lands
 in the **Audit log** (hash-chained and tamper-evident).
 
 Built with [Kiro](https://kiro.dev) for Kiroween 2026 – category _Skeleton Crew_.

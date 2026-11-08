@@ -1,7 +1,7 @@
 // Payroll app policies. Base policies (packages/gatekeeper/policies/base.cedar) always apply on top: every write
 // waits for an approval by a different person, above the salary limits, for a changed IBAN with a doubtful
 // verification of payee or a recent master change for two different people. Approvers decide on the approval
-// screen; deciding needs no permit here. Everything not permitted is denied.
+// screen; deciding needs no permit here. Everything not permitted is denied. Nothing in payroll is auto-approved.
 //
 // Nobody is granted readSensitive: the agent only ever sees names, IBANs and salaries as placeholders.
 
@@ -37,6 +37,15 @@ permit (
   principal in Group::"payroll-clerks",
   action == Action::"write",
   resource == Tool::"payroll/payroll_append_pay_changes"
+);
+
+// Bank details and salaries always need four eyes: no change in the payroll system is ever auto-approved, whatever
+// other policy permits autoApprove (a forbid always wins in Cedar).
+@id("payroll-never-auto-approve")
+forbid (
+  principal,
+  action == Action::"autoApprove",
+  resource in System::"payroll"
 );
 
 // Reveal one masked value on the approval screen (rate limited, every attempt recorded as pii-revealed or
