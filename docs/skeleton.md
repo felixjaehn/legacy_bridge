@@ -78,6 +78,9 @@ document number is `<FILE>-<yyyymmddhhmmss>/<first>-<last>`. First run:
 - **Rules for writes without a human (`autoApprove`).** Nothing is auto-approved by default. For a `write` without an
   approval, the Gatekeeper asks Cedar for `autoApprove` on the same tool. If a permit matches, it asks for the write
   again with `context.autoApproved = true`, runs the target's dry run and executes only when the dry run passes. A
+  dry run passes only when it reports success (`wouldSucceed: true`, `valid: true` or `ok: true`) and no failure
+  (`error`, or `false` in one of those fields); any other result counts as failed. The same check applies to
+  `requireValidDryRun` below. A
   target without a dry run is never auto-approved; the write takes the normal approval route. The outcome entry
   records the pseudonymised dry-run result. Never for `critical` operations, never above the four-eyes threshold (`requiresSecondApproval`), never
   while a kill switch is on. The intent entry names the auto-approving policy and records the facts. Apps pass

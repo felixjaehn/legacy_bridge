@@ -128,15 +128,23 @@ function safeText(pii: PseudonymSession, text: string): string {
   }
 }
 
-/** Why a (pseudonymised) dry-run result counts as failed, or undefined if it passed. Missing counts as failed. */
+/**
+ * Why a (pseudonymised) dry-run result counts as failed, or undefined if it passed.
+ * A dry run passes only with a recognised success shape: `wouldSucceed: true` (RFC TESTRUN), `valid: true`
+ * (copybook batch input) or `ok: true` (OData `Check…` function, SOAP local check), and no failure marker
+ * (`error`, or `false` in any of those three fields). Anything else (no result, `null`, a string, `{}`) counts as
+ * failed, because nothing confirms the change would succeed.
+ */
 function dryRunProblem(dryRun: unknown): string | undefined {
-  if (dryRun === undefined) return 'the target offers no dry run to check the change against.';
-  if (!dryRun || typeof dryRun !== 'object') return undefined;
-  const d = dryRun as { valid?: unknown; error?: unknown; message?: unknown };
+  if (dryRun === undefined) return 'the dry run returned no result, so nothing confirms the change would succeed.';
+  if (!dryRun || typeof dryRun !== 'object' || Array.isArray(dryRun))
+    return 'the dry run returned a result the bridge does not recognise as a success, so nothing confirms the change would succeed.';
+  const d = dryRun as { valid?: unknown; ok?: unknown; wouldSucceed?: unknown; error?: unknown; message?: unknown };
   const text = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.trim() : fallback);
   if (d.error !== undefined) return text(d.error, 'the dry run reported an error.');
   if (d.valid === false) return text(d.message, 'the dry run reported the change as invalid.');
-  if ((d as { wouldSucceed?: unknown }).wouldSucceed === false) {
+  if (d.ok === false) return text(d.message, 'the check of the target system reported that the change would fail.');
+  if (d.wouldSucceed === false) {
     const messages = (d as { messages?: unknown }).messages;
     const errors = Array.isArray(messages)
       ? messages
@@ -146,7 +154,8 @@ function dryRunProblem(dryRun: unknown): string | undefined {
       : [];
     return errors.length ? `${errors.join('; ')}.` : 'the dry run reported that the change would not succeed.';
   }
-  return undefined;
+  if (d.wouldSucceed === true || d.valid === true || d.ok === true) return undefined;
+  return 'the dry run returned a result the bridge does not recognise as a success, so nothing confirms the change would succeed.';
 }
 
 /** The single path from an MCP tool call to a legacy system. */
@@ -316,7 +325,9 @@ export class Gatekeeper {
         } catch {
           autoDryRun = { error: 'The dry-run result was withheld because it could not be pseudonymised.' };
         }
-        const problem = dryRunProblem(autoDryRun);
+        const problem = target.dryRun
+          ? dryRunProblem(autoDryRun)
+          : 'the target offers no dry run to check the change against.';
         if (problem) {
           const message = `The dry run of ${call.tool} failed, so it was not executed: ${safeText(pii, problem)} Fix the request and try again; it runs automatically only when the dry run passes.`;
           return this.safeOutcome(
@@ -413,7 +424,9 @@ export class Gatekeeper {
           }
         }
         if (call.requireValidDryRun) {
-          const problem = dryRunProblem(target.dryRun ? dryRun : undefined);
+          const problem = target.dryRun
+            ? dryRunProblem(dryRun)
+            : 'the target offers no dry run to check the change against.';
           if (problem) {
             const message = `The dry run of ${call.tool} failed, so no approval was opened: ${problem} Fix the request and propose it again.`;
             return this.safeOutcome(common, { status: 'error', message }, { status: 'error', correlationId, message });

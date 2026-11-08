@@ -187,7 +187,8 @@ Line by line:
 
 The facts come from the app, priced from the info records in the SAP mock. The agent cannot set them. Even when this
 rule matches, the base rules still block automatic approval for critical operations, above the four-eyes threshold
-and while a kill switch is on. The bridge also runs the test run first and stops the order when it fails. An
+and while a kill switch is on. The bridge also runs the test run first and stops the order unless the test run clearly
+reports success. An
 operation that offers no test run is never approved automatically: it waits for a person.
 
 To change the limit, edit `50000`. To add a supplier, add its number to the list. To send every purchase order to a

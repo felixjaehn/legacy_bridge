@@ -226,6 +226,25 @@ describe('Gatekeeper.execute', () => {
     expect(approvals.list()).toHaveLength(2);
   });
 
+  it('requireValidDryRun also refuses a failed OData check ({ ok: false }) and unrecognised dry-run results', async () => {
+    const { gate, approvals } = setup();
+    const odata = target();
+    odata.dryRun.mockResolvedValueOnce({ ok: false, check: 'CheckOrder', message: 'Supplier is blocked' });
+    const r = await gate.execute(writeCall({ requireValidDryRun: true }), odata);
+    expect(r.status).toBe('error');
+    expect(r.status === 'error' && r.message).toMatch(/no approval was opened: Supplier is blocked/);
+    for (const d of [null, 'passed', {}, { message: 'fine' }]) {
+      const t = target();
+      t.dryRun.mockResolvedValueOnce(d);
+      expect((await gate.execute(writeCall({ requireValidDryRun: true }), t)).status, JSON.stringify(d)).toBe('error');
+    }
+    expect(approvals.list()).toHaveLength(0);
+    // without the flag the approver still sees whatever the dry run returned
+    const shown = target();
+    shown.dryRun.mockResolvedValueOnce({ ok: false, message: 'x' });
+    expect((await gate.execute(writeCall(), shown)).status).toBe('pending');
+  });
+
   it('rejects self-approval (Req 2.4)', async () => {
     const { gate, approvals } = setup();
     const r = await gate.execute(writeCall(), target());

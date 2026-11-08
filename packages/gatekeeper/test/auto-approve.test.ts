@@ -209,6 +209,79 @@ describe('autoApprove: rules for writes that run without a human', () => {
     expect(book.verify().ok).toBe(true);
   });
 
+  it('(f5) a failed OData check ({ ok: false }) stops an auto-approved write and its message is shown', async () => {
+    const { gate, book } = setup([WRITE, AUTO_ALL]);
+    const t = target({ ok: false, check: 'CheckPurchaseOrder', message: 'Supplier 17300001 is blocked for ordering' });
+    const r = await gate.execute(call(), t);
+    expect(r.status).toBe('error');
+    if (r.status !== 'error') return;
+    expect(r.message).toMatch(/dry run .* failed, so it was not executed: Supplier 17300001 is blocked for ordering/);
+    expect(t.invoke).not.toHaveBeenCalled();
+    const entries = book.byCorrelation(r.correlationId);
+    expect(entries.map((e) => e.kind)).toEqual(['intent', 'outcome']);
+    expect(entries[1]!.result!.status).toBe('error');
+    expect(entries[1]!.data).toMatchObject({ dryRun: { ok: false, check: 'CheckPurchaseOrder' } });
+  });
+
+  it('(f6) only a recognised success shape counts as passed; anything else stops the auto-approved write', async () => {
+    const unrecognised: unknown[] = [
+      null,
+      false,
+      true,
+      0,
+      'passed',
+      [],
+      {},
+      { message: 'looks fine' },
+      { ok: 'yes' },
+      { wouldSucceed: 1 },
+      { ok: true, wouldSucceed: false },
+      { valid: true, ok: false },
+    ];
+    for (const d of unrecognised) {
+      const { gate } = setup([WRITE, AUTO_ALL]);
+      const t = target(d);
+      const r = await gate.execute(call(), t);
+      expect(r.status, JSON.stringify(d)).toBe('error');
+      expect(t.invoke).not.toHaveBeenCalled();
+    }
+    for (const d of [
+      { ok: true, check: 'CheckPurchaseOrder' },
+      { valid: true },
+      { testRun: true, wouldSucceed: true },
+    ]) {
+      const { gate } = setup([WRITE, AUTO_ALL]);
+      const t = target(d);
+      expect((await gate.execute(call(), t)).status, JSON.stringify(d)).toBe('ok');
+      expect(t.invoke).toHaveBeenCalledOnce();
+    }
+  });
+
+  it('(f7) PBT: an auto-approved write runs only when its dry run reports success and no failure', async () => {
+    const s = setup([WRITE, AUTO_ALL]);
+    const flag = fc.constantFrom(true, false, undefined, 'true', 1, null);
+    const dryRunArb = fc.oneof(
+      fc.record(
+        { ok: flag, valid: flag, wouldSucceed: flag, error: fc.option(fc.string(), { nil: undefined }) },
+        { requiredKeys: [] },
+      ),
+      fc.constantFrom(null, false, true, 'ok', 0, [] as unknown[]),
+    );
+    await fc.assert(
+      fc.asyncProperty(dryRunArb, async (d) => {
+        const t = target(d);
+        await s.gate.execute(call(), t);
+        if (t.invoke.mock.calls.length === 0) return;
+        const r = d as { ok?: unknown; valid?: unknown; wouldSucceed?: unknown; error?: unknown };
+        expect(typeof d === 'object' && d !== null && !Array.isArray(d)).toBe(true);
+        expect(r.error).toBeUndefined();
+        expect([r.ok, r.valid, r.wouldSucceed]).not.toContain(false);
+        expect([r.ok, r.valid, r.wouldSucceed]).toContain(true);
+      }),
+      { numRuns: 200 },
+    );
+  });
+
   it('(f4) Cedar sees the real classification of an autoApprove request: critical and unknown tools are forbidden', () => {
     const engine = PolicyEngine.load({ appPolicies: [AUTO_ALL] });
     const req = { principal: alice, action: 'autoApprove' as const, system: 's', tool: 't' };
