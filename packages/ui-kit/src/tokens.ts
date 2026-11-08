@@ -2,26 +2,51 @@ import { AA_NORMAL, contrastRatio } from './contrast.ts';
 
 /**
  * Design tokens. Two modes:
- * - `audit`: serious, light, neutral. Used by the approval screen and the auditor view (auditors must trust it).
- * - `dark`: subtle dark theme for demo surfaces (landing pages, the Crew app dashboard). No effect on meaning.
+ * - `audit`: calm, light B2B palette (white cards on a very light grey canvas, slate ink, hairline borders, one deep
+ *   indigo accent, emerald/amber/rose status colours with tinted backgrounds). Used by the console, the approval
+ *   screen and the auditor view (auditors must trust it).
+ * - `dark`: near-black canvas, gray-800 panels, white ink and white/60 muted text, for demo surfaces such as the
+ *   landing page. No effect on meaning.
  */
 export type Mode = 'audit' | 'dark';
 
 export interface ColorTokens {
+  /** Surface of cards, tables and inputs. */
   bg: string;
+  /** Subtle surface: table header rows, code blocks, hover. */
   panel: string;
+  /** App background behind the cards. */
+  canvas: string;
+  /** Left sidebar of the app shell. */
+  sidebar: string;
   ink: string;
   muted: string;
+  /** Hairline borders (decorative; every bordered control also has a `control` border or text). */
   line: string;
   /** Border of form controls (non-text contrast, WCAG 1.4.11 needs >= 3:1). */
   control: string;
   accent: string;
+  /** Text on a solid accent background (primary buttons). */
+  onAccent: string;
+  /** Tinted accent background (active navigation item, accent badges). */
+  accentBg: string;
   focus: string;
   ok: string;
   warn: string;
   bad: string;
+  info: string;
   onOk: string;
   onBad: string;
+  /** Tinted status backgrounds (about 10 percent of the status colour), always paired with the status word. */
+  okBg: string;
+  warnBg: string;
+  badBg: string;
+  infoBg: string;
+  neutralBg: string;
+  /** Gradient call-to-action button and its text. */
+  gradientFrom: string;
+  gradientTo: string;
+  onGradient: string;
   /** Light/amber traffic-light dot (decorative, always paired with text). */
   amberDot: string;
   noticeBg: string;
@@ -35,71 +60,112 @@ export interface Tokens {
   mode: Mode;
   color: ColorTokens;
   font: { body: string; mono: string; size: string };
-  space: { xs: string; sm: string; md: string; lg: string };
+  space: { xs: string; sm: string; md: string; lg: string; xl: string };
   radius: string;
+  radiusLg: string;
+  shadow: { sm: string; md: string; lg: string };
 }
 
+/** System fonts only: no web font download, nothing for the CSP to allow. */
 const FONT = {
-  body: 'system-ui, -apple-system, "Segoe UI", sans-serif',
-  mono: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+  body: "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+  mono: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace",
   size: '16px',
 };
-const SPACE = { xs: '.25rem', sm: '.5rem', md: '1rem', lg: '1.75rem' };
+const SPACE = { xs: '.25rem', sm: '.5rem', md: '1rem', lg: '1.75rem', xl: '2.5rem' };
 
 export const TOKENS: Record<Mode, Tokens> = {
   audit: {
     mode: 'audit',
     color: {
       bg: '#ffffff',
-      panel: '#f6f8fa',
-      ink: '#1b1f24',
-      muted: '#57606a',
-      line: '#d0d7de',
-      control: '#6e7781',
-      accent: '#0b5cad',
-      focus: '#0b5cad',
-      ok: '#1a7f37',
-      warn: '#8a5a00',
-      bad: '#b42318',
+      panel: '#f8fafc',
+      canvas: '#f7f8fa',
+      sidebar: '#ffffff',
+      ink: '#0f172a',
+      muted: '#475569',
+      line: '#e2e8f0',
+      control: '#64748b',
+      accent: '#4338ca',
+      onAccent: '#ffffff',
+      accentBg: '#eef2ff',
+      focus: '#4338ca',
+      ok: '#047857',
+      warn: '#a14a07',
+      bad: '#be123c',
+      info: '#1d4ed8',
       onOk: '#ffffff',
       onBad: '#ffffff',
-      amberDot: '#d4a72c',
-      noticeBg: '#fff8e6',
-      errorBg: '#fdecea',
-      changedBg: '#fff8c5',
-      markBg: '#fff1a8',
-      untrustedBg: '#fbfbfc',
+      okBg: '#ecfdf5',
+      warnBg: '#fffbeb',
+      badBg: '#fff1f2',
+      infoBg: '#eff6ff',
+      neutralBg: '#f1f5f9',
+      gradientFrom: '#1e293b',
+      gradientTo: '#0f172a',
+      onGradient: '#ffffff',
+      amberDot: '#f59e0b',
+      noticeBg: '#fffbeb',
+      errorBg: '#fff1f2',
+      changedBg: '#fef9c3',
+      markBg: '#fef08a',
+      untrustedBg: '#f8fafc',
     },
     font: FONT,
     space: SPACE,
-    radius: '4px',
+    radius: '8px',
+    radiusLg: '12px',
+    shadow: {
+      sm: '0 1px 2px rgba(15, 23, 42, .06)',
+      md: '0 1px 3px rgba(15, 23, 42, .08), 0 1px 2px rgba(15, 23, 42, .04)',
+      lg: '0 12px 32px -12px rgba(15, 23, 42, .18)',
+    },
   },
   dark: {
     mode: 'dark',
     color: {
-      bg: '#14121a',
-      panel: '#1e1b27',
-      ink: '#ece6f5',
-      muted: '#b5abc8',
-      line: '#3a3448',
-      control: '#8a7fa0',
-      accent: '#c9a7ff',
-      focus: '#c9a7ff',
-      ok: '#5fd38d',
-      warn: '#f0b85a',
-      bad: '#ff8a80',
-      onOk: '#14121a',
-      onBad: '#14121a',
-      amberDot: '#f0b85a',
-      noticeBg: '#2a2333',
-      errorBg: '#3a1f24',
-      changedBg: '#33301c',
+      bg: '#0a0a0a',
+      panel: '#111827',
+      canvas: '#000000',
+      sidebar: '#0a0a0a',
+      ink: '#ffffff',
+      muted: '#a3a3a3',
+      line: '#1f2937',
+      control: '#6b7280',
+      accent: '#a5b4fc',
+      onAccent: '#0a0a0a',
+      accentBg: '#1e1b4b',
+      focus: '#a5b4fc',
+      ok: '#34d399',
+      warn: '#fbbf24',
+      bad: '#fb7185',
+      info: '#93c5fd',
+      onOk: '#0a0a0a',
+      onBad: '#0a0a0a',
+      okBg: '#052e24',
+      warnBg: '#2b1d05',
+      badBg: '#2d0a14',
+      infoBg: '#0b1a33',
+      neutralBg: '#1f2937',
+      gradientFrom: '#ffffff',
+      gradientTo: '#a3a3a3',
+      onGradient: '#0a0a0a',
+      amberDot: '#fbbf24',
+      noticeBg: '#2b1d05',
+      errorBg: '#2d0a14',
+      changedBg: '#2a2610',
       markBg: '#4a3f12',
-      untrustedBg: '#191621',
+      untrustedBg: '#0f0f12',
     },
     font: FONT,
     space: SPACE,
-    radius: '6px',
+    radius: '8px',
+    radiusLg: '12px',
+    shadow: {
+      sm: '0 1px 2px rgba(0, 0, 0, .5)',
+      md: '0 1px 3px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .04)',
+      lg: '0 24px 64px -24px rgba(0, 0, 0, .9)',
+    },
   },
 };
 
@@ -107,16 +173,37 @@ export const TOKENS: Record<Mode, Tokens> = {
 export const TEXT_PAIRS: ReadonlyArray<readonly [fg: keyof ColorTokens, bg: keyof ColorTokens]> = [
   ['ink', 'bg'],
   ['ink', 'panel'],
+  ['ink', 'canvas'],
+  ['ink', 'sidebar'],
   ['muted', 'bg'],
   ['muted', 'panel'],
+  ['muted', 'canvas'],
+  ['muted', 'sidebar'],
+  ['muted', 'neutralBg'],
+  ['ink', 'neutralBg'],
   ['accent', 'bg'],
   ['accent', 'panel'],
+  ['accent', 'canvas'],
+  ['accent', 'accentBg'],
+  ['ink', 'accentBg'],
+  ['onAccent', 'accent'],
   ['ok', 'bg'],
   ['warn', 'bg'],
   ['bad', 'bg'],
+  ['info', 'bg'],
+  ['ok', 'okBg'],
+  ['warn', 'warnBg'],
+  ['bad', 'badBg'],
+  ['info', 'infoBg'],
+  ['ink', 'okBg'],
+  ['ink', 'warnBg'],
+  ['ink', 'badBg'],
+  ['ink', 'infoBg'],
   ['bad', 'errorBg'],
   ['onOk', 'ok'],
   ['onBad', 'bad'],
+  ['onGradient', 'gradientFrom'],
+  ['onGradient', 'gradientTo'],
   ['ink', 'noticeBg'],
   ['ink', 'errorBg'],
   ['ink', 'changedBg'],
@@ -124,11 +211,17 @@ export const TEXT_PAIRS: ReadonlyArray<readonly [fg: keyof ColorTokens, bg: keyo
   ['ink', 'untrustedBg'],
 ];
 
-/** Non-text pairs (control borders, focus ring) need 3:1 (WCAG 1.4.11). */
+/** Non-text pairs (control borders, focus ring, solid buttons) need 3:1 (WCAG 1.4.11). */
 export const NON_TEXT_PAIRS: ReadonlyArray<readonly [fg: keyof ColorTokens, bg: keyof ColorTokens]> = [
   ['control', 'bg'],
+  ['control', 'canvas'],
   ['focus', 'bg'],
   ['focus', 'panel'],
+  ['focus', 'canvas'],
+  ['focus', 'sidebar'],
+  ['focus', 'accentBg'],
+  ['accent', 'bg'],
+  ['gradientFrom', 'canvas'],
 ];
 
 export interface ContrastFinding {
@@ -167,6 +260,8 @@ export function tokenVariables(t: Tokens): string {
     `--font-size:${t.font.size}`,
     ...Object.entries(t.space).map(([k, v]) => `--space-${k}:${v}`),
     `--radius:${t.radius}`,
+    `--radius-lg:${t.radiusLg}`,
+    ...Object.entries(t.shadow).map(([k, v]) => `--shadow-${k}:${v}`),
   ];
   return vars.join(';');
 }

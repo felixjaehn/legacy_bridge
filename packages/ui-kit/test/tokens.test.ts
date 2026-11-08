@@ -68,6 +68,43 @@ describe('design tokens', () => {
     expect(css).toContain('--color-on-ok:');
   });
 
+  it('checks the surfaces and tinted status backgrounds of the design system', () => {
+    for (const pair of [
+      ['ink', 'canvas'],
+      ['muted', 'canvas'],
+      ['ink', 'sidebar'],
+      ['muted', 'sidebar'],
+      ['accent', 'accentBg'],
+      ['onAccent', 'accent'],
+      ['ok', 'okBg'],
+      ['warn', 'warnBg'],
+      ['bad', 'badBg'],
+      ['info', 'infoBg'],
+      ['muted', 'neutralBg'],
+      ['onGradient', 'gradientFrom'],
+      ['onGradient', 'gradientTo'],
+    ])
+      expect(TEXT_PAIRS).toContainEqual(pair);
+    for (const pair of [
+      ['control', 'canvas'],
+      ['focus', 'canvas'],
+      ['focus', 'sidebar'],
+    ])
+      expect(NON_TEXT_PAIRS).toContainEqual(pair);
+  });
+
+  it('uses a system font stack and exports radius and shadow tokens', () => {
+    for (const mode of ['audit', 'dark'] as const) {
+      expect(TOKENS[mode].font.body).toMatch(/^ui-sans-serif, system-ui/);
+      expect(TOKENS[mode].font.body).not.toMatch(/Poppins|Inter"/);
+    }
+    const css = tokensCss();
+    expect(css).toContain('--radius-lg:');
+    expect(css).toContain('--shadow-sm:');
+    expect(css).toContain('--shadow-md:');
+    expect(css).toContain('--color-canvas:#f7f8fa');
+  });
+
   it('the base stylesheet has visible focus styles and no colour-only status', () => {
     expect(UI_CSS).toMatch(/:focus-visible \{ outline:3px solid var\(--color-focus\)/);
     expect(UI_CSS).toContain('.ui-light .word');
