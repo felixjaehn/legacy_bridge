@@ -126,7 +126,7 @@ export function AssistantHomePage(props: {
   error?: string;
 }) {
   return (
-    <Layout title="Generator assistant" user={props.user} csrf={props.csrf} brand="Legacy Bridge · Generator assistant">
+    <Layout title="Generator assistant" user={props.user} csrf={props.csrf}>
       <h1>Generator assistant</h1>
       <Message error={props.error} />
       <form method="post" action="/assistant/generate" enctype="multipart/form-data">
@@ -277,12 +277,7 @@ export function AssistantSystemPage(props: {
 }) {
   const { ir } = props;
   return (
-    <Layout
-      title={`Assistant · ${ir.system.name}`}
-      user={props.user}
-      csrf={props.csrf}
-      brand="Legacy Bridge · Generator assistant"
-    >
+    <Layout title={`Assistant · ${ir.system.name}`} user={props.user} csrf={props.csrf}>
       {props.sw.seconds === undefined && props.sw.droppedAt ? <meta http-equiv="refresh" content="10" /> : ''}
       <p>
         <a href="/assistant">← all systems</a>

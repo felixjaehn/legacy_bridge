@@ -22,7 +22,7 @@ import {
   type SourceResolver,
 } from './audit.ts';
 import { correctionsFromForm, decideApproval, type DecisionResult } from './decide.ts';
-import { ApprovalPage, ListPage, LoginPage, NotFoundPage } from './pages.tsx';
+import { ApprovalPage, ListPage, LoginPage, NotFoundPage, ShellContext, type ShellInfo } from './pages.tsx';
 import { SessionStore, sessionCookieName, sameOrigin, tokensEqual, type Session } from './sessions.ts';
 import { UserDirectory, type DemoUser } from './users.ts';
 import { renderPdf } from './pdf.ts';
@@ -82,7 +82,16 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   const app = new Hono();
 
   const book = AuditLog.open(o.env.paths.book, { readOnly: true });
-  const page = (c: Context, el: JSX.Element, status: PageStatus = 200) => c.html(html`<!doctype html>${el}`, status);
+  /** Renders a page inside the shell context (request path for the current sidebar item, mounted areas, badge). */
+  const page = (c: Context, el: JSX.Element, status: PageStatus = 200) => {
+    const info: ShellInfo = {
+      path: c.req.path,
+      console: !!o.console,
+      assistant: !!o.assistant,
+      pending: store.list((a) => a.status === 'pending' && !store.isExpired(a)).length,
+    };
+    return c.html(html`<!doctype html>${(<ShellContext.Provider value={info}>{el}</ShellContext.Provider>)}`, status);
+  };
 
   const signedIn = (c: Context): Signed | undefined => {
     const token = getCookie(c, sessionCookieName(c.req.url));

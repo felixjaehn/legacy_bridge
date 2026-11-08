@@ -333,7 +333,11 @@ const highlight = (s: string) => esc(s).replace(/\[\[[A-Z_]+_[0-9a-f]{4,8}\]\]/g
 
 async function signIn(tab: Tab, base: string, user: string, next: string) {
   await tab.goto(`${base}/login?next=${encodeURIComponent(next)}`);
-  await tab.fill('#user', user);
+  // Dev login shows one radio card per demo person; without dev login there is a plain user id field.
+  const card = `input[name="user"][value=${JSON.stringify(user)}]`;
+  if (await tab.eval<boolean>(`Boolean(document.querySelector(${JSON.stringify(card)}))`))
+    await tab.eval(`document.querySelector(${JSON.stringify(card)}).checked = true`);
+  else await tab.fill('#user', user);
   await tab.click('form[action="/login"] button');
 }
 

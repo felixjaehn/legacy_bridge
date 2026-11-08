@@ -12,7 +12,6 @@ import {
 import { Layout } from './pages.tsx';
 import type { DemoUser } from './users.ts';
 
-const BRAND = 'Legacy Bridge · Audit';
 const short = (id: string) => (id.length > 13 ? `${id.slice(0, 8)}…` : id);
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
@@ -74,7 +73,7 @@ export function AuditHomePage(props: {
 }) {
   const q = filterQuery(props.filter);
   return (
-    <Layout title="Audit" brand={BRAND} user={props.user} csrf={props.csrf}>
+    <Layout title="Audit" user={props.user} csrf={props.csrf}>
       <h1>Audit: Audit log</h1>
       <p class="meta">Read-only view of the hash-chained audit log. Nothing on these pages changes any data.</p>
       <ChainBanner status={props.status} />
@@ -184,7 +183,7 @@ export function AuditCasePage(props: {
     (e) => e.kind === 'event' && (e.data?.type === 'pii-revealed' || e.data?.type === 'pii-reveal-denied'),
   );
   return (
-    <Layout title={`Case ${short(c.correlationId)}`} brand={BRAND} user={props.user} csrf={props.csrf}>
+    <Layout title={`Case ${short(c.correlationId)}`} user={props.user} csrf={props.csrf}>
       <h1>
         Case <code>{c.correlationId}</code>
       </h1>
@@ -344,7 +343,7 @@ export function AuditLinePage(props: { user: DemoUser; csrf: string; status: Cha
   const l = props.line;
   const broken = props.status.light === 'red' && props.status.brokenLine === l.line;
   return (
-    <Layout title={`Chain line ${l.line}`} brand={BRAND} user={props.user} csrf={props.csrf}>
+    <Layout title={`Chain line ${l.line}`} user={props.user} csrf={props.csrf}>
       <h1>Chain line {l.line}</h1>
       <ChainBanner status={props.status} />
       {broken ? (

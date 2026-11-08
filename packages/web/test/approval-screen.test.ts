@@ -13,7 +13,7 @@ import {
   setup,
 } from './helpers.ts';
 
-const COLUMNS = ['Position', 'Old / New', 'Deviation', 'Valid from', 'Source', 'Checks', 'Action'];
+const COLUMNS = ['Position', 'Old / New', 'Deviation', 'Valid from', 'Source', 'Checks'];
 
 async function priceCase(o: { newPrice?: string; second?: boolean } = {}) {
   const s = setup();
@@ -33,6 +33,20 @@ const cell = (html: string, col: string) => {
   return td;
 };
 
+/** The decision controls in the side card (fields, reason, verdict buttons). */
+const decision = (html: string) => {
+  const el = all(parseHtml(html), (e) => 'data-decision' in e.attrs)[0];
+  if (!el) throw new Error('no decision controls');
+  return el;
+};
+
+/** Why this person cannot decide (shown instead of the decision controls). */
+const why = (html: string) => {
+  const el = all(parseHtml(html), (e) => 'data-why' in e.attrs)[0];
+  if (!el) throw new Error('no decision note');
+  return textContent(el);
+};
+
 const lines = (n: ReturnType<typeof cell>) => all(n, (e) => e.tag === 'div').map(textContent);
 
 /** Removes every element marked as untrusted data, so the rest of the page can be checked for agent/mail text. */
@@ -42,7 +56,7 @@ const trustedPart = (html: string) =>
     .replace(/<section class="untrusted"[\s\S]*?<\/section>/g, '');
 
 describe('approval screen – change summary (task 11)', () => {
-  it('shows position, old/new, deviation, valid from, source, checks and action columns', async () => {
+  it('shows position, old/new, deviation, valid from, source and checks columns, with the decision beside them', async () => {
     const { app, id } = await priceCase();
     const bob = await login(app, 'bob');
     const { status, html } = await getPage(app, bob, `/approve/${id}`);
@@ -70,8 +84,8 @@ describe('approval screen – change summary (task 11)', () => {
     // Checks: traffic light plus the status word and the reason.
     expect(textContent(cell(html, 'checks'))).toContain('green SPF: the sending server is allowed');
     expect(html).toContain('data-check="deviation" data-check-status="green"');
-    // Actions
-    const action = cell(html, 'action');
+    // Decision card next to the summary
+    const action = decision(html);
     expect(all(action, (e) => e.tag === 'button' && !('hidden' in e.attrs)).map(textContent)).toEqual([
       'Approve',
       'Reject',
@@ -114,7 +128,7 @@ describe('approval screen – flows through the form (task 11)', () => {
     expect(env.approvals.get(id)!.status).toBe('approved');
     const { html } = await getPage(app, bob, `/approve/${id}`);
     expect(html).toContain('data-approvals-given="1" data-approvals-needed="1"');
-    expect(textContent(cell(html, 'action'))).toBe('Decided: approved.');
+    expect(why(html)).toBe('Decided: approved.');
     const done = await env.gatekeeper.execute(
       {
         principal: { id: 'alice', groups: ['clerks'] },
@@ -204,9 +218,7 @@ describe('approval screen – flows through the form (task 11)', () => {
 
     const again = await getPage(app, bob, `/approve/${id}`);
     expect(again.html).toContain('data-approvals-given="1" data-approvals-needed="2"');
-    expect(textContent(cell(again.html, 'action'))).toBe(
-      'You gave the first approval. A different person must confirm.',
-    );
+    expect(why(again.html)).toBe('You gave the first approval. A different person must confirm.');
     const twice = await postForm(app, bob, id, { verdict: 'approve' });
     expect(twice.status).toBe(403);
 

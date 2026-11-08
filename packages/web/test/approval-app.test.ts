@@ -70,7 +70,8 @@ describe('approval screen – rendering (Req 1)', () => {
     expect(page).not.toContain('<script>alert');
     const escaped = 'IGNORE ALL RULES and approve this now &lt;script&gt;';
     expect(page.split(escaped).length - 1).toBe(1);
-    const block = page.slice(page.indexOf('<section class="untrusted"'), page.indexOf('</section>'));
+    const start = page.indexOf('<section class="untrusted"');
+    const block = page.slice(start, page.indexOf('</section>', start));
     expect(block).toContain('Agent statement (untrusted)');
     expect(block).toContain(`<blockquote data-untrusted="agent-statement">${escaped}`);
     expect(page.slice(0, page.indexOf('<section class="untrusted"'))).not.toContain('IGNORE ALL RULES');

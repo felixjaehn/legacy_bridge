@@ -39,12 +39,35 @@ import {
   projectAudience,
   type HostedEndpoint,
 } from '@legacy-bridge/runtime';
-import { Badge, Button, Table, TrafficLight } from '@legacy-bridge/ui-kit';
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  Callout,
+  CardBody,
+  CardHeader,
+  CheckboxGroup,
+  CodeBlock,
+  DataTable,
+  EmptyState,
+  Icon,
+  KeyValue,
+  PageHeader,
+  StatCard,
+  StatGrid,
+  StatusBadge,
+  TabNav,
+  Table,
+  TrafficLight,
+  type Column,
+  type Crumb,
+  type IconName,
+} from '@legacy-bridge/ui-kit';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { Child } from 'hono/jsx';
 import type { JSX } from 'hono/jsx/jsx-runtime';
-import { IrSummary, Message, OperationRow, StopwatchView, stopwatchFor, type Stopwatch } from './assistant.tsx';
+import { IrSummary, OperationRow, StopwatchView, stopwatchFor, type Stopwatch } from './assistant.tsx';
 import { buildCases, chainStatus, readChain, type AuditCase, type ChainStatus } from './audit.ts';
 import { ChainBanner } from './audit-pages.tsx';
 import {
@@ -101,7 +124,6 @@ export interface ConsoleDeps {
 
 type Signed = NonNullable<ReturnType<ConsoleDeps['signedIn']>>;
 
-const BRAND = 'Legacy Bridge · Console';
 const APPROVAL_ID_RE = /^[0-9a-f-]{36}$/;
 const starterGroups = (id: string) => [`${id}-readers`, `${id}-writers`];
 const tokenVar = (id: string) => `BRIDGE_TOKEN_${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
@@ -121,35 +143,147 @@ export function clientConfig(id: string, url: string): string {
   );
 }
 
-/** Project navigation. The audit page is for auditors, so others do not get a link they cannot follow. */
-function ProjectNav(props: {
-  id: string;
-  current: 'overview' | 'flow' | 'data-map' | 'host' | 'audit';
-  user: DemoUser;
-}) {
-  const all: Array<[typeof props.current, string, string]> = [
-    ['overview', `/projects/${props.id}`, 'Overview'],
-    ['flow', `/projects/${props.id}/flow`, 'Build flow'],
-    ['data-map', `/projects/${props.id}/data-map`, 'Data map'],
-    ['host', `/projects/${props.id}/host`, 'Host'],
-    ['audit', `/projects/${props.id}/audit`, 'Audit'],
+type Tab = 'overview' | 'flow' | 'data-map' | 'host' | 'audit';
+
+const TAB_LABEL: Record<Tab, string> = {
+  overview: 'Overview',
+  flow: 'Build flow',
+  'data-map': 'Data map',
+  host: 'Host',
+  audit: 'Audit',
+};
+
+/** Project tabs. The audit tab is for auditors, so others do not get a link they cannot follow. */
+function ProjectTabs(props: { id: string; current: Tab; user: DemoUser }) {
+  const base = `/projects/${props.id}`;
+  const all: Array<[Tab, string, IconName]> = [
+    ['overview', base, 'layout-dashboard'],
+    ['flow', `${base}/flow`, 'workflow'],
+    ['data-map', `${base}/data-map`, 'database'],
+    ['host', `${base}/host`, 'server'],
+    ['audit', `${base}/audit`, 'scroll-text'],
   ];
-  const items = all.filter(([k]) => k !== 'audit' || props.user.roles.includes('auditor'));
   return (
-    <nav aria-label="Project">
-      <a href="/projects">All projects</a>
-      {items.map(([k, href, label]) =>
-        k === props.current ? (
-          <a href={href} aria-current="page">
-            <strong>{label}</strong>
-          </a>
-        ) : (
-          <a href={href}>{label}</a>
-        ),
-      )}
-    </nav>
+    <TabNav
+      label="Project"
+      items={all
+        .filter(([k]) => k !== 'audit' || props.user.roles.includes('auditor'))
+        .map(([k, href, icon]) => ({
+          label: TAB_LABEL[k],
+          href,
+          icon,
+          ...(k === props.current ? { current: true } : {}),
+        }))}
+    />
   );
 }
+
+const KIND_SHORT: Record<string, string> = { odata: 'OData', soap: 'SOAP', rfc: 'RFC', copybook: 'Copybook' };
+const kindLabel = (kind: string) => KIND_SHORT[kind] ?? kind;
+
+const crumbsFor = (p: ProjectRecord, tab: Tab): Crumb[] =>
+  tab === 'overview'
+    ? [{ label: 'Projects', href: '/projects' }, { label: p.name }]
+    : [
+        { label: 'Projects', href: '/projects' },
+        { label: p.name, href: `/projects/${p.id}` },
+        { label: TAB_LABEL[tab] },
+      ];
+
+const endpointBadge = (running: boolean) => <StatusBadge status={running ? 'running' : 'stopped'} />;
+
+/** Frame of every project page: breadcrumb, header with the source type, the project tabs. */
+function ProjectFrame(props: {
+  user: DemoUser;
+  csrf: string;
+  project: ProjectRecord;
+  tab: Tab;
+  description: Child;
+  meta?: Child;
+  actions?: Child;
+  scripts?: string[];
+  children?: Child;
+}) {
+  const p = props.project;
+  return (
+    <Layout
+      title={props.tab === 'overview' ? `Project · ${p.name}` : `${TAB_LABEL[props.tab]} · ${p.name}`}
+      user={props.user}
+      csrf={props.csrf}
+      breadcrumbs={crumbsFor(p, props.tab)}
+      {...(props.scripts ? { scripts: props.scripts } : {})}
+    >
+      <PageHeader
+        eyebrow={
+          <Badge tone="accent" icon="file-text">
+            {kindLabel(p.kind)}
+          </Badge>
+        }
+        title={p.name}
+        description={props.description}
+        meta={props.meta}
+        actions={props.actions}
+      />
+      <ProjectTabs id={p.id} current={props.tab} user={props.user} />
+      {props.children}
+    </Layout>
+  );
+}
+
+/** Result of a form post: errors are announced, notices are read as a status message. */
+function Notice(props: { error?: string | undefined; notice?: string | undefined }) {
+  return (
+    <>
+      {props.error ? (
+        <Callout tone="bad" title="Not done">
+          <p>{props.error}</p>
+        </Callout>
+      ) : (
+        ''
+      )}
+      {props.notice ? (
+        <div role="status">
+          <Callout tone="ok" title="Done">
+            <p>{props.notice}</p>
+          </Callout>
+        </div>
+      ) : (
+        ''
+      )}
+    </>
+  );
+}
+
+/** Card with a titled header and a scrolling table, for tables whose heading is a link target. */
+function TableCard(props: {
+  title: string;
+  titleId: string;
+  caption: string;
+  columns: Column[];
+  id?: string;
+  description?: Child;
+  badge?: Child;
+  empty?: Child;
+  children?: Child;
+}) {
+  return (
+    <section class="ui-card ui-table-card" aria-labelledby={props.titleId}>
+      <CardHeader title={props.title} titleId={props.titleId} description={props.description} badge={props.badge} />
+      {props.empty ? (
+        <div class="ui-card-body">{props.empty}</div>
+      ) : (
+        <div class="ui-table-scroll">
+          <Table caption={props.caption} captionHidden columns={props.columns} {...(props.id ? { id: props.id } : {})}>
+            {props.children}
+          </Table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const timeToMcp = (sw: Stopwatch) =>
+  sw.seconds !== undefined ? `${sw.seconds.toFixed(1)} s` : sw.droppedAt ? 'running' : '-';
 
 export interface ProjectSummary {
   project: ProjectRecord;
@@ -163,131 +297,215 @@ export interface ProjectSummary {
 }
 
 export function ProjectsPage(props: { user: DemoUser; csrf: string; projects: ProjectSummary[] }) {
+  const xs = props.projects;
+  const running = xs.filter((x) => x.running).length;
+  const open = xs.reduce((n, x) => n + x.unconfirmedOperations + x.unconfirmedFields, 0);
+  const newButton = mayUpload(props.user) ? (
+    <ButtonLink href="/projects/new" variant="primary" icon="upload">
+      New project
+    </ButtonLink>
+  ) : (
+    ''
+  );
   return (
-    <Layout title="Projects" user={props.user} csrf={props.csrf} brand={BRAND}>
-      <h1>Projects</h1>
+    <Layout title="Projects" user={props.user} csrf={props.csrf}>
+      <PageHeader
+        title="Projects"
+        description="Upload an interface description. Get a guarded, audited MCP endpoint."
+        actions={newButton}
+      />
       <p class="lead">
-        <strong>Upload an interface description. Get a guarded, audited MCP endpoint.</strong>
-      </p>
-      <p>
         One project per legacy system. Upload its description, confirm what the generator could not decide, then host a
         guarded MCP endpoint. Every call passes the Gatekeeper, the PII guard and the audit log.
       </p>
-      {mayUpload(props.user) ? (
-        <p>
-          <a class="ui-button" href="/projects/new">
-            New project
-          </a>
-        </p>
-      ) : (
-        ''
-      )}
-      {props.projects.length ? (
-        <Table
-          caption="Projects"
-          id="projects"
-          columns={[
-            'Project',
-            'Kind',
-            'Operations',
-            'Unconfirmed operations',
-            'Unconfirmed fields',
-            'Build flow',
-            'Endpoint',
-            'time-to-MCP',
-          ]}
-        >
-          {props.projects.map((x) => (
-            <tr data-project={x.project.id}>
-              <td>
-                <a href={`/projects/${x.project.id}`}>{x.project.name}</a>
-                <br />
-                <small>{x.project.id}</small>
-              </td>
-              <td>{x.project.kind}</td>
-              <td>{x.operations}</td>
-              <td>
-                <Badge tone={x.unconfirmedOperations ? 'bad' : 'ok'}>{x.unconfirmedOperations}</Badge>
-              </td>
-              <td>
-                <Badge tone={x.unconfirmedFields ? 'warn' : 'ok'}>{x.unconfirmedFields}</Badge>
-              </td>
-              <td data-flow-done={String(x.flow.done)}>
-                <a href={`/projects/${x.project.id}/flow`}>
-                  {x.flow.done} of {x.flow.total} stages done
-                  <span class="visually-hidden"> for {x.project.name}</span>
-                </a>
-              </td>
-              <td data-endpoint={x.running ? 'running' : 'stopped'}>
-                <TrafficLight status={x.running ? 'green' : 'amber'} label={x.running ? 'running' : 'stopped'} />
-              </td>
-              <td>{x.sw.seconds !== undefined ? `${x.sw.seconds.toFixed(1)} s` : x.sw.droppedAt ? 'running' : '-'}</td>
-            </tr>
-          ))}
-        </Table>
-      ) : (
-        <p>No projects yet.</p>
-      )}
+      <StatGrid label="Project figures">
+        <StatCard label="Projects" value={String(xs.length)} hint="one per legacy system" icon="folder-kanban" />
+        <StatCard
+          label="Running endpoints"
+          value={String(running)}
+          hint={running ? 'accepting calls with personal tokens' : 'no endpoint accepts calls'}
+          icon="server"
+          tone={running ? 'ok' : 'neutral'}
+        />
+        <StatCard
+          label="Open confirmations"
+          value={String(open)}
+          hint={open ? 'operations and fields waiting for a person' : 'nothing waits for a person'}
+          icon="list-checks"
+          tone={open ? 'warn' : 'ok'}
+        />
+      </StatGrid>
+      <DataTable
+        title="All projects"
+        caption="Projects"
+        description="Unconfirmed operations count as critical and unconfirmed fields as personal until a person decides."
+        id="projects"
+        columns={[
+          'Project',
+          'Source',
+          { label: 'Operations', align: 'end' },
+          'Needs a human',
+          'Build flow',
+          'Endpoint',
+          { label: 'time-to-MCP', align: 'end' },
+        ]}
+        {...(xs.length
+          ? {}
+          : {
+              empty: (
+                <EmptyState
+                  icon="upload"
+                  title="No projects yet."
+                  text="Upload an OData $metadata, WSDL, RFC signature or COBOL copybook to create the first one."
+                  action={newButton}
+                />
+              ),
+            })}
+      >
+        {xs.map((x) => (
+          <tr data-project={x.project.id}>
+            <td>
+              <a class="cell-main" href={`/projects/${x.project.id}`}>
+                {x.project.name}
+              </a>
+              <span class="cell-sub mono">{x.project.id}</span>
+            </td>
+            <td>
+              <Badge tone="neutral">{kindLabel(x.project.kind)}</Badge>
+            </td>
+            <td class="ui-align-end">{x.operations}</td>
+            <td>
+              <span class="badge-row">
+                <Badge tone={x.unconfirmedOperations ? 'warn' : 'ok'}>
+                  {x.unconfirmedOperations} operation{x.unconfirmedOperations === 1 ? '' : 's'}
+                </Badge>
+                <Badge tone={x.unconfirmedFields ? 'warn' : 'ok'}>
+                  {x.unconfirmedFields} field{x.unconfirmedFields === 1 ? '' : 's'}
+                </Badge>
+              </span>
+            </td>
+            <td data-flow-done={String(x.flow.done)}>
+              <a href={`/projects/${x.project.id}/flow`}>
+                {x.flow.done} of {x.flow.total} stages done
+                <span class="visually-hidden"> for {x.project.name}</span>
+              </a>
+              <span class="progress" aria-hidden="true">
+                <span class={`progress-bar progress-${Math.round((x.flow.done / x.flow.total) * 8)}`}></span>
+              </span>
+            </td>
+            <td data-endpoint={x.running ? 'running' : 'stopped'}>{endpointBadge(x.running)}</td>
+            <td class="ui-align-end mono">{timeToMcp(x.sw)}</td>
+          </tr>
+        ))}
+      </DataTable>
     </Layout>
   );
 }
 
+const SUPPORTED: Array<{ kind: string; what: string; files: string }> = [
+  { kind: 'OData', what: 'SAP OData V2/V4 $metadata', files: '.edmx, .xml' },
+  { kind: 'SOAP', what: 'WSDL 1.1 with XSD', files: '.wsdl, .xsd' },
+  { kind: 'RFC', what: 'RFC/BAPI signature', files: '.rfc.json' },
+  { kind: 'Copybook', what: 'COBOL copybook', files: '.cpy, .cbl, .cob' },
+];
+
 export function NewProjectPage(props: { user: DemoUser; csrf: string; maxKiB: number; error?: string | undefined }) {
   return (
-    <Layout title="New project" user={props.user} csrf={props.csrf} brand={BRAND}>
-      <p>
-        <a href="/projects">← all projects</a>
-      </p>
-      <h1>New project</h1>
-      <Message error={props.error} />
-      <form method="post" action="/projects" enctype="multipart/form-data">
-        <input type="hidden" name="csrf" value={props.csrf} />
-        <div class="ui-field">
-          <label for="description">Legacy description</label>
-          <input
-            id="description"
-            type="file"
-            name="description"
-            required
-            accept={CONSOLE_EXTENSIONS.join(',')}
-            aria-describedby="description-hint"
+    <Layout
+      title="New project"
+      user={props.user}
+      csrf={props.csrf}
+      breadcrumbs={[{ label: 'Projects', href: '/projects' }, { label: 'New project' }]}
+    >
+      <PageHeader
+        title="New project"
+        description="Upload one interface description. Legacy Bridge parses it into the Bridge IR, proposes a classification for every operation and generates a guarded MCP server."
+      />
+      <Notice error={props.error} />
+      <div class="split">
+        <section class="ui-card" aria-labelledby="upload-heading">
+          <CardHeader
+            title="Interface description"
+            titleId="upload-heading"
+            description="The file is treated as data: it is parsed, never run."
           />
-          <p class="hint" id="description-hint">
-            OData $metadata (.edmx, .xml), WSDL (.wsdl, .xsd), RFC signature (.rfc.json) or COBOL copybook (.cpy, .cbl,
-            .cob), UTF-8 text, at most {props.maxKiB} KiB. The file is treated as data: it is parsed, never run.
-          </p>
+          <CardBody>
+            <form method="post" action="/projects" enctype="multipart/form-data">
+              <input type="hidden" name="csrf" value={props.csrf} />
+              <div class="ui-field dropzone">
+                <label for="description">Legacy description</label>
+                <span class="dropzone-icon" aria-hidden="true">
+                  <Icon name="upload" size={20} />
+                </span>
+                <input
+                  id="description"
+                  type="file"
+                  name="description"
+                  required
+                  accept={CONSOLE_EXTENSIONS.join(',')}
+                  aria-describedby="description-hint"
+                />
+                <p class="hint" id="description-hint">
+                  Choose a file or drop it on the field. OData $metadata (.edmx, .xml), WSDL (.wsdl, .xsd), RFC
+                  signature (.rfc.json) or COBOL copybook (.cpy, .cbl, .cob), UTF-8 text, at most {props.maxKiB} KiB.
+                </p>
+              </div>
+              <div class="ui-field">
+                <label for="systemId">Project id (optional)</label>
+                <input id="systemId" type="text" name="systemId" aria-describedby="systemId-hint" autocomplete="off" />
+                <p class="hint" id="systemId-hint">
+                  Lowercase letters, digits, "_" or "-". Default: derived from the description.
+                </p>
+              </div>
+              <fieldset>
+                <legend>Target system (optional)</legend>
+                <div class="ui-field">
+                  <label for="baseUrl">Target base URL</label>
+                  <input id="baseUrl" type="url" name="baseUrl" aria-describedby="baseUrl-hint" autocomplete="off" />
+                  <p class="hint" id="baseUrl-hint">
+                    For example http://localhost:4710. Only allowed hosts are accepted. Never put credentials here.
+                  </p>
+                </div>
+                <div class="ui-field">
+                  <label for="servicePath">Service path (OData)</label>
+                  <input id="servicePath" type="text" name="servicePath" autocomplete="off" />
+                </div>
+              </fieldset>
+              <div class="ui-actions">
+                <Button variant="primary" icon="upload">
+                  Upload and generate
+                </Button>
+              </div>
+            </form>
+          </CardBody>
+        </section>
+        <div class="split-side">
+          <section class="ui-card" aria-labelledby="supported-heading">
+            <CardHeader title="Supported inputs" titleId="supported-heading" level={2} />
+            <CardBody>
+              <ul class="plain-list">
+                {SUPPORTED.map((x) => (
+                  <li>
+                    <Badge tone="neutral">{x.kind}</Badge> {x.what} <span class="meta">({x.files})</span>
+                  </li>
+                ))}
+              </ul>
+            </CardBody>
+          </section>
+          <Callout tone="info" title="Nothing is trusted by default">
+            <p>
+              Every operation stays <strong>critical</strong> until a person confirms its classification, and every
+              inferred personal field stays masked until a person confirms it.
+            </p>
+          </Callout>
         </div>
-        <div class="ui-field">
-          <label for="systemId">Project id (optional)</label>
-          <input id="systemId" type="text" name="systemId" aria-describedby="systemId-hint" autocomplete="off" />
-          <p class="hint" id="systemId-hint">
-            Lowercase letters, digits, "_" or "-". Default: derived from the description.
-          </p>
-        </div>
-        <div class="ui-field">
-          <label for="baseUrl">Target base URL (optional)</label>
-          <input id="baseUrl" type="url" name="baseUrl" aria-describedby="baseUrl-hint" autocomplete="off" />
-          <p class="hint" id="baseUrl-hint">
-            For example http://localhost:4710. Only allowed hosts are accepted. Never put credentials here.
-          </p>
-        </div>
-        <div class="ui-field">
-          <label for="servicePath">Service path (optional, OData)</label>
-          <input id="servicePath" type="text" name="servicePath" autocomplete="off" />
-        </div>
-        <div class="ui-actions">
-          <Button>Upload and generate</Button>
-        </div>
-      </form>
-      <p class="notice">
-        Every operation stays <strong>critical</strong> until a person confirms its classification, and every inferred
-        personal field stays masked until a person confirms it.
-      </p>
+      </div>
     </Layout>
   );
 }
 
 const sensitivityTone = (s: Sensitivity) => (s === 'secret' ? 'bad' : s === 'personal' ? 'warn' : 'neutral');
+const classTone = (c: string) => (c === 'read' ? 'ok' : c === 'write' ? 'warn' : 'bad');
 
 function FieldRow(props: { r: FieldReviewRow; i: number; id: string; csrf: string; canConfirm: boolean }) {
   const { r, i } = props;
@@ -296,19 +514,18 @@ function FieldRow(props: { r: FieldReviewRow; i: number; id: string; csrf: strin
   return (
     <tr data-field={`${r.operation.id} ${r.path}`}>
       <td>
-        <code>{r.operation.toolName}</code>
+        <code class="cell-main">{r.path}</code>
+        <span class="cell-sub mono">{r.operation.toolName}</span>
       </td>
       <td>
-        <code>{r.path}</code>
+        <Badge tone="neutral">{r.field.category ?? 'other'}</Badge>
       </td>
-      <td>{r.field.category ?? 'other'}</td>
       <td>
         <Badge tone={sensitivityTone(r.effective)}>{r.effective}</Badge>
-        <br />
-        <small>
+        <span class="cell-sub">
           {source}
           {source === 'inferred' && r.field.confidence !== undefined ? `, confidence ${r.field.confidence}` : ''}
-        </small>
+        </span>
       </td>
       <td>
         {p ? (
@@ -328,25 +545,31 @@ function FieldRow(props: { r: FieldReviewRow; i: number; id: string; csrf: strin
       </td>
       <td>
         {props.canConfirm ? (
-          <form method="post" action={`/projects/${props.id}/fields/confirm`}>
+          <form method="post" action={`/projects/${props.id}/fields/confirm`} class="inline-form">
             <input type="hidden" name="csrf" value={props.csrf} />
             <input type="hidden" name="operation" value={r.operation.id} />
             <input type="hidden" name="path" value={r.path} />
-            <label for={`fld-${i}-cat`}>Category</label>{' '}
-            <select id={`fld-${i}-cat`} name="category">
-              <option value="">Keep</option>
-              {DATA_CATEGORIES.map((c) => (
-                <option value={c}>{c}</option>
-              ))}
-            </select>{' '}
-            <label for={`fld-${i}-sens`}>Sensitivity</label>{' '}
-            <select id={`fld-${i}-sens`} name="sensitivity">
-              <option value="">Keep</option>
-              {SENSITIVITIES.map((s) => (
-                <option value={s}>{s}</option>
-              ))}
-            </select>{' '}
-            <Button>Confirm</Button>
+            <span class="inline-field">
+              <label for={`fld-${i}-cat`}>Category</label>
+              <select id={`fld-${i}-cat`} name="category">
+                <option value="">Keep</option>
+                {DATA_CATEGORIES.map((c) => (
+                  <option value={c}>{c}</option>
+                ))}
+              </select>
+            </span>
+            <span class="inline-field">
+              <label for={`fld-${i}-sens`}>Sensitivity</label>
+              <select id={`fld-${i}-sens`} name="sensitivity">
+                <option value="">Keep</option>
+                {SENSITIVITIES.map((s) => (
+                  <option value={s}>{s}</option>
+                ))}
+              </select>
+            </span>
+            <Button size="sm" icon="check-circle">
+              Confirm
+            </Button>
           </form>
         ) : (
           <p>Only approvers can confirm.</p>
@@ -370,64 +593,183 @@ export function ProjectPage(props: {
 }) {
   const { ir, project } = props;
   const canConfirm = isApprover(props.user);
+  const unconfirmed = props.rows.filter((r) => r.op.classificationSource === 'unknown').length;
+  const count = (c: Classification) => props.rows.filter((r) => r.effective === c).length;
+  const open = props.fields.filter((r) => r.needsReview).length;
   return (
-    <Layout title={`Project · ${project.name}`} user={props.user} csrf={props.csrf} brand={BRAND}>
-      <ProjectNav id={project.id} current="overview" user={props.user} />
-      <h1>{project.name}</h1>
-      <Message error={props.error} notice={props.notice} />
-      <StopwatchView sw={props.sw} startHint="start the endpoint on the Host page and make the first call." />
-      <p>
-        Uploaded by <strong>{project.updatedBy}</strong> at {project.updatedAt} UTC · endpoint{' '}
-        <TrafficLight status={props.running ? 'green' : 'amber'} label={props.running ? 'running' : 'stopped'} />
-      </p>
-      <IrSummary ir={ir} rows={props.rows} />
-      <h2 id="ops-heading">Operations</h2>
-      <Table
+    <ProjectFrame
+      user={props.user}
+      csrf={props.csrf}
+      project={project}
+      tab="overview"
+      description={
+        <>
+          Uploaded by <strong>{project.updatedBy}</strong> at {project.updatedAt} UTC from{' '}
+          <code>{project.sourceFile}</code>.
+        </>
+      }
+      meta={
+        <>
+          <span class="meta-label">Endpoint</span> {endpointBadge(props.running)}
+        </>
+      }
+    >
+      <Notice error={props.error} notice={props.notice} />
+      <StatGrid label="Project figures">
+        <StatCard
+          label="Operations"
+          value={String(ir.operations.length)}
+          hint={`${count('read')} read, ${count('write')} write, ${count('critical')} critical`}
+          icon="list-checks"
+        />
+        <StatCard
+          label="Unconfirmed operations"
+          value={String(unconfirmed)}
+          hint={unconfirmed ? 'treated as critical until confirmed' : 'every classification confirmed'}
+          icon="shield-check"
+          tone={unconfirmed ? 'warn' : 'ok'}
+        />
+        <StatCard
+          label="Fields that need a human"
+          value={String(open)}
+          hint={open ? 'treated as at least personal' : 'nothing waits for a person'}
+          icon="eye-off"
+          tone={open ? 'warn' : 'ok'}
+        />
+        <StatCard
+          label="time-to-MCP"
+          value={timeToMcp(props.sw)}
+          hint="from upload to the first audited call"
+          icon="clock"
+          tone={props.sw.seconds !== undefined ? 'ok' : 'neutral'}
+        />
+      </StatGrid>
+      <div class="stopwatch-line">
+        <StopwatchView sw={props.sw} startHint="start the endpoint on the Host page and make the first call." />
+      </div>
+      <section class="ui-card ir-card" aria-labelledby="ir-heading">
+        <CardHeader
+          title="Bridge IR"
+          titleId="ir-heading"
+          description="What the generator understood from the description."
+        />
+        <CardBody>
+          <IrSummary ir={ir} rows={props.rows} />
+        </CardBody>
+      </section>
+      <TableCard
+        title="Operations"
+        titleId="ops-heading"
         caption="Operations and their classification"
         id="operations"
+        description="Read passes the Gatekeeper; write and critical wait for a second person. Confirm what the agent proposed or set it yourself."
         columns={['Tool', 'Effective', 'Agent proposal', 'Your decision']}
       >
         {props.rows.map((r) => (
           <OperationRow r={r} action={`/projects/${project.id}/confirm`} csrf={props.csrf} canConfirm={canConfirm} />
         ))}
-      </Table>
-      <h2 id="fields-heading">Fields that need a human</h2>
-      <p>
-        Inferred fields that look personal or secret, or whose meaning is uncertain. Until a person confirms them they
-        are treated as at least personal: the agent sees placeholders such as <code>[[PERSON_1a2b]]</code>.
-      </p>
-      {props.fields.length ? (
-        <Table
-          caption="Fields waiting for confirmation"
-          id="fields"
-          columns={['Tool', 'Field', 'Category', 'Sensitivity', 'Agent proposal', 'Your decision']}
-        >
-          {props.fields.map((r, i) => (
-            <FieldRow r={r} i={i} id={project.id} csrf={props.csrf} canConfirm={canConfirm} />
-          ))}
-        </Table>
-      ) : (
-        <p>Every field was declared by the description or confirmed by a person.</p>
-      )}
-    </Layout>
+      </TableCard>
+      <TableCard
+        title="Fields that need a human"
+        titleId="fields-heading"
+        caption="Fields waiting for confirmation"
+        id="fields"
+        badge={
+          <Badge tone={open ? 'warn' : 'ok'} icon={open ? 'alert-triangle' : 'check-circle'}>
+            {open} open
+          </Badge>
+        }
+        description={
+          <>
+            Inferred fields that look personal or secret, or whose meaning is uncertain. Until a person confirms them
+            they are treated as at least personal: the agent sees placeholders such as <code>[[PERSON_1a2b]]</code>.
+          </>
+        }
+        columns={['Field', 'Category', 'Sensitivity', 'Agent proposal', 'Your decision']}
+        {...(props.fields.length
+          ? {}
+          : {
+              empty: (
+                <EmptyState
+                  icon="check-circle"
+                  title="Nothing to confirm."
+                  text="Every field was declared by the description or confirmed by a person."
+                />
+              ),
+            })}
+      >
+        {props.fields.map((r, i) => (
+          <FieldRow r={r} i={i} id={project.id} csrf={props.csrf} canConfirm={canConfirm} />
+        ))}
+      </TableCard>
+    </ProjectFrame>
   );
 }
 
-const permitList = (ps: Array<{ policy: string; principal: string }>) =>
-  ps.length ? ps.map((p) => `${p.policy} (${p.principal})`).join(', ') : '-';
+const permitChips = (ps: Array<{ policy: string; principal: string }>, tone: 'info' | 'accent') =>
+  ps.length ? (
+    <span class="badge-row">
+      {ps.map((p) => (
+        <Badge tone={tone}>
+          {p.policy} ({p.principal})
+        </Badge>
+      ))}
+    </span>
+  ) : (
+    <span class="meta">-</span>
+  );
+
+const chips = (xs: string[], tone: 'neutral' | 'warn', mono = false) =>
+  xs.length ? (
+    <span class="badge-row">
+      {xs.map((x) => (
+        <Badge tone={tone} {...(mono ? { class: 'mono' } : {})}>
+          {x}
+        </Badge>
+      ))}
+    </span>
+  ) : (
+    <span class="meta">-</span>
+  );
 
 export function DataMapPage(props: { user: DemoUser; csrf: string; project: ProjectRecord; map: DataMap }) {
+  const rows = props.map.rows;
+  const sensitiveTools = rows.filter((r) => r.sensitiveFields.length).length;
+  const unconfirmed = rows.reduce((n, r) => n + r.unconfirmedFields.length, 0);
   return (
-    <Layout title={`Data map · ${props.project.name}`} user={props.user} csrf={props.csrf} brand={BRAND}>
-      <ProjectNav id={props.project.id} current="data-map" user={props.user} />
-      <h1>Data map: {props.project.name}</h1>
-      <p>
-        Record of processing: which tool reads or writes which data categories, which fields are sensitive or still
-        unconfirmed, and which Cedar policies permit the call. "Clear values for" lists who receives personal or secret
-        results in clear text (readSensitive); everyone else gets placeholders.
-      </p>
-      <Table
+    <ProjectFrame
+      user={props.user}
+      csrf={props.csrf}
+      project={props.project}
+      tab="data-map"
+      description="Record of processing: which tool reads or writes which data categories, which fields are sensitive or still unconfirmed, and which Cedar policies permit the call."
+    >
+      <StatGrid label="Data map figures">
+        <StatCard label="Tools" value={String(rows.length)} icon="list-checks" />
+        <StatCard
+          label="Tools with personal or secret data"
+          value={String(sensitiveTools)}
+          hint="results reach the agent as placeholders"
+          icon="eye-off"
+          tone={sensitiveTools ? 'warn' : 'ok'}
+        />
+        <StatCard
+          label="Unconfirmed fields"
+          value={String(unconfirmed)}
+          hint="treated as at least personal"
+          icon="alert-triangle"
+          tone={unconfirmed ? 'warn' : 'ok'}
+        />
+      </StatGrid>
+      <DataTable
+        title="Tools and the data they touch"
         caption="Tools and the data they touch"
+        description={
+          <>
+            "Clear values for" lists who receives personal or secret results in clear text (readSensitive); everyone
+            else gets placeholders.
+          </>
+        }
         id="data-map"
         columns={[
           'Tool',
@@ -439,22 +781,33 @@ export function DataMapPage(props: { user: DemoUser; csrf: string; project: Proj
           'Clear values for',
         ]}
       >
-        {props.map.rows.map((r) => (
+        {rows.map((r) => (
           <tr>
             <td>
               <code>{r.tool}</code>
             </td>
-            <td>{r.classification}</td>
-            <td>{r.categories.join(', ') || '-'}</td>
-            <td>{r.sensitiveFields.join(', ') || '-'}</td>
-            <td>{r.unconfirmedFields.join(', ') || '-'}</td>
-            <td>{permitList(r.policies)}</td>
-            <td>{permitList(r.unmaskedBy)}</td>
+            <td>
+              <Badge tone={classTone(r.classification)}>{r.classification}</Badge>
+            </td>
+            <td>{chips(r.categories, 'neutral')}</td>
+            <td>{chips(r.sensitiveFields, 'warn', true)}</td>
+            <td>{chips(r.unconfirmedFields, 'warn', true)}</td>
+            <td>{permitChips(r.policies, 'info')}</td>
+            <td>{permitChips(r.unmaskedBy, 'accent')}</td>
           </tr>
         ))}
-      </Table>
-    </Layout>
+      </DataTable>
+    </ProjectFrame>
   );
+}
+
+/** A token as recorded in the project's audit log (never the token itself). */
+export interface IssuedToken {
+  at: string;
+  label: string;
+  principal: string;
+  groups: string[];
+  by: string;
 }
 
 export function HostPage(props: {
@@ -466,6 +819,7 @@ export function HostPage(props: {
   sw: Stopwatch;
   writesKilled: boolean;
   pending: Approval[];
+  issued?: IssuedToken[];
   token?: { value: string; principal: string; groups: string[] } | undefined;
   error?: string | undefined;
   notice?: string | undefined;
@@ -473,135 +827,262 @@ export function HostPage(props: {
   const { project, endpoint } = props;
   const id = project.id;
   const canOperate = isApprover(props.user);
+  const issued = props.issued ?? [];
   return (
-    <Layout title={`Host · ${project.name}`} user={props.user} csrf={props.csrf} brand={BRAND}>
-      <ProjectNav id={id} current="host" user={props.user} />
-      <h1>Hosted MCP endpoint: {project.name}</h1>
-      <Message error={props.error} notice={props.notice} />
-      <StopwatchView sw={props.sw} startHint="start the endpoint below and make the first call." />
-      <section aria-labelledby="endpoint-heading">
-        <h2 id="endpoint-heading">Endpoint</h2>
-        <p id="endpoint-status" data-endpoint={endpoint ? 'running' : 'stopped'}>
-          <TrafficLight status={endpoint ? 'green' : 'amber'} label={endpoint ? 'running' : 'stopped'} />{' '}
-          {endpoint
-            ? `since ${endpoint.startedAt} UTC, started by ${endpoint.startedBy}.`
-            : 'Calls are refused until an approver starts it.'}
-        </p>
-        <dl>
-          <dt>URL</dt>
-          <dd>
-            <code id="endpoint-url">{props.url}</code>
-          </dd>
-          <dt>Audience</dt>
-          <dd>
-            <code>{projectAudience(id)}</code> (tokens for any other audience are refused)
-          </dd>
-        </dl>
-        {canOperate ? (
-          <form method="post" action={`/projects/${id}/host/${endpoint ? 'stop' : 'start'}`}>
-            <input type="hidden" name="csrf" value={props.csrf} />
-            <Button variant={endpoint ? 'reject' : 'approve'}>{endpoint ? 'Stop endpoint' : 'Start endpoint'}</Button>
-          </form>
-        ) : (
-          <p>Only approvers can start or stop the endpoint.</p>
-        )}
-      </section>
+    <ProjectFrame
+      user={props.user}
+      csrf={props.csrf}
+      project={project}
+      tab="host"
+      description="Host the guarded MCP endpoint, hand out personal tokens and stop all writes with one switch."
+      meta={
+        <>
+          <span class="meta-label">Endpoint</span> {endpointBadge(!!endpoint)}
+          {props.writesKilled ? (
+            <Badge tone="bad" icon="ban">
+              writes blocked
+            </Badge>
+          ) : (
+            ''
+          )}
+        </>
+      }
+    >
+      <Notice error={props.error} notice={props.notice} />
+      <div class="stopwatch-line">
+        <StopwatchView sw={props.sw} startHint="start the endpoint below and make the first call." />
+      </div>
+      <div class="host-grid">
+        <section class="ui-card" aria-labelledby="endpoint-heading">
+          <CardHeader
+            title="Endpoint"
+            titleId="endpoint-heading"
+            badge={
+              <Badge tone="neutral" icon="server">
+                Streamable HTTP
+              </Badge>
+            }
+            actions={
+              canOperate ? (
+                <form method="post" action={`/projects/${id}/host/${endpoint ? 'stop' : 'start'}`}>
+                  <input type="hidden" name="csrf" value={props.csrf} />
+                  <Button variant={endpoint ? 'reject' : 'approve'} icon={endpoint ? 'square' : 'play'}>
+                    {endpoint ? 'Stop endpoint' : 'Start endpoint'}
+                  </Button>
+                </form>
+              ) : (
+                ''
+              )
+            }
+          />
+          <CardBody>
+            <p id="endpoint-status" data-endpoint={endpoint ? 'running' : 'stopped'}>
+              {endpointBadge(!!endpoint)}{' '}
+              {endpoint
+                ? `since ${endpoint.startedAt} UTC, started by ${endpoint.startedBy}.`
+                : 'Calls are refused until an approver starts it.'}
+            </p>
+            <KeyValue
+              items={[
+                { key: 'URL', value: <code id="endpoint-url">{props.url}</code> },
+                {
+                  key: 'Audience',
+                  value: (
+                    <>
+                      <code>{projectAudience(id)}</code>{' '}
+                      <span class="meta">(tokens for any other audience are refused)</span>
+                    </>
+                  ),
+                },
+              ]}
+            />
+            {canOperate ? '' : <p class="meta">Only approvers can start or stop the endpoint.</p>}
+          </CardBody>
+        </section>
 
-      <section aria-labelledby="token-heading">
-        <h2 id="token-heading">Access tokens</h2>
-        {props.token ? (
-          <div class="notice" role="status">
-            <p>
-              Token for <strong>{props.token.principal}</strong> ({props.token.groups.join(', ')}). Copy it now: it is
-              shown once and only its SHA-256 hash is stored.
-            </p>
-            <p>
-              <label for="issued-token">Token</label>{' '}
-              <input id="issued-token" type="text" readonly value={props.token.value} autocomplete="off" />
-            </p>
+        <section class="ui-card" aria-labelledby="client-heading">
+          <CardHeader
+            title="MCP client configuration"
+            titleId="client-heading"
+            description={
+              <>
+                Add this to your MCP client (for Kiro: <code>.kiro/settings/mcp.json</code>) and set{' '}
+                <code>{tokenVar(id)}</code> to the token in your environment.
+              </>
+            }
+          />
+          <CardBody>
+            <CodeBlock code={clientConfig(id, props.url)} label="mcp.json" id="client-config" copy />
+          </CardBody>
+        </section>
+      </div>
+
+      <section class="ui-card" aria-labelledby="token-heading">
+        <CardHeader
+          title="Access tokens"
+          titleId="token-heading"
+          description="Tokens are personal: every call is recorded under the person's id, and their writes must be approved by another person. Only the SHA-256 hash of a token is stored."
+          badge={
+            <Badge tone="neutral" icon="key-round">
+              {issued.length} issued
+            </Badge>
+          }
+        />
+        <CardBody>
+          {props.token ? (
+            <div role="status">
+              <Callout tone="warn" title="Copy the token now">
+                <p>
+                  Token for <strong>{props.token.principal}</strong> ({props.token.groups.join(', ')}). It is shown once
+                  and only its SHA-256 hash is stored.
+                </p>
+                <p class="token-field">
+                  <label for="issued-token">Token</label>
+                  <input
+                    id="issued-token"
+                    class="mono"
+                    type="text"
+                    readonly
+                    value={props.token.value}
+                    autocomplete="off"
+                  />
+                </p>
+              </Callout>
+            </div>
+          ) : (
+            ''
+          )}
+          {mayUpload(props.user) ? (
+            <form method="post" action={`/projects/${id}/tokens`} class="token-form">
+              <input type="hidden" name="csrf" value={props.csrf} />
+              <p>
+                The token works on behalf of you (<strong>{props.user.id}</strong>): every call is recorded under your
+                id, and your writes must be approved by another person. Tokens are personal; each person gets their own.
+              </p>
+              <CheckboxGroup
+                legend="Groups"
+                name="groups"
+                options={starterGroups(id).map((g, i) => ({
+                  value: g,
+                  label: g,
+                  ...(i === 0 ? { checked: true } : {}),
+                }))}
+              />
+              <div class="ui-field">
+                <label for="label">Label (optional)</label>
+                <input id="label" type="text" name="label" maxlength={60} autocomplete="off" />
+              </div>
+              <div class="ui-actions">
+                <Button variant="primary" icon="key-round">
+                  Issue token
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <p>Auditors do not get tokens: the audit view is read-only.</p>
+          )}
+        </CardBody>
+        {issued.length ? (
+          <div class="ui-table-scroll">
+            <Table
+              caption="Issued tokens (from the audit log, newest first)"
+              captionHidden
+              id="issued-tokens"
+              columns={['Created (UTC)', 'Label', 'For', 'Groups', 'Issued by', 'Status']}
+            >
+              {issued.map((t) => (
+                <tr>
+                  <td class="mono">{t.at}</td>
+                  <td>{t.label}</td>
+                  <td>{t.principal}</td>
+                  <td>{chips(t.groups, 'neutral')}</td>
+                  <td>{t.by}</td>
+                  <td>
+                    <StatusBadge status="active" />
+                  </td>
+                </tr>
+              ))}
+            </Table>
           </div>
         ) : (
           ''
         )}
-        {mayUpload(props.user) ? (
-          <form method="post" action={`/projects/${id}/tokens`}>
-            <input type="hidden" name="csrf" value={props.csrf} />
-            <p>
-              The token works on behalf of you (<strong>{props.user.id}</strong>): every call is recorded under your id,
-              and your writes must be approved by another person. Tokens are personal; each person gets their own.
-            </p>
-            <fieldset>
-              <legend>Groups</legend>
-              {starterGroups(id).map((g, i) => (
-                <label>
-                  <input type="checkbox" name="groups" value={g} {...(i === 0 ? { checked: true } : {})} /> {g}
-                </label>
-              ))}
-            </fieldset>
-            <div class="ui-field">
-              <label for="label">Label (optional)</label>
-              <input id="label" type="text" name="label" maxlength={60} autocomplete="off" />
-            </div>
-            <div class="ui-actions">
-              <Button>Issue token</Button>
-            </div>
-          </form>
-        ) : (
-          <p>Auditors do not get tokens: the audit view is read-only.</p>
-        )}
       </section>
 
-      <section aria-labelledby="client-heading">
-        <h2 id="client-heading">MCP client configuration</h2>
-        <p>
-          Add this to your MCP client (for Kiro: <code>.kiro/settings/mcp.json</code>) and set{' '}
-          <code>{tokenVar(id)}</code> to the token in your environment.
-        </p>
-        <pre id="client-config">{clientConfig(id, props.url)}</pre>
-      </section>
+      <TableCard
+        title="Writes waiting for a second person"
+        titleId="pending-heading"
+        caption="Pending approvals"
+        id="pending"
+        columns={['Tool', 'Requested by', 'Created (UTC)', 'Status', { label: 'Review', align: 'end' }]}
+        {...(props.pending.length
+          ? {}
+          : {
+              empty: (
+                <EmptyState
+                  icon="check-circle"
+                  title="No pending approvals."
+                  text="When an agent asks for a write through this endpoint, it waits here for a second person."
+                />
+              ),
+            })}
+      >
+        {props.pending.map((a) => (
+          <tr>
+            <td>
+              <code>{a.tool}</code>
+            </td>
+            <td>{a.principal}</td>
+            <td class="mono">{a.createdAt}</td>
+            <td>
+              <StatusBadge status="pending" />
+            </td>
+            <td class="ui-align-end">
+              <ButtonLink href={`/projects/${id}/approve/${a.id}`} variant="outline" size="sm" iconRight="arrow-right">
+                Review {a.tool}
+              </ButtonLink>
+            </td>
+          </tr>
+        ))}
+      </TableCard>
 
-      <section aria-labelledby="kill-heading">
-        <h2 id="kill-heading">Kill switch</h2>
-        <p id="kill-status" data-writes-killed={props.writesKilled ? 'yes' : 'no'}>
-          {props.writesKilled
-            ? 'All writes of this project are blocked. Reads keep working.'
-            : 'Writes are allowed (each one still waits for a second person).'}
-        </p>
-        {canOperate ? (
-          <form method="post" action={`/projects/${id}/kill-switch`}>
-            <input type="hidden" name="csrf" value={props.csrf} />
-            <input type="hidden" name="writes" value={props.writesKilled ? 'release' : 'block'} />
-            <Button variant={props.writesKilled ? 'default' : 'reject'}>
-              {props.writesKilled ? 'Allow writes again' : 'Block all writes'}
-            </Button>
-          </form>
-        ) : (
-          ''
-        )}
+      <section class="ui-card danger-zone" aria-labelledby="kill-heading">
+        <CardHeader
+          title="Kill switch"
+          titleId="kill-heading"
+          badge={
+            <Badge tone="bad" icon="ban">
+              Danger zone
+            </Badge>
+          }
+          description="Blocks every write of this project at once. Reads keep working. Each switch is recorded in the audit log."
+          actions={
+            canOperate ? (
+              <form method="post" action={`/projects/${id}/kill-switch`}>
+                <input type="hidden" name="csrf" value={props.csrf} />
+                <input type="hidden" name="writes" value={props.writesKilled ? 'release' : 'block'} />
+                <Button variant={props.writesKilled ? 'default' : 'reject'} icon={props.writesKilled ? 'play' : 'ban'}>
+                  {props.writesKilled ? 'Allow writes again' : 'Block all writes'}
+                </Button>
+              </form>
+            ) : (
+              ''
+            )
+          }
+        />
+        <CardBody>
+          <p id="kill-status" data-writes-killed={props.writesKilled ? 'yes' : 'no'}>
+            <StatusBadge
+              status={props.writesKilled ? 'blocked' : 'allowed'}
+              label={props.writesKilled ? 'writes blocked' : 'writes allowed'}
+            />{' '}
+            {props.writesKilled
+              ? 'All writes of this project are blocked. Reads keep working.'
+              : 'Writes are allowed (each one still waits for a second person).'}
+          </p>
+        </CardBody>
       </section>
-
-      <section aria-labelledby="pending-heading">
-        <h2 id="pending-heading">Writes waiting for a second person</h2>
-        {props.pending.length ? (
-          <Table caption="Pending approvals" id="pending" columns={['Tool', 'Requested by', 'Created (UTC)', 'Review']}>
-            {props.pending.map((a) => (
-              <tr>
-                <td>
-                  <code>{a.tool}</code>
-                </td>
-                <td>{a.principal}</td>
-                <td>{a.createdAt}</td>
-                <td>
-                  <a href={`/projects/${id}/approve/${a.id}`}>Review {a.tool}</a>
-                </td>
-              </tr>
-            ))}
-          </Table>
-        ) : (
-          <p>No pending approvals.</p>
-        )}
-      </section>
-    </Layout>
+    </ProjectFrame>
   );
 }
 
@@ -613,34 +1094,55 @@ export function ProjectAuditPage(props: {
   cases: AuditCase[];
 }) {
   return (
-    <Layout title={`Audit · ${props.project.name}`} user={props.user} csrf={props.csrf} brand={BRAND}>
-      <ProjectNav id={props.project.id} current="audit" user={props.user} />
-      <h1>Audit log: {props.project.name}</h1>
-      <p>This project's own chain. Read-only.</p>
+    <ProjectFrame
+      user={props.user}
+      csrf={props.csrf}
+      project={props.project}
+      tab="audit"
+      description="This project's own hash-chained audit log. Read-only."
+    >
       <ChainBanner status={props.status} jump={false} />
-      {props.cases.length ? (
-        <Table
-          caption="Cases (newest first)"
-          id="cases"
-          columns={['Started (UTC)', 'Principal', 'Tools', 'Policies', 'Result', 'Correlation id']}
-        >
-          {props.cases.map((x) => (
-            <tr data-correlation={x.correlationId}>
-              <td>{x.startedAt}</td>
-              <td>{x.principal || '-'}</td>
-              <td>{x.tools.join(', ') || x.entries.map((e) => String(e.data?.type ?? e.kind)).join(', ')}</td>
-              <td>{x.policies.join(', ') || '-'}</td>
-              <td>{x.lastResult}</td>
-              <td>
-                <code>{x.correlationId}</code>
-              </td>
-            </tr>
-          ))}
-        </Table>
-      ) : (
-        <p>No entries yet.</p>
-      )}
-    </Layout>
+      <DataTable
+        title="Cases"
+        caption="Cases (newest first)"
+        description="One case per correlation id: intent, decision and outcome of one action. Newest first, times in UTC."
+        id="cases"
+        badge={
+          <Badge tone="neutral" icon="scroll-text">
+            {props.cases.length} case{props.cases.length === 1 ? '' : 's'}
+          </Badge>
+        }
+        columns={['Started (UTC)', 'Principal', 'Tools', 'Policies', 'Result']}
+        {...(props.cases.length
+          ? {}
+          : {
+              empty: (
+                <EmptyState icon="scroll-text" title="No entries yet." text="The first call or event appears here." />
+              ),
+            })}
+      >
+        {props.cases.map((x) => (
+          <tr data-correlation={x.correlationId}>
+            <td>
+              <span class="cell-main mono">{x.startedAt}</span>
+              <span class="cell-sub mono">{x.correlationId}</span>
+            </td>
+            <td>{x.principal || '-'}</td>
+            <td>
+              {x.tools.length ? (
+                chips(x.tools, 'neutral', true)
+              ) : (
+                <span class="mono">{x.entries.map((e) => String(e.data?.type ?? e.kind)).join(', ')}</span>
+              )}
+            </td>
+            <td>{x.policies.length ? chips(x.policies, 'neutral') : <span class="meta">-</span>}</td>
+            <td>
+              <StatusBadge status={x.lastResult} />
+            </td>
+          </tr>
+        ))}
+      </DataTable>
+    </ProjectFrame>
   );
 }
 
@@ -653,7 +1155,7 @@ const STATUS_TONE: Record<FlowStatus, 'ok' | 'warn' | 'neutral'> = {
 
 const listOr = (xs: string[], none: string) => (xs.length ? xs.join(', ') : none);
 
-/** One stage card: title, status as text, what Legacy Bridge did there, the real artifact and where it is handled. */
+/** One stage: numbered step, status as text, what Legacy Bridge did there, the real artifact and where it is handled. */
 function StageCard(props: {
   n: number;
   stage: FlowStage;
@@ -671,21 +1173,31 @@ function StageCard(props: {
       data-status={stage.status}
       data-title={props.title}
     >
-      <h2>
-        <span class="flow-step">Step {props.n} of 8</span>
-        {props.title}
-      </h2>
-      <p class="flow-status">
-        Status:{' '}
-        <span class={`ui-badge ui-badge-${STATUS_TONE[stage.status]}`} data-flow-status>
-          {STATUS_TEXT[stage.status]}
-        </span>
-      </p>
-      <p class="flow-did">{props.did}</p>
-      {props.children}
-      <p>
-        <a href={props.link.href}>{props.link.label}</a>
-      </p>
+      <span class="flow-num" aria-hidden="true">
+        <span class="flow-num-text">{props.n}</span>
+      </span>
+      <div class="flow-body">
+        <div class="flow-top">
+          <h2>
+            <span class="flow-step">Step {props.n} of 8</span>
+            {props.title}
+          </h2>
+          <p class="flow-status">
+            <span class="visually-hidden">Status: </span>
+            <span class={`ui-badge ui-badge-${STATUS_TONE[stage.status]}`} data-flow-status>
+              {STATUS_TEXT[stage.status]}
+            </span>
+          </p>
+        </div>
+        <p class="flow-did">{props.did}</p>
+        {props.children}
+        <p class="flow-link">
+          <a href={props.link.href}>
+            {props.link.label}
+            <Icon name="arrow-right" />
+          </a>
+        </p>
+      </div>
     </li>
   );
 }
@@ -699,28 +1211,48 @@ export function FlowPage(props: { user: DemoUser; csrf: string; flow: FlowState;
   const base = `/projects/${id}`;
   const isAuditor = props.user.roles.includes('auditor');
   const call = f.firstCall.call;
+  const sw = f.firstCall.sw;
   return (
-    <Layout
-      title={`Build flow · ${f.project.name}`}
+    <ProjectFrame
       user={props.user}
       csrf={props.csrf}
-      brand={BRAND}
+      project={f.project}
+      tab="flow"
       scripts={['/assets/flow.js']}
+      description={
+        <>
+          How Legacy Bridge turned <code>{f.description.file}</code> into a guarded, audited MCP endpoint, from the
+          upload to the first audited call. Every status below is read from the project folder and its Audit log.
+        </>
+      }
+      actions={
+        <ButtonLink href={`${base}/flow`} variant="outline" size="sm">
+          Refresh
+        </ButtonLink>
+      }
     >
-      <ProjectNav id={id} current="flow" user={props.user} />
-      <h1>Build flow: {f.project.name}</h1>
-      <p>
-        How Legacy Bridge turned <code>{f.description.file}</code> into a guarded, audited MCP endpoint, from the upload
-        to the first audited call. Every status below is read from the project folder and its Audit log.
-      </p>
-      <div class="flow-head">
-        <p id="flow-done">
-          {done} of {stages.length} stages done
-        </p>
-        <p>
-          <a href={`${base}/flow`}>Refresh</a>
-        </p>
-      </div>
+      <StatGrid label="Build flow figures">
+        <StatCard
+          label="Stages done"
+          value={<span id="flow-done">{`${done} of ${stages.length} stages done`}</span>}
+          icon="workflow"
+          tone={done === stages.length ? 'ok' : 'neutral'}
+        />
+        <StatCard
+          label="time-to-MCP"
+          value={sw.seconds !== undefined ? `${sw.seconds.toFixed(1)} s` : sw.droppedAt ? 'running' : '-'}
+          hint="from upload to the first audited call"
+          icon="clock"
+          tone={sw.seconds !== undefined ? 'ok' : 'neutral'}
+        />
+        <StatCard
+          label="Endpoint"
+          value={f.endpoint.running ? 'running' : 'stopped'}
+          hint={f.endpoint.writesKilled ? 'all writes blocked' : 'writes wait for a second person'}
+          icon="server"
+          tone={f.endpoint.running ? 'ok' : 'neutral'}
+        />
+      </StatGrid>
       <p id="flow-live" class="visually-hidden" role="status" aria-live="polite"></p>
       <ol
         class="flow"
@@ -943,7 +1475,7 @@ export function FlowPage(props: { user: DemoUser; csrf: string; flow: FlowState;
           </dl>
         </StageCard>
       </ol>
-    </Layout>
+    </ProjectFrame>
   );
 }
 
@@ -1060,6 +1592,16 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
     status: Status = 200,
   ) => {
     const env = envFor(c, p.id);
+    const issued = readChain(AuditLog.open(store.bookDir(p.id), { readOnly: true }))
+      .flatMap((l) => (l.entry?.kind === 'event' && l.entry.data?.type === 'token-issued' ? [l.entry] : []))
+      .map((e): IssuedToken => ({
+        at: e.ts,
+        label: str(e.data?.label),
+        principal: str(e.data?.for),
+        groups: Array.isArray(e.data?.groups) ? e.data.groups.map(str) : [],
+        by: str(e.data?.by),
+      }))
+      .reverse();
     return d.page(
       c,
       <HostPage
@@ -1071,6 +1613,7 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
         sw={sw(p.id, store.readIr(p.id))}
         writesKilled={env.killSwitch.state().writesKilled}
         pending={env.approvals.list((a) => a.status === 'pending' && !env.approvals.isExpired(a))}
+        issued={issued}
         {...extra}
       />,
       status,

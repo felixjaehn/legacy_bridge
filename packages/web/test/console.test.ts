@@ -522,7 +522,7 @@ describe('console: build flow (hosted-console Req 8)', () => {
       '/projects/inforecord#ops-heading',
     ])
       expect(html).toContain(`href="${href}"`);
-    expect(html).toContain('aria-current="page"><strong>Build flow</strong>');
+    expect(html).toMatch(/<a class="ui-tab" href="\/projects\/inforecord\/flow" aria-current="page">/);
     // Without ?from=upload nothing animates.
     expect((await getPage(app, bob, '/projects/inforecord/flow')).html).toContain('data-animate="no"');
 

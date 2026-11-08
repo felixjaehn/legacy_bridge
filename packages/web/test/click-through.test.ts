@@ -14,6 +14,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import '@legacy-bridge/adapters';
 import { createSapMock } from '@legacy-bridge/sap-mock';
 import { HostRegistry } from '@legacy-bridge/runtime';
+import { all, checkHtml, parseHtml, textContent } from '@legacy-bridge/ui-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeIban } from '../../pii-guard/test/fixtures.ts';
 import {
@@ -359,6 +360,60 @@ describe('HTTP click-through of the demo surfaces (FEAT-005)', () => {
         expect(v.html, `${v.path} shows ${value}`).not.toContain(value);
         if (value.startsWith('XX')) expect(compact(v.html), `${v.path} shows ${value}`).not.toContain(value);
       }
+  });
+
+  it.each(USERS)('every page %s sees renders in the app shell with exactly one current sidebar item', (user) => {
+    for (const v of visits.get(user)!.filter((x) => x.type.includes('text/html'))) {
+      const root = parseHtml(v.html);
+      const sidebar = all(root, (e) => e.tag === 'aside' && e.attrs.class === 'ui-sidebar');
+      expect(sidebar, v.path).toHaveLength(1);
+      const current = all(sidebar[0]!, (e) => e.attrs['aria-current'] === 'page');
+      expect(current.map(textContent), v.path).toHaveLength(1);
+      // The project tabs are a list of separate items, not run-together links.
+      expect(textContent(root), v.path).not.toContain('All projectsOverview');
+      for (const nav of all(root, (e) => e.tag === 'nav' && e.attrs['aria-label'] === 'Project')) {
+        const tabs = all(nav, (e) => e.tag === 'li');
+        expect(tabs.map(textContent), v.path).toEqual(
+          user === 'erin'
+            ? ['Overview', 'Build flow', 'Data map', 'Host', 'Audit']
+            : ['Overview', 'Build flow', 'Data map', 'Host'],
+        );
+        expect(nav.attrs.class, v.path).toContain('ui-tabs');
+      }
+    }
+  });
+
+  it('the sidebar offers each role its own areas', () => {
+    const items = (user: string, path: string) => {
+      const v = visits.get(user)!.find((x) => x.path === path)!;
+      const sidebar = all(parseHtml(v.html), (e) => e.tag === 'aside' && e.attrs.class === 'ui-sidebar')[0]!;
+      return all(sidebar, (e) => e.tag === 'a' && e.attrs.class === 'ui-nav-link').map((a) => a.attrs.href);
+    };
+    expect(items('alice', '/projects')).toEqual(['/projects', '/approvals', '/assistant']);
+    expect(items('bob', '/projects')).toEqual(['/projects', '/approvals', '/assistant']);
+    expect(items('erin', '/projects')).toEqual(['/projects', '/audit']);
+    // A page outside the role stays marked in the sidebar, and says why it is not allowed.
+    expect(items('alice', '/audit')).toEqual(['/projects', '/approvals', '/assistant', '/audit']);
+    expect(visits.get('alice')!.find((x) => x.path === '/audit')!.status).toBe(403);
+  });
+
+  it.each(USERS)('no page %s sees carries an inline style (the CSP forbids them)', (user) => {
+    for (const v of visits.get(user)!) {
+      expect(v.html, v.path).not.toMatch(/<[a-z][^>]*\sstyle=/i);
+      expect(v.html, v.path).not.toMatch(/<style[\s>]/i);
+    }
+  });
+
+  it('the sign-in page has no inline style and keeps the sign-in button first in the form', async () => {
+    const html = await (await world.app.request(`${BASE}/login`)).text();
+    expect(html).not.toMatch(/<[a-z][^>]*\sstyle=/i);
+    expect(html).not.toMatch(/<style[\s>]/i);
+    const form = all(parseHtml(html), (e) => e.tag === 'form' && e.attrs.action === '/login')[0]!;
+    expect(textContent(all(form, (e) => e.tag === 'button')[0]!)).toBe('Sign in');
+    expect(all(form, (e) => e.tag === 'input' && e.attrs.name === 'user').map((e) => e.attrs.value)).toEqual([
+      ...USERS,
+    ]);
+    expect(checkHtml(html)).toEqual([]);
   });
 
   it('the crawl covers the demo scenes', () => {
