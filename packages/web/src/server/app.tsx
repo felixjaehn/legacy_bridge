@@ -14,6 +14,7 @@ import {
   buildCases,
   caseSources,
   chainStatus,
+  lastAnchor,
   matches,
   parseFilter,
   readChain,
@@ -25,6 +26,7 @@ import { correctionsFromForm, decideApproval, type DecisionResult } from './deci
 import { ApprovalPage, ListPage, LoginPage, NotFoundPage, ShellContext, type ShellInfo } from './pages.tsx';
 import { SessionStore, sessionCookieName, sameOrigin, tokensEqual, type Session } from './sessions.ts';
 import { UserDirectory, type DemoUser } from './users.ts';
+import { LandingPage } from './landing.tsx';
 import { renderPdf } from './pdf.ts';
 import { approvalLookup, closedReason, mayReveal, protectCorrections, revealValue } from './sensitive.ts';
 import { approvalView } from './view.ts';
@@ -157,7 +159,12 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   // Browsers ask for a favicon on every page; answer "no icon" instead of a 404 in the console.
   app.get('/favicon.ico', (c) => c.body(null, 204));
 
-  app.get('/', (c) => c.redirect(o.console ? '/projects' : '/approvals', 303));
+  // Signed-in people go straight to their work; visitors see the public landing page.
+  app.get('/', (c) =>
+    signedIn(c)
+      ? c.redirect(o.console ? '/projects' : '/approvals', 303)
+      : page(c, <LandingPage console={!!o.console} />),
+  );
 
   app.get('/login', (c) => {
     const next = safeNext(c.req.query('next'));
@@ -291,18 +298,19 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   };
 
   const query = (c: Context) => parseFilter(c.req.query());
+  const filterOptions = (cases: ReturnType<typeof snapshot>['cases']) => ({
+    person: [...new Set(cases.flatMap((x) => x.people))].sort(),
+    system: [...new Set(cases.flatMap((x) => x.systems))].sort(),
+    tool: [...new Set(cases.flatMap((x) => x.tools))].sort(),
+    policy: [...new Set(cases.flatMap((x) => x.policies))].sort(),
+  });
 
   app.get('/audit', (c) => {
     const s = auditor(c);
     if ('denied' in s) return s.denied;
-    const { status, cases } = snapshot();
+    const { lines, status, cases } = snapshot();
     const filter = query(c);
-    const options = {
-      person: [...new Set(cases.flatMap((x) => x.people))].sort(),
-      system: [...new Set(cases.flatMap((x) => x.systems))].sort(),
-      tool: [...new Set(cases.flatMap((x) => x.tools))].sort(),
-      policy: [...new Set(cases.flatMap((x) => x.policies))].sort(),
-    };
+    const options = filterOptions(cases);
     return page(
       c,
       <AuditHomePage
@@ -310,7 +318,10 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
         csrf={s.session.csrf}
         status={status}
         cases={cases.filter((x) => matches(x, filter))}
+        all={cases}
         total={cases.length}
+        lines={lines.length}
+        anchor={lastAnchor(book)}
         filter={filter}
         options={options}
       />,
@@ -321,7 +332,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
     const s = auditor(c);
     if ('denied' in s) return s.denied;
     const doc = query(c).doc;
-    const { status, cases } = snapshot();
+    const { lines, status, cases } = snapshot();
     const found = doc ? cases.filter((x) => x.documentNumbers.includes(doc)) : [];
     if (found.length === 1) return c.redirect(`/audit/case/${encodeURIComponent(found[0]!.correlationId)}#source`, 303);
     const message = !doc
@@ -336,10 +347,14 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
         csrf={s.session.csrf}
         status={status}
         cases={found}
+        all={cases}
         total={cases.length}
+        lines={lines.length}
+        anchor={lastAnchor(book)}
         filter={doc ? { doc } : {}}
-        options={{ person: [], system: [], tool: [], policy: [] }}
+        options={filterOptions(cases)}
         message={message}
+        missing={!!doc && !found.length}
       />,
       found.length || !doc ? 200 : 404,
     );

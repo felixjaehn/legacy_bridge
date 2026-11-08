@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import type { AuditLog, Entry, VerifyResult } from '@legacy-bridge/audit-log';
+import type { Anchor, AuditLog, Entry, VerifyResult } from '@legacy-bridge/audit-log';
 import type { Approval, ApprovalStore } from '@legacy-bridge/gatekeeper';
 
 /** One line of the chain file. Lines that are not JSON keep their raw text so the auditor can see the damage. */
@@ -114,6 +114,41 @@ export function buildCases(lines: ChainLine[], status: ChainStatus): AuditCase[]
       entries,
     };
   });
+}
+
+/** Status word of a case as the auditor reads it. Always printed next to its colour. */
+export type CaseStatus = 'allowed' | 'approved' | 'rejected' | 'denied' | 'failed' | 'expired' | 'pending';
+
+/**
+ * allowed = ran without an approval (a read); approved = ran after a second person approved it; rejected = a person
+ * said no; denied = the Gatekeeper refused it; failed = the target system answered with an error; expired = nobody
+ * decided in time; pending = intent recorded, no final outcome yet.
+ */
+export function caseStatus(c: Pick<AuditCase, 'entries'>): CaseStatus {
+  const approval = c.entries.filter((e) => e.approval).at(-1)?.approval?.status;
+  const outcome = c.entries.filter((e) => e.kind === 'outcome').at(-1)?.result?.status;
+  if (outcome === 'ok') return approval === 'approved' ? 'approved' : 'allowed';
+  if (outcome === 'error') return 'failed';
+  if (approval === 'rejected') return 'rejected';
+  if (outcome === 'blocked') return 'denied';
+  if (approval === 'expired') return 'expired';
+  return 'pending';
+}
+
+export const isRevealEvent = (e: Pick<Entry, 'kind' | 'data'>) =>
+  e.kind === 'event' && (e.data?.type === 'pii-revealed' || e.data?.type === 'pii-reveal-denied');
+
+/** The newest daily anchor (date, entry, key id), read tolerantly; `verify()` checks that it matches the chain. */
+export function lastAnchor(book: Pick<AuditLog, 'anchorsFile'>): Anchor | undefined {
+  if (!existsSync(book.anchorsFile)) return undefined;
+  const last = readFileSync(book.anchorsFile, 'utf8').split('\n').filter(Boolean).at(-1);
+  if (!last) return undefined;
+  try {
+    const a = JSON.parse(last) as Anchor;
+    return a && typeof a.date === 'string' && typeof a.seq === 'number' ? a : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface AuditFilter {

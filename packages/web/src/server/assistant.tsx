@@ -18,7 +18,22 @@ import {
 } from '@legacy-bridge/generator';
 import { CLASSIFICATIONS, BridgeIRSchema, type Classification, type BridgeIR } from '@legacy-bridge/ir';
 import { timeToMcp } from '@legacy-bridge/runtime';
-import { Badge, Button, Table } from '@legacy-bridge/ui-kit';
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  Callout,
+  Card,
+  CardBody,
+  CardHeader,
+  DataTable,
+  EmptyState,
+  Icon,
+  PageHeader,
+  StatCard,
+  StatGrid,
+  StatusBadge,
+} from '@legacy-bridge/ui-kit';
 import type { Context, Hono } from 'hono';
 import type { JSX } from 'hono/jsx/jsx-runtime';
 import { Layout } from './pages.tsx';
@@ -76,20 +91,23 @@ export function listSystems(root: string): BridgeIR[] {
 
 const tone = (c: Classification) => (c === 'read' ? 'ok' : c === 'write' ? 'warn' : 'bad');
 
+/** Error (announced) and success notice of an assistant page. */
 export function Message(props: { error?: string | undefined; notice?: string | undefined }) {
   return (
     <>
       {props.error ? (
-        <p class="error" role="alert">
-          {props.error}
-        </p>
+        <Callout tone="bad" title="Not done">
+          <p>{props.error}</p>
+        </Callout>
       ) : (
         ''
       )}
       {props.notice ? (
-        <p class="notice" role="status">
-          {props.notice}
-        </p>
+        <div role="status">
+          <Callout tone="ok" title="Done">
+            <p>{props.notice}</p>
+          </Callout>
+        </div>
       ) : (
         ''
       )}
@@ -99,16 +117,17 @@ export function Message(props: { error?: string | undefined; notice?: string | u
 
 export function StopwatchView(props: { sw: Stopwatch; startHint?: string }) {
   const { sw } = props;
+  const icon = <Icon name="clock" />;
   if (sw.seconds !== undefined)
     return (
       <p id="stopwatch">
-        ⏱ time-to-MCP: <strong>{sw.seconds.toFixed(1)} s</strong> (first audited call: {sw.firstTool ?? 'unknown'})
+        {icon} time-to-MCP: <strong>{sw.seconds.toFixed(1)} s</strong> (first audited call: {sw.firstTool ?? 'unknown'})
       </p>
     );
   if (sw.droppedAt)
     return (
       <p id="stopwatch">
-        ⏱ Stopwatch running since {sw.droppedAt} (UTC). It stops at the first audited tool call;{' '}
+        {icon} Stopwatch running since {sw.droppedAt} (UTC). It stops at the first audited tool call;{' '}
         {props.startHint ?? (
           <>
             start the server with <code>bridge serve</code>.
@@ -116,8 +135,14 @@ export function StopwatchView(props: { sw: Stopwatch; startHint?: string }) {
         )}
       </p>
     );
-  return <p id="stopwatch">⏱ No generate event recorded for this description yet.</p>;
+  return <p id="stopwatch">{icon} No generate event recorded for this description yet.</p>;
 }
+
+const stopwatchText = (sw: Stopwatch) =>
+  sw.seconds !== undefined ? `${sw.seconds.toFixed(1)} s` : sw.droppedAt ? 'running' : '-';
+
+const KIND_LABEL: Record<string, string> = { odata: 'OData', soap: 'SOAP', rfc: 'RFC', copybook: 'Copybook' };
+const kindLabel = (k: string) => KIND_LABEL[k] ?? k;
 
 export function AssistantHomePage(props: {
   user: DemoUser;
@@ -127,39 +152,122 @@ export function AssistantHomePage(props: {
 }) {
   return (
     <Layout title="Generator assistant" user={props.user} csrf={props.csrf}>
-      <h1>Generator assistant</h1>
+      <PageHeader
+        eyebrow={
+          <Badge tone="accent" icon="sparkles">
+            Generator
+          </Badge>
+        }
+        title="Generator assistant"
+        description="Drop a legacy interface description, check what the generator understood and confirm how each operation is classified."
+      />
       <Message error={props.error} />
-      <form method="post" action="/assistant/generate" enctype="multipart/form-data">
-        <input type="hidden" name="csrf" value={props.csrf} />
-        <div class="ui-field">
-          <label for="description">Legacy description (OData $metadata, WSDL, RFC signature, COBOL copybook)</label>
-          <input id="description" type="file" name="description" required />
+      <div class="split">
+        <Card labelledBy="assistant-upload-heading">
+          <CardHeader
+            title="Drop a description"
+            titleId="assistant-upload-heading"
+            description="The file is treated as data: it is parsed, never run."
+          />
+          <CardBody>
+            <form method="post" action="/assistant/generate" enctype="multipart/form-data">
+              <input type="hidden" name="csrf" value={props.csrf} />
+              <div class="ui-field dropzone">
+                <label for="description">
+                  Legacy description (OData $metadata, WSDL, RFC signature, COBOL copybook)
+                </label>
+                <span class="dropzone-icon" aria-hidden="true">
+                  <Icon name="upload" size={20} />
+                </span>
+                <input
+                  id="description"
+                  type="file"
+                  name="description"
+                  required
+                  accept={ASSISTANT_EXTENSIONS.join(',')}
+                  aria-describedby="assistant-description-hint"
+                />
+                <p class="hint" id="assistant-description-hint">
+                  Choose a file or drop it on the field: {ASSISTANT_EXTENSIONS.join(', ')}.
+                </p>
+              </div>
+              <div class="ui-actions">
+                <Button variant="primary" icon="sparkles">
+                  Generate
+                </Button>
+              </div>
+            </form>
+          </CardBody>
+        </Card>
+        <div class="split-side">
+          <Callout tone="info" title="What happens next">
+            <p>
+              The file is stored in <code>legacy/</code> and turned into <code>generated/&lt;system&gt;/</code>. Every
+              operation stays <strong>critical</strong> until a person confirms its classification.
+            </p>
+          </Callout>
         </div>
-        <div class="ui-actions">
-          <Button>Generate</Button>
-        </div>
-      </form>
-      <p class="notice">
-        The file is stored in <code>legacy/</code> and turned into <code>generated/&lt;system&gt;/</code>. Every
-        operation stays <strong>critical</strong> until a person confirms its classification.
-      </p>
-      {props.systems.length ? (
-        <Table caption="Generated systems" columns={['System', 'Kind', 'Operations', 'Unconfirmed', 'time-to-MCP']}>
-          {props.systems.map(({ ir, sw, unconfirmed }) => (
-            <tr>
-              <td>
-                <a href={`/assistant/${ir.system.id}`}>{ir.system.name}</a>
-              </td>
-              <td>{ir.system.kind}</td>
-              <td>{ir.operations.length}</td>
-              <td>{unconfirmed ? <Badge tone="bad">{unconfirmed}</Badge> : <Badge tone="ok">0</Badge>}</td>
-              <td>{sw.seconds !== undefined ? `${sw.seconds.toFixed(1)} s` : sw.droppedAt ? 'running' : '-'}</td>
-            </tr>
-          ))}
-        </Table>
-      ) : (
-        <p>No generated systems yet.</p>
-      )}
+      </div>
+      <DataTable
+        title="Generated systems"
+        caption="Generated systems"
+        description="Newest description per system. Open one to review and confirm its operations."
+        columns={[
+          'System',
+          'Kind',
+          { label: 'Operations', align: 'end' },
+          'Unconfirmed',
+          'time-to-MCP',
+          { label: 'Actions', hidden: true, align: 'end' },
+        ]}
+        {...(props.systems.length
+          ? {}
+          : {
+              empty: (
+                <EmptyState
+                  icon="upload"
+                  title="No generated systems yet."
+                  text="Drop a description above. The generator writes typed tools, contract tests and a README."
+                />
+              ),
+            })}
+      >
+        {props.systems.map(({ ir, sw, unconfirmed }) => (
+          <tr>
+            <td>
+              <span class="cell-main">{ir.system.name}</span>
+              <span class="cell-sub">
+                <code>{ir.system.id}</code>
+              </span>
+            </td>
+            <td>
+              <Badge tone="neutral">{kindLabel(ir.system.kind)}</Badge>
+            </td>
+            <td class="ui-align-end">{ir.operations.length}</td>
+            <td>
+              {unconfirmed ? (
+                <Badge tone="warn" icon="alert-triangle">
+                  {unconfirmed} unconfirmed
+                </Badge>
+              ) : (
+                <StatusBadge status="confirmed" />
+              )}
+            </td>
+            <td>{stopwatchText(sw)}</td>
+            <td class="ui-align-end">
+              <ButtonLink
+                href={`/assistant/${ir.system.id}`}
+                variant="outline"
+                size="sm"
+                iconRight="chevron-right"
+                label={`Review ${ir.system.name}`}
+              >
+                Review
+              </ButtonLink>
+            </td>
+          </tr>
+        ))}
+      </DataTable>
     </Layout>
   );
 }
@@ -172,64 +280,62 @@ export function OperationRow(props: { r: ReviewRow; action: string; csrf: string
   return (
     <tr>
       <td>
-        <strong>{r.op.toolName}</strong>
-        <br />
-        <small>{r.op.id}</small>
-        {r.op.description ? <p>{r.op.description}</p> : ''}
+        <span class="cell-main">
+          <code>{r.op.toolName}</code>
+        </span>
+        <span class="cell-sub">{r.op.id}</span>
+        {r.op.description ? <p class="cell-text">{r.op.description}</p> : ''}
       </td>
       <td>
         <Badge tone={tone(r.effective)}>{r.effective}</Badge>
-        <br />
-        <small>
+        <span class="cell-sub">
           {r.op.classificationSource === 'unknown' ? 'unconfirmed: treated as critical' : r.op.classificationSource}
-        </small>
+        </span>
       </td>
       <td>
         {p ? (
           <>
-            {p.classification ?? '-'}
-            {p.toolName && p.toolName !== r.op.toolName ? ` as ${p.toolName}` : ''}
-            {p.rationale ? (
-              <p>
-                <small>Agent rationale (untrusted text): {p.rationale}</small>
-              </p>
-            ) : (
-              ''
-            )}
+            <span class="cell-main">
+              {p.classification ?? '-'}
+              {p.toolName && p.toolName !== r.op.toolName ? ` as ${p.toolName}` : ''}
+            </span>
+            {p.rationale ? <span class="cell-sub">Agent rationale (untrusted text): {p.rationale}</span> : ''}
           </>
         ) : (
-          'no proposal'
+          <span class="cell-sub">no proposal</span>
         )}
       </td>
       <td>
         {r.confirmation ? (
-          <p>
+          <p class="cell-sub">
             Confirmed by <strong>{r.confirmation.confirmedBy}</strong> at {r.confirmation.confirmedAt}
           </p>
         ) : (
           ''
         )}
         {props.canConfirm === false ? (
-          <p>Only approvers can confirm.</p>
+          <p class="cell-sub">Only approvers can confirm.</p>
         ) : (
-          <form method="post" action={props.action}>
+          <form method="post" action={props.action} class="inline-form">
             <input type="hidden" name="csrf" value={props.csrf} />
             <input type="hidden" name="id" value={r.op.id} />
-            <label for={`${fid}-class`}>Classification</label>{' '}
-            <select id={`${fid}-class`} name="classification" required>
-              <option value="">Choose</option>
-              {CLASSIFICATIONS.map((c) => (
-                <option value={c}>{c}</option>
-              ))}
-            </select>{' '}
+            <span class="inline-field">
+              <label for={`${fid}-class`}>Classification</label>
+              <select id={`${fid}-class`} name="classification" required>
+                <option value="">Choose</option>
+                {CLASSIFICATIONS.map((c) => (
+                  <option value={c}>{c}</option>
+                ))}
+              </select>
+            </span>
             {p?.toolName || p?.title || p?.description ? (
-              <label>
+              <label class="inline-check">
                 <input type="checkbox" name="naming" value="yes" /> accept proposed naming
               </label>
             ) : (
               ''
-            )}{' '}
-            <Button>Confirm</Button>
+            )}
+            <Button size="sm">Confirm</Button>
           </form>
         )}
       </td>
@@ -276,44 +382,101 @@ export function AssistantSystemPage(props: {
   notice?: string;
 }) {
   const { ir } = props;
+  const count = (c: Classification) => props.rows.filter((r) => r.effective === c).length;
+  const unconfirmed = ir.operations.filter((o) => o.classificationSource === 'unknown').length;
   return (
-    <Layout title={`Assistant · ${ir.system.name}`} user={props.user} csrf={props.csrf}>
+    <Layout
+      title={`Assistant · ${ir.system.name}`}
+      user={props.user}
+      csrf={props.csrf}
+      breadcrumbs={[{ label: 'Generator assistant', href: '/assistant' }, { label: ir.system.name }]}
+    >
       {props.sw.seconds === undefined && props.sw.droppedAt ? <meta http-equiv="refresh" content="10" /> : ''}
-      <p>
-        <a href="/assistant">← all systems</a>
-      </p>
-      <h1>{ir.system.name}</h1>
+      <PageHeader
+        eyebrow={<Badge tone="neutral">{kindLabel(ir.system.kind)}</Badge>}
+        title={ir.system.name}
+        description={
+          <>
+            Generated from <code>{ir.system.sourceFile ?? ir.system.id}</code>. Confirm each operation; until then it is
+            treated as critical.
+          </>
+        }
+        actions={
+          <ButtonLink href="/assistant" variant="ghost" size="sm">
+            All systems
+          </ButtonLink>
+        }
+      />
       <Message error={props.error} notice={props.notice} />
-      <StopwatchView sw={props.sw} />
-      <IrSummary ir={ir} rows={props.rows} />
       {!props.hasProposal ? (
-        <p class="notice">No proposal from the Interface Analyst yet. You can still confirm each operation yourself.</p>
+        <Callout tone="info" title="No proposal yet">
+          <p>No proposal from the Interface Analyst yet. You can still confirm each operation yourself.</p>
+        </Callout>
       ) : (
         ''
       )}
       {props.stale ? (
-        <p class="error" role="alert">
-          The proposal was made for an older description. Its suggestions are not offered; ask the Interface Analyst
-          again.
-        </p>
+        <Callout tone="bad" title="Proposal is out of date">
+          <p>
+            The proposal was made for an older description. Its suggestions are not offered; ask the Interface Analyst
+            again.
+          </p>
+        </Callout>
       ) : (
         ''
       )}
       {props.unknownIds.length ? (
-        <p class="error" role="alert">
-          The proposal names operations that do not exist: {props.unknownIds.join(', ')}
-        </p>
+        <Callout tone="bad" title="Unknown operations in the proposal">
+          <p>The proposal names operations that do not exist: {props.unknownIds.join(', ')}</p>
+        </Callout>
       ) : (
         ''
       )}
-      <Table
+      <StatGrid label="System figures">
+        <StatCard
+          label="Operations"
+          value={String(ir.operations.length)}
+          hint={`${count('read')} read, ${count('write')} write, ${count('critical')} critical`}
+          icon="list-checks"
+        />
+        <StatCard
+          label="Unconfirmed operations"
+          value={String(unconfirmed)}
+          hint={unconfirmed ? 'treated as critical until confirmed' : 'every classification confirmed'}
+          icon="shield-check"
+          tone={unconfirmed ? 'warn' : 'ok'}
+        />
+        <StatCard
+          label="time-to-MCP"
+          value={stopwatchText(props.sw)}
+          hint="from the drop to the first audited call"
+          icon="clock"
+          tone={props.sw.seconds !== undefined ? 'ok' : 'neutral'}
+        />
+      </StatGrid>
+      <div class="stopwatch-line">
+        <StopwatchView sw={props.sw} />
+      </div>
+      <section class="ui-card ir-card" aria-labelledby="ir-heading">
+        <CardHeader
+          title="Bridge IR"
+          titleId="ir-heading"
+          description="What the generator understood from the description."
+        />
+        <CardBody>
+          <IrSummary ir={ir} rows={props.rows} />
+        </CardBody>
+      </section>
+      <DataTable
+        title="Operations"
         caption="Operations and their classification"
+        description="Read passes the Gatekeeper; write and critical wait for a second person. Confirm what the agent proposed or set it yourself."
         columns={['Tool', 'Effective', 'Agent proposal', 'Your decision']}
       >
         {props.rows.map((r) => (
           <OperationRow r={r} action={`/assistant/${ir.system.id}/confirm`} csrf={props.csrf} />
         ))}
-      </Table>
+      </DataTable>
     </Layout>
   );
 }

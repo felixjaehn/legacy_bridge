@@ -401,6 +401,9 @@ describe('HTTP click-through of the demo surfaces (FEAT-005)', () => {
     for (const v of visits.get(user)!) {
       expect(v.html, v.path).not.toMatch(/<[a-z][^>]*\sstyle=/i);
       expect(v.html, v.path).not.toMatch(/<style[\s>]/i);
+      // Nothing is loaded or linked from another origin, and no image comes from anywhere but our own.
+      expect(v.html, v.path).not.toMatch(/\s(href|src|action|srcset|poster)="(https?:)?\/\//i);
+      expect(v.html, v.path).not.toMatch(/<img\s[^>]*src="(?!\/)/i);
     }
   });
 

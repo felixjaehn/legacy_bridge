@@ -88,10 +88,22 @@ describe('auditor view – timeline, chain light, filters (task 12)', () => {
     expect(home.html).toContain('data-case-count="3"');
     const page = await getPage(s.app, s.erin, `/audit/case/${s.caseA}`);
     expect(page.status).toBe(200);
-    const kinds = all(parseHtml(page.html), (e) => e.tag === 'tr' && !!e.attrs['data-kind']).map(
-      (e) => e.attrs['data-kind'],
-    );
-    expect(kinds).toEqual(['intent', 'approval', 'outcome', 'approval', 'intent', 'approval', 'outcome']);
+    const steps = all(parseHtml(page.html), (e) => e.tag === 'li' && !!e.attrs['data-kind']);
+    expect(steps.map((e) => e.attrs['data-kind'])).toEqual([
+      'intent',
+      'approval',
+      'outcome',
+      'approval',
+      'intent',
+      'approval',
+      'outcome',
+    ]);
+    // Every timeline step links to its line in the chain file and names the hash prefix.
+    for (const li of steps) {
+      const link = all(li, (e) => e.tag === 'a' && /^\/audit\/line\/\d+$/.test(e.attrs.href ?? ''));
+      expect(link, textContent(li)).toHaveLength(1);
+      expect(textContent(link[0]!)).toMatch(/^#\d+ · line \d+ · [0-9a-f]{12}$/);
+    }
     expect(page.html).toContain('data-document="REC-1"');
     expect(page.html).toMatch(/approved by bob/);
     // The agent's words only as labelled untrusted data.
@@ -140,6 +152,53 @@ describe('auditor view – timeline, chain light, filters (task 12)', () => {
     ).json()) as { cases: Array<{ correlationId: string; sources: Array<{ source: { id: string } }> }> };
     expect(api.cases[0]!.correlationId).toBe(s.caseA);
     expect(api.cases[0]!.sources[0]!.source.id).toBe('mail-0123456789abcdef');
+  });
+});
+
+describe('auditor view – clean audit home (UI redesign)', () => {
+  it('prints the chain integrity as a word, shows totals and keeps the export URLs', async () => {
+    const s = await auditSetup();
+    const home = await getPage(s.app, s.erin, '/audit');
+    const root = parseHtml(home.html);
+    const chain = all(root, (e) => e.tag === 'section' && e.attrs['data-chain-light'] === 'green')[0]!;
+    expect(textContent(chain)).toContain('Chain intact');
+    expect(textContent(chain)).toContain('bridge verify');
+    expect(textContent(chain)).toContain('Last entry (UTC)');
+    const stats = all(root, (e) => (e.attrs.class ?? '').split(' ').includes('ui-stat')).map(textContent);
+    expect(stats).toEqual([
+      expect.stringMatching(/^Cases\s*3/),
+      expect.stringMatching(/^Writes approved\s*1/),
+      expect.stringMatching(/^Rejected or refused\s*2/),
+      expect.stringMatching(/^Reveals\s*0/),
+    ]);
+    const exports = all(root, (e) => e.tag === 'a' && !!e.attrs['data-export']).map((e) => e.attrs.href);
+    expect(exports).toEqual(['/audit/export.csv', '/audit/export.pdf']);
+    const filtered = parseHtml((await getPage(s.app, s.erin, '/audit?person=bob')).html);
+    expect(all(filtered, (e) => e.tag === 'a' && !!e.attrs['data-export']).map((e) => e.attrs.href)).toEqual([
+      '/audit/export.csv?person=bob',
+      '/audit/export.pdf?person=bob',
+    ]);
+    // One row per case with a status word, and an Open link to the case page.
+    const rows = all(root, (e) => e.tag === 'tr' && !!e.attrs['data-case']);
+    const status = (id: string) =>
+      all(
+        rows.find((r) => r.attrs['data-case'] === id)!,
+        (e) => !!e.attrs['data-status'],
+      )[0]!.attrs['data-status'];
+    expect(status(s.caseA)).toBe('approved');
+    expect(status(s.caseC)).toBe('denied');
+    expect(rows.map((r) => all(r, (e) => e.tag === 'a')[0]!.attrs.href)).toEqual(
+      rows.map((r) => `/audit/case/${r.attrs['data-case']}`),
+    );
+  });
+
+  it('shows an empty state when the chain has no entries', async () => {
+    const s = setup();
+    const erin = await login(s.app, 'erin');
+    const home = await getPage(s.app, erin, '/audit');
+    expect(home.status).toBe(200);
+    expect(home.html).toContain('No entries yet');
+    expect(checkHtml(home.html)).toEqual([]);
   });
 });
 
@@ -227,6 +286,12 @@ describe('auditor view – tampering (task 12)', () => {
 
     const home = await getPage(s.app, s.erin, '/audit');
     expect(home.html).toContain('data-chain-light="red"');
+    // The alarm comes first on the page, names the line and is announced.
+    const alarm = all(parseHtml(home.html), (e) => e.attrs.id === 'chain-alarm')[0]!;
+    expect(alarm.attrs.role).toBe('alert');
+    expect(textContent(alarm)).toContain(`Chain broken at line ${target + 1}`);
+    expect(textContent(alarm)).toContain('hash does not match entry content (modified)');
+    expect(home.html.indexOf('id="chain-alarm"')).toBeLessThan(home.html.indexOf('<h1'));
     const link = all(parseHtml(home.html), (e) => e.tag === 'a' && e.attrs['data-jump'] === 'first-broken')[0]!;
     expect(link.attrs.href).toBe(`/audit/line/${target + 1}`);
     expect(textContent(link)).toBe(`Jump to the first broken entry (line ${target + 1})`);
@@ -236,10 +301,13 @@ describe('auditor view – tampering (task 12)', () => {
     expect(line.html).toContain('data-first-broken=""');
     expect(line.html).toContain('hash does not match entry content (modified)');
     expect(line.html).toContain('&quot;approver&quot;:&quot;eve&quot;');
+    expect(line.html).toContain('Previous hash');
+    const after = await getPage(s.app, s.erin, `/audit/line/${target + 2}`);
+    expect(after.html).toContain('After the chain break');
 
     const kase = await getPage(s.app, s.erin, `/audit/case/${s.caseA}`);
     expect(kase.html).toContain('This case contains entries at or after the first chain break.');
-    expect(kase.html).toContain('class="after-break"');
+    expect(kase.html).toMatch(/class="[^"]*\bafter-break\b/);
 
     const chain = (await (
       await s.app.request(`${BASE}/api/audit/chain`, { headers: { cookie: s.erin.cookie } })
@@ -269,6 +337,7 @@ describe('auditor view – accessibility (task 12)', () => {
       `/audit/case/${s.caseA}`,
       `/audit/case/${s.caseC}`,
       '/audit/line/1',
+      '/audit/line/2',
       '/audit/search?doc=NOPE',
     ];
     for (const p of pages) expect(checkHtml((await getPage(s.app, s.erin, p)).html), p).toEqual([]);
