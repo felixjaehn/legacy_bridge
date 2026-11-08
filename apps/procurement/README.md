@@ -7,6 +7,8 @@ approval by a different person → BAPI_TRANSACTION_COMMIT. Built on Legacy Brid
 its public package APIs. Runs against the SAP mock (`mocks/sap-mock`), a local mock for SAP systems. Not affiliated with
 SAP SE. All suppliers, materials and prices are invented.
 
+A plain-English guide to both apps (who decides what, the rules, how to try it) is in [docs/apps.md](../../docs/apps.md).
+
 ## Run the demo
 
 ```sh

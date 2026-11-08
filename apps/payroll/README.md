@@ -7,6 +7,8 @@ batch-input file of a COBOL payroll master, and only after a different person ap
 `legacy/payroll-change.cpy`) and `generated/payee-check` (SOAP `legacy/payee-check.wsdl`), Gatekeeper, Audit log,
 PII Guard) and only its public package APIs. All employees, salaries, IBANs and banks are invented.
 
+A plain-English guide to both apps (who decides what, the rules, how to try it) is in [docs/apps.md](../../docs/apps.md).
+
 Names, IBANs and salaries reach the model only as PII Guard placeholders such as `[[IBAN_20c2]]` or
 `[[SALARY_7f3a]]`. This is pseudonymisation, not anonymisation: the placeholders stand for real values that the
 Gatekeeper resolves right before the approved write.

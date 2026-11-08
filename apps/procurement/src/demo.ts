@@ -125,6 +125,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   console.error(
     '  · "Propose 12.90 EUR per 100 PC for info record 5300000123 in org 1010 / plant 1010 from 2026-12-01."',
   );
-  console.error('  · "Order 1000 PC RM-1000 from supplier 17300001 for plant 1010 (org 1010), delivery in two weeks."');
-  console.error('  Then approve as bob on the approval screen and ask the agent to apply or commit it.');
+  console.error(
+    '  · Automatic (115.00 EUR, policy procurement-auto-approve-small-orders): "Order 1000 PC RM-1000 from supplier 17300001 for plant 1010 (org 1010), delivery in two weeks."',
+  );
+  console.error(
+    '  · Four eyes (575.00 EUR): "Order 5000 PC RM-1000 from supplier 17300001 for plant 1010 (org 1010), delivery in two weeks."',
+  );
+  console.error('  For the price validity and the larger order, approve as bob on the approval screen and ask the');
+  console.error('  agent to apply or commit it.');
 }

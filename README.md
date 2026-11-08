@@ -64,6 +64,8 @@ end today, with the exact commands that were run, is in [docs/mvp-status.md](doc
 - `apps/payroll` – payroll: bank details and salary changes in a COBOL copybook payroll master as batch-input
   records, new IBANs checked by a SOAP verification of payee, names, IBANs and salaries only as placeholders,
   four-eyes approval (`pnpm demo:payroll`, see [apps/payroll/README.md](apps/payroll/README.md))
+- [docs/apps.md](docs/apps.md) – plain-English guide to both apps: who decides what, the rules you can change, base
+  vs custom work, how to try it
 - `pnpm demo:stack` starts both app demos and the console (upload, build flow, hosted MCP) on 127.0.0.1 with one
   temporary state directory and prints every URL; `DEMO_PORTS=0` picks free ports. `pnpm demo:screens` starts the
   same stack in process and walks the demo scenes in headless Google Chrome over the DevTools protocol, writing
