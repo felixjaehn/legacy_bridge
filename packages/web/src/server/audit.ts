@@ -28,24 +28,84 @@ export function readChain(book: Pick<AuditLog, 'file'>): ChainLine[] {
 
 export type ChainLight = 'green' | 'amber' | 'red';
 
+/**
+ * What kind of break `verify()` found. The audit pages derive their wording from this, so a deleted line is never
+ * called an edit, and a file that no longer matches its signed anchor does not claim that earlier lines verify.
+ */
+export type BreakKind = 'modified' | 'sequence' | 'link' | 'unreadable' | 'anchor' | 'unknown';
+
+/** Maps a `firstBreak` of `verify()` (packages/audit-log/src/log.ts) to its kind. Anchor checks report line 0. */
+export function breakKind(b: { line: number; reason: string }): BreakKind {
+  if (b.line === 0 || b.reason.startsWith('anchor of ')) return 'anchor';
+  if (b.reason.includes('(modified)')) return 'modified';
+  if (b.reason.startsWith('expected seq ')) return 'sequence';
+  if (b.reason.startsWith('prevHash ')) return 'link';
+  if (/^entry (is not valid JSON|is not an object|cannot be canonicalised)/.test(b.reason)) return 'unreadable';
+  return 'unknown';
+}
+
+/** One plain sentence on what the break means, for the first broken line and the alarm. */
+export function breakMeaning(kind: BreakKind): string {
+  switch (kind) {
+    case 'modified':
+      return 'Its content no longer matches the hash the chain recorded for it, so it was changed after it was written.';
+    case 'sequence':
+      return 'Its sequence number does not follow the entry before it, so an entry was removed, inserted or moved here.';
+    case 'link':
+      return 'Its previous-hash field does not point to the entry before it, so an entry was removed, inserted or replaced here.';
+    case 'unreadable':
+      return 'It cannot be read as a canonical entry, so the line was damaged or edited after it was written.';
+    case 'anchor':
+      return 'The file does not match its signed daily anchor, so it was replaced or cut short.';
+    case 'unknown':
+      return 'The chain does not verify at this point.';
+  }
+}
+
+/** Which entries the break makes untrustworthy, in one sentence. */
+export function breakScope(status: ChainStatus): string {
+  if (status.breakKind === 'anchor')
+    return 'Every entry in this file is unverified, including the lines before the anchored entry.';
+  if (status.brokenLine !== undefined) return `Every entry from line ${status.brokenLine} on is unverified.`;
+  return `Every entry from entry ${status.verify.firstBreak?.seq ?? 1} on is unverified.`;
+}
+
 export interface ChainStatus {
   light: ChainLight;
   verify: VerifyResult;
-  /** File line of the first broken entry (for the jump link). */
+  /** File line of the first broken entry (for the jump link). Absent when that entry is not in the file. */
   brokenLine?: number;
+  /** Kind of the first break (only when `light` is red). */
+  breakKind?: BreakKind;
   message: string;
+}
+
+/**
+ * True when a line cannot be trusted: at or after the first break, or every line when the file no longer matches
+ * its signed anchor. `seq` is used when the break has no line in the file.
+ */
+export function isUntrusted(status: ChainStatus, line: number, seq?: number): boolean {
+  if (status.light !== 'red') return false;
+  if (status.breakKind === 'anchor') return true;
+  if (status.brokenLine !== undefined) return line >= status.brokenLine;
+  const breakSeq = status.verify.firstBreak?.seq;
+  return seq === undefined || breakSeq === undefined || seq >= breakSeq;
 }
 
 export function chainStatus(book: AuditLog, lines: ChainLine[]): ChainStatus {
   const verify = book.verify();
   if (!verify.ok && verify.firstBreak) {
     const b = verify.firstBreak;
+    const kind = breakKind(b);
     const line = b.line || lines.find((l) => l.entry?.seq === b.seq)?.line;
     return {
       light: 'red',
       verify,
+      breakKind: kind,
       ...(line ? { brokenLine: line } : {}),
-      message: `Chain broken at entry ${b.seq}${line ? ` (line ${line})` : ''}: ${b.reason}. Entries from there on cannot be trusted.`,
+      message: `Chain broken at entry ${b.seq}${line ? ` (line ${line})` : ''}: ${b.reason}. ${
+        kind === 'anchor' ? 'No entry in this file can be trusted.' : 'Entries from there on cannot be trusted.'
+      }`,
     };
   }
   const open = verify.openCorrelations.length;
@@ -84,12 +144,10 @@ export interface AuditCase {
 const uniq = (xs: Array<string | undefined>) => [...new Set(xs.filter((x): x is string => !!x))];
 
 export function buildCases(lines: ChainLine[], status: ChainStatus): AuditCase[] {
-  const red = status.light === 'red';
-  const breakSeq = status.verify.firstBreak?.seq ?? 0;
   const byId = new Map<string, AuditEntry[]>();
   for (const l of lines) {
     if (!l.entry) continue;
-    const untrusted = red && (status.brokenLine !== undefined ? l.line >= status.brokenLine : l.entry.seq >= breakSeq);
+    const untrusted = isUntrusted(status, l.line, l.entry.seq);
     const e: AuditEntry = { ...l.entry, line: l.line, untrusted };
     const list = byId.get(e.correlationId) ?? [];
     list.push(e);

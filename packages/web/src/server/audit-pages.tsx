@@ -32,6 +32,9 @@ import {
   caseStatus,
   filterQuery,
   isRevealEvent,
+  breakMeaning,
+  breakScope,
+  isUntrusted,
   type AuditCase,
   type AuditEntry,
   type AuditFilter,
@@ -176,8 +179,8 @@ function BrokenChainCallout(props: { status: ChainStatus }) {
       >
         <p>
           {b ? `Entry ${b.seq}${s.brokenLine ? ` (line ${s.brokenLine})` : ''}: ${b.reason}. ` : ''}
-          The audit log was changed after it was written. Every entry from this line on is unverified: it may have been
-          edited, removed or inserted. Cases that contain such entries are marked "after chain break".
+          {breakMeaning(s.breakKind ?? 'unknown')} {breakScope(s)} Cases that contain such entries are marked "after
+          chain break".
         </p>
         <p>
           Next step: keep this copy as evidence, compare it with the last signed daily anchor and run{' '}
@@ -695,7 +698,9 @@ export function AuditCasePage(props: {
       {c.untrusted ? (
         <Callout tone="bad" title="Unverified entries">
           <p>
-            This case contains entries at or after the first chain break. Treat them as unverified.
+            {props.status.breakKind === 'anchor'
+              ? 'The chain file does not match its signed daily anchor, so every entry of this case is unverified.'
+              : 'This case contains entries at or after the first chain break. Treat them as unverified.'}
             {props.status.brokenLine ? (
               <>
                 {' '}
@@ -921,7 +926,8 @@ export function AuditLinePage(props: { user: DemoUser; csrf: string; status: Cha
   const l = props.line;
   const s = props.status;
   const broken = s.light === 'red' && s.brokenLine === l.line;
-  const after = s.light === 'red' && s.brokenLine !== undefined && l.line > s.brokenLine;
+  const untrusted = isUntrusted(s, l.line, l.entry?.seq);
+  const after = !broken && untrusted;
   const crumbs = [
     { label: 'Audit log', href: '/audit' },
     ...(l.entry
@@ -951,19 +957,32 @@ export function AuditLinePage(props: { user: DemoUser; csrf: string; status: Cha
           <Callout tone="bad" title="This line does not verify">
             <p>This is the first broken entry: {s.verify.firstBreak?.reason}.</p>
             <p>
-              Its content no longer matches the hash the chain recorded for it, so it was changed after it was written.
-              Every later line is unverified as well.
+              {breakMeaning(s.breakKind ?? 'unknown')} {breakScope(s)}
             </p>
           </Callout>
         </div>
+      ) : after && s.breakKind === 'anchor' ? (
+        <Callout tone="warn" title="Unverified file">
+          <p>
+            {s.verify.firstBreak?.reason ? `${s.verify.firstBreak.reason}. ` : ''}
+            {breakMeaning('anchor')} {breakScope(s)}
+          </p>
+        </Callout>
       ) : after ? (
         <Callout tone="warn" title="After the chain break">
           <p>
-            This line comes after the first break at <a href={`/audit/line/${s.brokenLine}`}>line {s.brokenLine}</a>.
+            {s.brokenLine !== undefined ? (
+              <>
+                This line comes after the first break at <a href={`/audit/line/${s.brokenLine}`}>line {s.brokenLine}</a>
+                .
+              </>
+            ) : (
+              `This line comes after the first break at entry ${s.verify.firstBreak?.seq ?? 1}.`
+            )}{' '}
             Treat its content as unverified.
           </p>
         </Callout>
-      ) : s.light === 'red' ? (
+      ) : s.light === 'red' && s.brokenLine !== undefined ? (
         <Callout tone="info" title="Before the chain break">
           <p>
             This line comes before the first break at <a href={`/audit/line/${s.brokenLine}`}>line {s.brokenLine}</a>{' '}

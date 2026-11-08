@@ -14,7 +14,7 @@ import { AuditLog } from '@legacy-bridge/audit-log';
 import { createSapMock } from '@legacy-bridge/sap-mock';
 import type { BridgeIR } from '@legacy-bridge/ir';
 import { HostRegistry } from '@legacy-bridge/runtime';
-import { checkHtml } from '@legacy-bridge/ui-kit';
+import { all, checkHtml, parseHtml, textContent } from '@legacy-bridge/ui-kit';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BASE, getPage, login, setup, type App } from './helpers.ts';
 
@@ -462,6 +462,29 @@ describe('console: hosted MCP endpoint', () => {
     const again = await upload(app, bob, 'inforecord.edmx', INFORECORD);
     expect(again.status).toBe(409);
     expect(await again.text()).toMatch(/Stop it on the Host page/);
+  });
+
+  it('the issued-tokens list shows requesters only their own tokens; approvers and auditors see all', async () => {
+    const { app, bob } = await hostedProject();
+    const alice = await login(app, 'alice');
+    await issueToken(app, bob, ['inforecord-readers']);
+    await issueToken(app, alice, ['inforecord-readers']);
+    const rows = async (who: Who) => {
+      const { html } = await getPage(app, who, '/projects/inforecord/host');
+      const table = all(parseHtml(html), (e) => e.tag === 'table' && e.attrs.id === 'issued-tokens')[0];
+      if (!table) return { rows: [] as string[][], html };
+      const trs = all(table, (e) => e.tag === 'tr').filter((tr) => all(tr, (e) => e.tag === 'td').length > 0);
+      return { rows: trs.map((tr) => all(tr, (e) => e.tag === 'td').map((td) => textContent(td).trim())), html };
+    };
+    // Columns: Created, Label, For, Groups, Issued by, Status.
+    const forAlice = await rows(alice);
+    expect(forAlice.rows.map((r) => r[2])).toEqual(['alice']);
+    expect(forAlice.rows.every((r) => r[4] === 'alice')).toBe(true);
+    expect(forAlice.html).toContain('Your tokens');
+    for (const who of [bob, await login(app, 'erin')]) {
+      const seen = await rows(who);
+      expect(seen.rows.map((r) => r[2]).sort()).toEqual(['alice', 'bob']);
+    }
   });
 });
 

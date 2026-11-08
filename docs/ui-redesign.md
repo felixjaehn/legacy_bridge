@@ -76,21 +76,21 @@ Why a `components/ui` folder matters:
 
 ## 5. Mapping: template piece to Legacy Bridge component
 
-| Template piece                                     | Legacy Bridge component (`@legacy-bridge/ui-kit`)                                          | Where it is used                                                                                           |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| Fixed blurred navigation                           | `SiteNav` (`marketing.tsx`)                                                                | Landing page `/` (`packages/web/src/server/landing.tsx`)                                                   |
-| React-state mobile menu                            | `<details>` menu in `SiteNav` and `AppShell`                                               | Landing page; every signed-in page below 64rem                                                             |
-| Announcement pill, gradient headline, gradient CTA | `Hero`, `ButtonLink` variant `gradient`                                                    | Landing page                                                                                               |
-| CDN dashboard images                               | Server-rendered product preview (approval card, masked `[[IBAN_20c2]]`, three audit lines) | Landing page                                                                                               |
-| Feature list and steps                             | `FeatureGrid`, `Steps`                                                                     | Landing page sections "How it works" and "Security"                                                        |
-| Settings64 card table                              | `DataTable` (`table.tsx`) with header, badge, actions, footer and empty state              | Approvals list, projects, issued tokens, pending writes, data map, audit cases, reveals, generated systems |
-| Status badges paid / pending / failed              | `StatusBadge` with words such as approved, pending, rejected, denied, failed, expired      | Approvals, approval page, audit cases, case timeline, chain line page                                      |
-| Per-row download button                            | `DownloadLink`; CSV and PDF export buttons in the audit page header                        | `/audit` (exports filter by person, system, tool, policy and document number)                              |
-| `Button asChild` + Next `Link`                     | `ButtonLink`                                                                               | Every "Review", "Open" and navigation button                                                               |
-| lucide-react icons                                 | `Icon` with Lucide path data                                                               | Sidebar, badges, buttons, callouts                                                                         |
-| Empty state                                        | `EmptyState`                                                                               | "Nothing is waiting for a decision.", "No entries yet", "No case matches these filters."                   |
-| Labels as props                                    | Every component takes its text as props                                                    | All pages                                                                                                  |
-| apollo.io sidebar shell and KPI cards              | `AppShell`, `StatGrid`, `StatCard`, `PageHeader`, `TabNav`                                 | Every signed-in page                                                                                       |
+| Template piece                                     | Legacy Bridge component (`@legacy-bridge/ui-kit`)                                                                                                              | Where it is used                                                                                           |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Fixed blurred navigation                           | `SiteNav` (`marketing.tsx`)                                                                                                                                    | Landing page `/` (`packages/web/src/server/landing.tsx`)                                                   |
+| React-state mobile menu                            | `<details>` menu in `SiteNav` and `AppShell`                                                                                                                   | Landing page; every signed-in page below 64rem                                                             |
+| Announcement pill, gradient headline, gradient CTA | `Hero`, `ButtonLink` variant `gradient`                                                                                                                        | Landing page                                                                                               |
+| CDN dashboard images                               | Server-rendered product preview (approval card, masked `[[IBAN_20c2]]`, three audit lines)                                                                     | Landing page                                                                                               |
+| Feature list and steps                             | `FeatureGrid`, `Steps`                                                                                                                                         | Landing page sections "How it works" and "Security"                                                        |
+| Settings64 card table                              | `DataTable` (`table.tsx`) with header, badge, actions, footer and empty state                                                                                  | Approvals list, projects, issued tokens, pending writes, data map, audit cases, reveals, generated systems |
+| Status badges paid / pending / failed              | `StatusBadge` with words such as approved, pending, rejected, denied, failed, expired                                                                          | Approvals, approval page, audit cases, case timeline, chain line page                                      |
+| Per-row download button                            | `ButtonLink` with the download icon for the CSV and PDF exports in the audit page header (`DownloadLink` exists in ui-kit, but no page has a per-row download) | `/audit` (exports filter by person, system, tool, policy and document number)                              |
+| `Button asChild` + Next `Link`                     | `ButtonLink`                                                                                                                                                   | Every "Review", "Open" and navigation button                                                               |
+| lucide-react icons                                 | `Icon` with Lucide path data                                                                                                                                   | Sidebar, badges, buttons, callouts                                                                         |
+| Empty state                                        | `EmptyState`                                                                                                                                                   | "Nothing is waiting for a decision.", "No entries yet", "No case matches these filters."                   |
+| Labels as props                                    | Every component takes its text as props                                                                                                                        | All pages                                                                                                  |
+| apollo.io sidebar shell and KPI cards              | `AppShell`, `StatGrid`, `StatCard`, `PageHeader`, `TabNav`                                                                                                     | Every signed-in page                                                                                       |
 
 The approval screen and the auditor view stay in the light audit mode (`<html data-mode="audit">`). The dark look of
 the SaaS template is used only on the public landing page, because `.kiro/steering/product.md` asks for a sober audit
@@ -179,6 +179,13 @@ log as `pii-revealed` or `pii-reveal-denied` before the value is sent, and revea
   timeline of intent, approval, outcome and reveal events with a link to each raw chain line. CSV and PDF exports
   (`/audit/export.csv`, `/audit/export.pdf`) use the same filters; CSV cells are protected against formula injection
   (`docs/threat-model.md`, auditor view). Only the `auditor` role can open these pages.
+- A broken chain is described by the kind of break `verify()` found (`breakKind` in
+  `packages/web/src/server/audit.ts`): a changed line, a gap in the sequence (removed, inserted or moved entry), a
+  broken `prevHash` link, an unreadable line, or a file that no longer matches its signed daily anchor. In the anchor
+  case every line of the file is shown as unverified, including the lines before the anchored entry, and no page
+  links to a line that is not in the file.
+- The console Host page lists issued tokens from the project's audit log (time, label, person, groups, issuer; never
+  the token). Approvers and auditors see all of them; requesters see only their own.
 
 ### Data map
 
@@ -215,8 +222,12 @@ asserts that for every page it crawls.
   labels, table headers, landmarks, unique ids, link and button names.
 - Visible keyboard focus, a "Skip to content" link, `aria-current` on the current sidebar item and tab.
 - Status is never colour-only: every badge prints its word ("approved", "denied", "Chain intact").
-- Pages are server-rendered HTML and every form posts without JavaScript, including reveal and decision. Scripts in
-  `/assets/approve.js` and `/assets/flow.js` only add copy buttons and the build flow animation.
+- Pages are server-rendered HTML and every form posts without JavaScript, including reveal and decision. Two scripts
+  add progressive enhancement. `/assets/approve.js` shows the Copy buttons of code blocks, marks edited rows on the
+  approval page, asks for a reason before a reject is sent, and reveals one masked value in place with a `fetch` POST
+  that carries the CSRF token (the server asks Cedar and writes the reveal event first, exactly as for the form
+  post). `/assets/flow.js` reveals the build flow stages one after another and polls `flow.json` (statuses and counts
+  only) while stages are open.
 - Motion only under `prefers-reduced-motion: no-preference` (asserted in `packages/ui-kit/test/ui.test.ts`).
 
 ## 8. Page by page

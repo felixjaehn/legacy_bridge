@@ -810,6 +810,13 @@ export interface IssuedToken {
   by: string;
 }
 
+/** Who sees which issued tokens: approvers and auditors see all of the project, everyone else only their own. */
+export const seesAllTokens = (u: DemoUser) => u.roles.includes('approver') || u.roles.includes('auditor');
+
+export function visibleTokens(user: DemoUser, all: IssuedToken[]): IssuedToken[] {
+  return seesAllTokens(user) ? all : all.filter((t) => t.principal === user.id);
+}
+
 export function HostPage(props: {
   user: DemoUser;
   csrf: string;
@@ -924,7 +931,7 @@ export function HostPage(props: {
           description="Tokens are personal: every call is recorded under the person's id, and their writes must be approved by another person. Only the SHA-256 hash of a token is stored."
           badge={
             <Badge tone="neutral" icon="key-round">
-              {issued.length} issued
+              {issued.length} {seesAllTokens(props.user) ? 'issued' : 'yours'}
             </Badge>
           }
         />
@@ -985,7 +992,11 @@ export function HostPage(props: {
         {issued.length ? (
           <div class="ui-table-scroll">
             <Table
-              caption="Issued tokens (from the audit log, newest first)"
+              caption={
+                seesAllTokens(props.user)
+                  ? 'Issued tokens (from the audit log, newest first)'
+                  : 'Your tokens (from the audit log, newest first)'
+              }
               captionHidden
               id="issued-tokens"
               columns={['Created (UTC)', 'Label', 'For', 'Groups', 'Issued by', 'Status']}
@@ -1613,7 +1624,7 @@ export function mountConsole(app: Hono, o: ConsoleOptions, d: ConsoleDeps): void
         sw={sw(p.id, store.readIr(p.id))}
         writesKilled={env.killSwitch.state().writesKilled}
         pending={env.approvals.list((a) => a.status === 'pending' && !env.approvals.isExpired(a))}
-        issued={issued}
+        issued={visibleTokens(s.user, issued)}
         {...extra}
       />,
       status,

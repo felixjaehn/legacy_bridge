@@ -1,7 +1,10 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { canonicalJson, hashEntry, type Entry } from '@legacy-bridge/audit-log';
 import { all, checkHtml, parseHtml, textContent } from '@legacy-bridge/ui-kit';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { breakKind } from '../src/server/audit.ts';
 import { csvCell, evidenceSource, renderPdf } from '../src/index.ts';
 import {
   BASE,
@@ -325,6 +328,106 @@ describe('auditor view – tampering (task 12)', () => {
     const line = await getPage(s.app, s.erin, '/audit/line/3');
     expect(line.html).toContain('{&quot;broken&quot;: &lt;script&gt;');
     expect(line.html).toContain('This line is not valid JSON');
+    expect(line.html).toContain('cannot be read as a canonical entry');
+    expect(line.html).not.toContain('no longer matches the hash');
+  });
+
+  it('a modified line says it was changed; the lines before it still verify', async () => {
+    const s = await auditSetup();
+    const lines = readFileSync(s.env.book.file, 'utf8').split('\n');
+    lines[2] = lines[2]!.replace('"ts":"2', '"ts":"1');
+    writeFileSync(s.env.book.file, lines.join('\n'));
+    const broken = await getPage(s.app, s.erin, '/audit/line/3');
+    expect(broken.html).toContain('data-first-broken=""');
+    expect(broken.html).toContain('no longer matches the hash');
+    const before = await getPage(s.app, s.erin, '/audit/line/2');
+    expect(before.html).toContain('Before the chain break');
+    expect(before.html).toContain('href="/audit/line/3"');
+  });
+
+  it('a deleted line is reported as a gap in the sequence, never as an edit', async () => {
+    const s = await auditSetup();
+    const lines = readFileSync(s.env.book.file, 'utf8').split('\n');
+    lines.splice(2, 1);
+    writeFileSync(s.env.book.file, lines.join('\n'));
+    const home = await getPage(s.app, s.erin, '/audit');
+    const alarm = textContent(all(parseHtml(home.html), (e) => e.attrs.id === 'chain-alarm')[0]!);
+    expect(alarm).toContain('expected seq 3, found 4');
+    expect(alarm).toContain('removed, inserted or moved');
+    const broken = await getPage(s.app, s.erin, '/audit/line/3');
+    expect(broken.html).toContain('data-first-broken=""');
+    expect(broken.html).toContain('removed, inserted or moved');
+    expect(broken.html).not.toContain('no longer matches the hash');
+    expect((await getPage(s.app, s.erin, '/audit/line/2')).html).toContain('Before the chain break');
+  });
+
+  it('a relinked line (valid hash, wrong previous hash) is reported as a broken link', async () => {
+    const s = await auditSetup();
+    const lines = readFileSync(s.env.book.file, 'utf8').split('\n');
+    const { hash: _old, ...rest } = JSON.parse(lines[2]!) as Entry;
+    const relinked = { ...rest, prevHash: 'f'.repeat(64) };
+    lines[2] = canonicalJson({ ...relinked, hash: hashEntry(relinked) });
+    writeFileSync(s.env.book.file, lines.join('\n'));
+    const broken = await getPage(s.app, s.erin, '/audit/line/3');
+    expect(broken.html).toContain('prevHash does not match the previous entry');
+    expect(broken.html).toContain('does not point to the entry before it');
+    expect(broken.html).not.toContain('no longer matches the hash');
+  });
+
+  it('a file cut short behind its signed anchor marks every line unverified and links to no missing line', async () => {
+    const s = await auditSetup();
+    const { privateKey } = generateKeyPairSync('ed25519');
+    s.env.book.anchor(privateKey, '2026-11-08');
+    const lines = readFileSync(s.env.book.file, 'utf8').split('\n').filter(Boolean);
+    writeFileSync(s.env.book.file, lines.slice(0, -2).join('\n') + '\n');
+
+    const home = await getPage(s.app, s.erin, '/audit');
+    expect(home.html).toContain('data-chain-light="red"');
+    expect(home.html).not.toContain('undefined');
+    expect(home.html).not.toContain('data-jump="first-broken"');
+    const alarm = textContent(all(parseHtml(home.html), (e) => e.attrs.id === 'chain-alarm')[0]!);
+    expect(alarm).toContain('file replaced or truncated');
+    expect(alarm).toContain('Every entry in this file is unverified');
+    expect(alarm).not.toContain('from this line on');
+
+    for (const n of [1, 2]) {
+      const line = await getPage(s.app, s.erin, `/audit/line/${n}`);
+      expect(line.status).toBe(200);
+      expect(line.html).not.toContain('undefined');
+      expect(line.html).not.toContain('Before the chain break');
+      expect(line.html).not.toMatch(/still verif/);
+      expect(line.html).toContain('signed daily anchor');
+    }
+    const kase = await getPage(s.app, s.erin, `/audit/case/${s.caseA}`);
+    expect(kase.html).not.toContain('undefined');
+    expect(kase.html).not.toMatch(/still verif/);
+    const chain = (await (
+      await s.app.request(`${BASE}/api/audit/chain`, { headers: { cookie: s.erin.cookie } })
+    ).json()) as { light: string; brokenLine: number | null };
+    expect(chain).toMatchObject({ light: 'red', brokenLine: null });
+    const cases = (await (
+      await s.app.request(`${BASE}/api/audit/cases`, { headers: { cookie: s.erin.cookie } })
+    ).json()) as { cases: Array<{ untrusted: boolean }> };
+    expect(cases.cases.length).toBeGreaterThan(0);
+    expect(cases.cases.every((c) => c.untrusted)).toBe(true);
+  });
+});
+
+describe('breakKind', () => {
+  it('maps every reason verify() reports to a kind', () => {
+    expect(breakKind({ line: 3, reason: 'entry is not valid JSON' })).toBe('unreadable');
+    expect(breakKind({ line: 3, reason: 'entry is not an object' })).toBe('unreadable');
+    expect(breakKind({ line: 3, reason: 'entry cannot be canonicalised' })).toBe('unreadable');
+    expect(breakKind({ line: 3, reason: 'entry is not in canonical form (modified)' })).toBe('modified');
+    expect(breakKind({ line: 3, reason: 'hash does not match entry content (modified)' })).toBe('modified');
+    expect(breakKind({ line: 3, reason: 'expected seq 3, found 4' })).toBe('sequence');
+    expect(breakKind({ line: 3, reason: 'prevHash does not match the previous entry' })).toBe('link');
+    expect(breakKind({ line: 0, reason: 'anchor of 2026-11-08 has an invalid signature' })).toBe('anchor');
+    expect(
+      breakKind({ line: 0, reason: 'anchor of 2026-11-08 does not match entry 9 (file replaced or truncated)' }),
+    ).toBe('anchor');
+    // Anything unknown is described generically, never as a specific kind of edit.
+    expect(breakKind({ line: 3, reason: 'something new' })).toBe('unknown');
   });
 });
 
