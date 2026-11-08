@@ -47,6 +47,9 @@ build flow that turns an interface description into a hosted, audited MCP endpoi
 shot list: [docs/demo/recording-checklist.md](docs/demo/recording-checklist.md). Screenshots appear in
 `docs/demo/screens/` after you run `pnpm demo:screens` locally.
 
+The web UI (app shell, audit log views, landing page) and what it adds on top of the inspiring templates:
+[docs/ui-redesign.md](docs/ui-redesign.md).
+
 ## Testing instructions
 
 Detailed judge instructions follow once the demo apps are complete (see [KIRO_LOG.md](KIRO_LOG.md)). What works end to

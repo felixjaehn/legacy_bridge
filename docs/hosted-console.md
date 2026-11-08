@@ -16,7 +16,13 @@ pnpm web --console .bridge/console        # or: node --import tsx packages/cli/s
 ```
 
 Open [the console](http://localhost:4747/projects) and sign in as a demo user (dev login): `bob` and `carol` are
-approvers, `alice` is a requester, `erin` is an auditor.
+approvers, `alice` is a requester, `erin` is an auditor. The sign-in page shows one card per demo person.
+
+Every console page uses the same app shell: a sidebar (Projects, Approvals with the pending count, Assistant, and
+Audit log for auditors), a breadcrumb in the top bar and, inside a project, the tabs Overview, Build flow, Data map,
+Host and Audit (auditors). Lists are card tables with status badges; KPI cards sit at the top of the projects list,
+the overview, the data map and the build flow. Signed-out visitors see a landing page at `/`. Details:
+[docs/ui-redesign.md](ui-redesign.md).
 
 ## Flow
 
@@ -36,12 +42,13 @@ approvers, `alice` is a requester, `erin` is an auditor.
    first audited call.
 5. **Approvals**: a write over the endpoint returns a link to `/projects/<id>/approve/<approval>`; an approver who is
    not the requester decides there, then the agent repeats the call with `bridge_approval_id`.
-6. **Audit** (`/projects/<id>/audit`, auditors): chain status and cases of the project's own book.
+6. **Audit** (`/projects/<id>/audit`, auditors): a compact chain status card and the case table of the project's own
+   book, each case with a status badge.
 
 ## Build flow
 
 `/projects/<id>/flow` (every signed-in console user) shows in one screen how the uploaded file became a guarded,
-audited MCP endpoint. Eight stage cards, left to right and wrapping (one column on narrow screens):
+audited MCP endpoint. Eight stages in a vertical stepper, one card per stage, with KPI cards above it:
 
 1. **Interface description**: file name, kind (OData $metadata, WSDL, RFC signature, COBOL copybook), size,
    uploaded by and at.

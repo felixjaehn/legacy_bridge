@@ -62,6 +62,11 @@ the public key, which the web process does not load; `bridge verify` does). Sour
 data and are visible to auditors; access is limited to the `auditor` role. (The Procurement app mail resolver was removed
 with the mail-based version.)
 
+UI redesign ([docs/ui-redesign.md](ui-redesign.md)): no security rule changed. The CSP in
+`packages/web/src/server/app.tsx` stays unchanged, and the UI uses no inline styles, no inline scripts and no remote
+assets (asserted for every crawled page in `packages/web/test/click-through.test.ts`). The red light became a chain
+alert at the top of `/audit` that names the first broken line.
+
 ## Runtime hardening and agent review (task 14)
 
 Every threat below has at least one test; the test name is quoted so it can be found with `grep`.

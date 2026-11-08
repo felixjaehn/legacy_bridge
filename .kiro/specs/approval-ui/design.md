@@ -63,3 +63,18 @@ validFrom{field}}` into the approval. `approvalView` turns it into `SummaryView`
   `td-has-header`, `tabindex`, `list`, `meta-viewport`); colour contrast is checked on the tokens. Real Playwright +
   axe specs live in `packages/web/e2e` (excluded from tsconfig, ESLint and Vitest) and run against
   `e2e/serve.ts`, which adds seed and tamper routes that exist only in that test server.
+
+## UI redesign: design system and `components/ui`
+
+- The shared primitives live in `packages/ui-kit/src/components/ui/` (shadcn-style path, one file per component:
+  `AppShell`, `Button` and `ButtonLink`, `Badge` and `StatusBadge`, `Table` and `DataTable`, `Card` and `StatCard`,
+  `PageHeader`, `TabNav`, `EmptyState`, `Callout`, `KeyValue`, `CodeBlock`, `Field`, `CheckboxGroup`, `SearchField`
+  and the landing blocks `SiteNav`, `Hero`, `FeatureGrid`, `Steps`). Icons are inline SVG with Lucide path data in
+  `packages/ui-kit/src/icons.tsx`. Everything is imported from `@legacy-bridge/ui-kit`.
+- `Layout` in `pages.tsx` renders the `AppShell` for every signed-in page (sidebar with Workspace and Oversight
+  groups, one `aria-current` item from the request path via `ShellContext`). Signed-out visitors get the landing page
+  in `landing.tsx` at `/`.
+- The CSP is unchanged: no inline styles, no inline scripts, no remote fonts or images. All CSS is served from
+  `/assets/app.css` (`UI_CSS` plus page CSS in `assets.ts`).
+- The JSON API above is still the contract for a later React front end. Background, template mapping and setup
+  commands for a shadcn and Tailwind stack: [docs/ui-redesign.md](../../../docs/ui-redesign.md).

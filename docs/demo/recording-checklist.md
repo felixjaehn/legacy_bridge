@@ -39,7 +39,9 @@ pnpm demo:stack                          # fresh state folder under .bridge/tmp/
 6. An editor with `$STATE/payroll/PAYMAST.DAT` open for scene 1.
 7. Your video editor with the title card (scene 0) and end card (scene 6).
 
-Sign in on each tab before recording: dev login, type the user name (`alice`, `bob`, `carol`, `erin`).
+Sign in on each tab before recording: dev login, pick the person card (`alice`, `bob`, `carol`, `erin`) and press
+Sign in. For an optional opening shot of the landing page, keep one signed-out tab on http://localhost:4749/ (signed-in
+people are redirected to their start page).
 
 ## Kiro MCP configuration
 
@@ -81,7 +83,9 @@ the tokens come from environment variables. Never commit a token.
 ## Fallback shot list
 
 If live recording fails, build the video from the screenshots. Run `pnpm demo:screens` locally first; it writes
-these files to `docs/demo/screens/` and a `report.md` with the HTTP status and console errors per page. The script has
+these files to `docs/demo/screens/` and a `report.md` with the HTTP status and console errors per page. Screenshots
+taken before the UI redesign ([docs/ui-redesign.md](../ui-redesign.md)) show the old pages; rerun the script so they
+match what you record live. The script has
 not run end to end yet (headless Chrome aborts in the build sandbox), so check `report.md` and every listed file
 before the recording day. If bob gets no reveal button, the files after 07 are numbered one lower.
 

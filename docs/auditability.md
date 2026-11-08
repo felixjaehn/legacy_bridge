@@ -33,7 +33,10 @@ pnpm vitest run packages/cli/test/auditability.test.ts
 | `bridge_whoami`, `bridge_approval_status`                               | Read local state only, never a legacy system                                                   |
 | Refused decisions on the approval screen (own request, already decided) | Nothing changes (A2 self-approval); a refused reveal is recorded                               |
 
-Every blocked or pending MCP result ends with `[audit <correlationId>]`, so a person can find the record.
+Every blocked or pending MCP result ends with `[audit <correlationId>]`, so a person can find the record. An auditor
+opens it at `/audit/case/<correlationId>`: a timeline of the intent, approval, outcome and reveal entries, each with
+a link to its raw chain line at `/audit/line/<n>`. The auditor home `/audit` prints the chain status as a word
+("Chain intact" or "Chain broken at line n") and the newest anchor; see [docs/ui-redesign.md](ui-redesign.md).
 
 ## Gaps the suite found and fixed
 
