@@ -165,6 +165,7 @@ describe('autoApprove: rules for writes that run without a human', () => {
       const entries = book.byCorrelation(r.correlationId);
       expect(entries.map((e) => e.kind)).toEqual(['intent', 'outcome']);
       expect(entries[1]!.result!.status).toBe('error');
+      expect(entries[1]!.data).toHaveProperty('dryRun');
     }
     const { gate } = setup();
     const throwing = target();
@@ -180,6 +181,43 @@ describe('autoApprove: rules for writes that run without a human', () => {
       }),
     );
     expect(r.status === 'error' && r.message).toMatch(/Quantity 50 is below the minimum/);
+  });
+
+  it('(f2) a target without a dry run is never auto-approved: the write waits for a different person', async () => {
+    const { gate, approvals } = setup([WRITE, AUTO_ALL]);
+    const t = { invoke: vi.fn(async () => ({ data: { created: true }, documentNumber: '4500000008' })) };
+    const r = await gate.execute(call(), t);
+    expect(r.status).toBe('pending');
+    expect(t.invoke).not.toHaveBeenCalled();
+    expect(approvals.list()).toHaveLength(1);
+  });
+
+  it('(f3) the passing dry run is on the record: the outcome entry holds its pseudonymised result', async () => {
+    const { gate, book } = setup();
+    const t = target({
+      testRun: true,
+      wouldSucceed: true,
+      messages: [{ type: 'S', message: 'Order would be created; questions to buyer@example.com' }],
+    });
+    const r = await gate.execute(call(), t);
+    expect(r.status).toBe('ok');
+    const outcome = book.byCorrelation(r.correlationId).find((e) => e.kind === 'outcome')!;
+    expect(outcome.data).toMatchObject({ dryRun: { testRun: true, wouldSucceed: true } });
+    const text = JSON.stringify(outcome.data);
+    expect(text).not.toContain('buyer@example.com');
+    expect(text).toMatch(/\[\[EMAIL_[0-9a-f]+\]\]/);
+    expect(book.verify().ok).toBe(true);
+  });
+
+  it('(f4) Cedar sees the real classification of an autoApprove request: critical and unknown tools are forbidden', () => {
+    const engine = PolicyEngine.load({ appPolicies: [AUTO_ALL] });
+    const req = { principal: alice, action: 'autoApprove' as const, system: 's', tool: 't' };
+    const ctx = PolicyEngine.emptyContext();
+    expect(engine.decide({ ...req, classification: 'write', context: ctx }).effect).toBe('allow');
+    for (const classification of ['critical', 'read', undefined] as const) {
+      const d = engine.decide({ ...req, ...(classification ? { classification } : {}), context: ctx });
+      expect(d).toMatchObject({ effect: 'deny', policies: ['base-auto-approve-writes-only'] });
+    }
   });
 
   it('(g) facts missing an attribute the rule needs are not auto-approved; invalid amounts are refused', async () => {
@@ -298,7 +336,7 @@ describe('autoApprove: rules for writes that run without a human', () => {
       { numRuns: 200 },
     );
     const ctx = { ...PolicyEngine.emptyContext(), requiresSecondApproval: true };
-    const req = { principal: alice, system: 's', tool: 't', context: ctx };
+    const req = { principal: alice, system: 's', tool: 't', context: ctx, classification: 'write' as const };
     expect(engine.decide({ ...req, action: 'autoApprove' }).effect).toBe('deny');
     expect(
       engine.decide({

@@ -44,9 +44,11 @@ A write that a Cedar `autoApprove` permit let run without a human still has two 
 The intent entry has the decision with the write permit and the auto-approving policy ids, an `approval` object
 `{ id: "automatic", status: "approved", autoApprovedBy: [<policy ids>] }` with no approver, and `data.facts` (the
 business facts the rule saw, pseudonymised like every parameter). The outcome entry records the result and document
-number as for any write; a failed dry run ends in an `error` outcome and nothing is executed. There is no `approval`
+number as for any write, plus `data.dryRun`: the pseudonymised dry-run (TESTRUN) result that let the write run. A
+failed dry run ends in an `error` outcome that also holds `data.dryRun`, and nothing is executed. A target without a
+dry run is never auto-approved. There is no `approval`
 entry, because no person decided. The auditor view shows "approved automatically by policy <id> (no human
-approval)". Tests: `packages/gatekeeper/test/auto-approve.test.ts` (b), `packages/web/test/audit.test.ts`.
+approval)". Tests: `packages/gatekeeper/test/auto-approve.test.ts` (b), (f), (f3), `packages/web/test/audit.test.ts`.
 
 ## Gaps the suite found and fixed
 

@@ -43,6 +43,7 @@ describe('Payroll: bank and salary changes always keep four eyes', () => {
     const decision = PolicyEngine.load({ appPolicies: [PAYROLL_POLICIES, AUTO_EVERYTHING] }).decide({
       principal: { id: 'alice', groups: ['payroll-clerks'] },
       action: 'autoApprove',
+      classification: 'write',
       system: 'payroll',
       tool: 'payroll_append_pay_changes',
       context: PolicyEngine.emptyContext(),

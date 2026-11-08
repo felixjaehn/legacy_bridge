@@ -67,6 +67,11 @@ export interface DecisionRequest {
   system: string;
   tool: string;
   context: GateContext;
+  /**
+   * The tool's effective classification, for `autoApprove` requests. Cedar sees it as `resource.classification`;
+   * when it is missing the tool counts as `critical` (unknown means critical).
+   */
+  classification?: Action;
 }
 
 export interface Decision {
@@ -149,8 +154,9 @@ export class PolicyEngine {
         Object.entries({ ...facts, labels: [...new Set(facts.labels)] }).filter(([, v]) => v !== undefined),
       ),
     };
-    // An autoApprove request is about a write: the tool keeps its classification for base forbids.
-    const classification = req.action === 'autoApprove' ? 'write' : req.action;
+    // An autoApprove request carries the tool's real classification, so base-auto-approve-writes-only can refuse
+    // critical, read and unclassified tools in Cedar too.
+    const classification = req.action === 'autoApprove' ? (req.classification ?? 'critical') : req.action;
     const answer = isAuthorized({
       principal: { type: 'User', id: req.principal.id },
       action: { type: 'Action', id: req.action },

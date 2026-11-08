@@ -7,7 +7,8 @@ fileMatchPattern: ['packages/adapter-*/**', 'mocks/sap-mock/**', 'apps/procureme
 
 - **Commit only after approval.** `BAPI_TRANSACTION_COMMIT` (RFC) or an OData write is only sent when the approval
   entry exists in the audit log. An automatic approval by a Cedar `autoApprove` policy counts only when the intent
-  entry names that policy and the TESTRUN passed. Call the dry-run / `TESTRUN` variant first and show its result to the approver.
+  entry names that policy and the outcome entry records the passed TESTRUN. A tool without a TESTRUN is never
+  auto-approved. Call the dry-run / `TESTRUN` variant first and show its result to the approver.
 - **Price conditions:** the validity end of an existing price condition cannot be changed via the
   `API_INFORECORD_PROCESS_SRV` API. Legacy Bridge creates a _new validity_ instead of overwriting – price history
   stays intact.

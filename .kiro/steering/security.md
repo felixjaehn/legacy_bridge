@@ -7,8 +7,9 @@ inclusion: always
 1. **Default deny.** An agent may only do what a Cedar policy explicitly permits.
 2. **Never write without a human, unless a rule says so.** Every `write` or `critical` operation requires an approval
    by a _different_ person than the principal (`approver != principal`). The only exception is a `write` (never
-   `critical`, never above the four-eyes threshold, never while a kill switch is on, never with a failed dry run) that
-   an explicit Cedar `autoApprove` permit matches; the audit log records it with the policy id. Nothing is
+   `critical`, never above the four-eyes threshold, never while a kill switch is on, never on a target without a dry
+   run, never with a failed dry run) that an explicit Cedar `autoApprove` permit matches; the audit log records it
+   with the policy id and the dry-run result. Nothing is
    auto-approved by default, and no flag, env var or code path besides a Cedar policy skips the approval.
 3. **No token passthrough.** The HTTP server only accepts tokens issued for its own audience and uses its own
    credentials per target system. Never forward the agent's token to SAP or any legacy system.

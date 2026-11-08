@@ -87,7 +87,8 @@ A price validity is never approved automatically. The approver is always a perso
 
 For every call the audit log holds who asked, on whose behalf, which tool, the parameters, the policy decision and
 the result. For an approved write it adds who approved and when, and the test run result. For an automatic approval
-the intent entry names the policy `procurement-auto-approve-small-orders`. The purchase order number goes into the
+the intent entry names the policy `procurement-auto-approve-small-orders`, and the outcome entry holds the test run
+result that let the order run. The purchase order number goes into the
 outcome entry, so an auditor can trace a document in the SAP system back to the agent request.
 
 ## Payroll app
@@ -185,8 +186,9 @@ Line by line:
 - `has ...`: the rule only applies when the fact is present. A missing fact means no automatic approval.
 
 The facts come from the app, priced from the info records in the SAP mock. The agent cannot set them. Even when this
-rule matches, the base rules still block automatic approval for critical operations, above the four-eyes threshold,
-while a kill switch is on, and when the test run failed.
+rule matches, the base rules still block automatic approval for critical operations, above the four-eyes threshold
+and while a kill switch is on. The bridge also runs the test run first and stops the order when it fails. An
+operation that offers no test run is never approved automatically: it waits for a person.
 
 To change the limit, edit `50000`. To add a supplier, add its number to the list. To send every purchase order to a
 person again, delete the rule.

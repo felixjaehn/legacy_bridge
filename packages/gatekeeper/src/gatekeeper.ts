@@ -213,11 +213,13 @@ export class Gatekeeper {
     if (limited) decision = { effect: 'deny', policies: ['rate-limit'], reason: limited };
 
     // The one exception to "every write waits for a human": a write (never critical) that an explicit Cedar
-    // autoApprove permit matches, below the four-eyes threshold, with no kill switch on. The write is then asked
-    // again with autoApproved = true, so every base forbid still applies.
+    // autoApprove permit matches, below the four-eyes threshold, with no kill switch on, on a target that offers a
+    // dry run (no human checks it, so the dry run must). The write is then asked again with autoApproved = true, so
+    // every base forbid still applies. Without a dry run the write takes the normal approval route.
     let autoApprovedBy: string[] | undefined;
     if (
       call.classification === 'write' &&
+      target.dryRun !== undefined &&
       !call.approvalId &&
       decision.effect === 'deny' &&
       !approvalProblem &&
@@ -226,7 +228,7 @@ export class Gatekeeper {
       !context.toolKilled &&
       !context.writesKilled
     ) {
-      const auto = this.o.engine.decide({ ...request, action: 'autoApprove' });
+      const auto = this.o.engine.decide({ ...request, action: 'autoApprove', classification: call.classification });
       if (auto.effect === 'allow' && auto.policies.length) {
         const again = this.o.engine.decide({ ...request, context: { ...context, autoApproved: true } });
         if (again.effect === 'allow') {
@@ -295,18 +297,34 @@ export class Gatekeeper {
         decision.policies,
       );
       if ('blocked' in resolved) return resolved.blocked;
-      // An auto-approved write runs only if the target's dry run passes (when the target offers one).
-      if (autoApprovedBy && target.dryRun) {
-        let dryRun: unknown;
+      // An auto-approved write runs only if the target's dry run passes. Its pseudonymised result goes into the
+      // outcome entry, so the chain shows what was checked. A result that cannot be pseudonymised counts as failed.
+      let autoDryRun: unknown;
+      if (autoApprovedBy) {
         try {
-          dryRun = scrubSecrets(await target.dryRun(resolved.params));
+          // Checked above already; a missing dry run would count as failed here as well (fail-closed).
+          autoDryRun = target.dryRun ? scrubSecrets(await target.dryRun(resolved.params)) : undefined;
         } catch (e) {
-          dryRun = { error: scrubText((e as Error).message ?? String(e)) };
+          autoDryRun = { error: scrubText((e as Error).message ?? String(e)) };
         }
-        const problem = dryRunProblem(dryRun);
+        try {
+          if (autoDryRun !== undefined)
+            autoDryRun = pii.pseudonymise(autoDryRun, {
+              sensitivity,
+              ...(call.categories ? { categories: call.categories } : {}),
+            }).data;
+        } catch {
+          autoDryRun = { error: 'The dry-run result was withheld because it could not be pseudonymised.' };
+        }
+        const problem = dryRunProblem(autoDryRun);
         if (problem) {
           const message = `The dry run of ${call.tool} failed, so it was not executed: ${safeText(pii, problem)} Fix the request and try again; it runs automatically only when the dry run passes.`;
-          return this.safeOutcome(common, { status: 'error', message }, { status: 'error', correlationId, message });
+          return this.safeOutcome(
+            common,
+            { status: 'error', message },
+            { status: 'error', correlationId, message },
+            { dryRun: autoDryRun },
+          );
         }
       }
       let res: { data: unknown; documentNumber?: string };
@@ -351,7 +369,9 @@ export class Gatekeeper {
           ...common,
           kind: 'outcome',
           result: { status: 'ok', ...result },
-          ...(out.info ? { data: out.info } : {}),
+          ...(out.info || autoApprovedBy
+            ? { data: { ...(out.info ?? {}), ...(autoApprovedBy ? { dryRun: autoDryRun } : {}) } }
+            : {}),
         });
       } catch (e) {
         return { status: 'error', correlationId, message: `Outcome not recorded: ${(e as Error).message}` };
@@ -550,9 +570,10 @@ export class Gatekeeper {
     common: { correlationId: string; principal: string; tool: string; system: string },
     result: { status: 'ok' | 'error' | 'blocked' | 'pending'; message?: string },
     ret: GateResult,
+    data?: Record<string, unknown>,
   ): GateResult {
     try {
-      this.o.book.append({ ...common, kind: 'outcome', result });
+      this.o.book.append({ ...common, kind: 'outcome', result, ...(data ? { data } : {}) });
       return ret;
     } catch (e) {
       return {

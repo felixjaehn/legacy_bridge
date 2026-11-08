@@ -77,8 +77,9 @@ document number is `<FILE>-<yyyymmddhhmmss>/<first>-<last>`. First run:
   (let a low-risk `write` run without a human). None implies another.
 - **Rules for writes without a human (`autoApprove`).** Nothing is auto-approved by default. For a `write` without an
   approval, the Gatekeeper asks Cedar for `autoApprove` on the same tool. If a permit matches, it asks for the write
-  again with `context.autoApproved = true`, runs the target's dry run (if it has one) and executes only when the dry
-  run passes. Never for `critical` operations, never above the four-eyes threshold (`requiresSecondApproval`), never
+  again with `context.autoApproved = true`, runs the target's dry run and executes only when the dry run passes. A
+  target without a dry run is never auto-approved; the write takes the normal approval route. The outcome entry
+  records the pseudonymised dry-run result. Never for `critical` operations, never above the four-eyes threshold (`requiresSecondApproval`), never
   while a kill switch is on. The intent entry names the auto-approving policy and records the facts. Apps pass
   business facts in `context.facts`: `amount` (minor units, e.g. cents), `currency`, `counterparty` and `labels`. Compute
   them from target-system data, never from the agent's text. The optional facts need a `has` guard, or the policy
