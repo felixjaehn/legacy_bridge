@@ -239,12 +239,18 @@ class Tab {
   }
 
   async eval<T = unknown>(expression: string): Promise<T> {
-    const r = await this.send<{ result: { value?: T }; exceptionDetails?: { text: string } }>('Runtime.evaluate', {
+    const r = await this.send<{
+      result: { value?: T };
+      exceptionDetails?: { text: string; exception?: { description?: string } };
+    }>('Runtime.evaluate', {
       expression,
       awaitPromise: true,
       returnByValue: true,
     });
-    if (r.exceptionDetails) throw new Error(`${this.label}: ${r.exceptionDetails.text} in ${expression.slice(0, 120)}`);
+    if (r.exceptionDetails) {
+      const why = r.exceptionDetails.exception?.description?.split('\n')[0] ?? r.exceptionDetails.text;
+      throw new Error(`${this.label}: ${why} in ${expression.slice(0, 120)}`);
+    }
     return r.result.value as T;
   }
 
@@ -259,6 +265,19 @@ class Tab {
   fill(selector: string, value: string) {
     return this.eval(`(() => { const el = document.querySelector(${JSON.stringify(selector)});
       if (!el) throw new Error('no element'); el.value = ${JSON.stringify(value)}; })()`);
+  }
+
+  /** Submits a hand-made POST form to `location.pathname + suffix` with the page's CSRF token, like a person who
+   *  crafts the request without the button the screen hides from them. Waits for the server's answer page. */
+  postForm(suffix: string, fields: Record<string, string>) {
+    return this.navigation(() =>
+      this.eval(`(() => { const csrf = document.querySelector('input[name=csrf]');
+        if (!csrf) throw new Error('no CSRF field on ' + location.pathname + ': sign in first');
+        const f = document.createElement('form'); f.method = 'post'; f.action = location.pathname + ${JSON.stringify(suffix)};
+        for (const [k, v] of Object.entries({ csrf: csrf.value, ...${JSON.stringify(fields)} })) {
+          const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.append(i); }
+        document.body.append(f); f.submit(); })()`),
+    );
   }
 
   async waitFor(expression: string, timeoutMs = 10_000) {
@@ -419,19 +438,19 @@ async function scenes(cdp: Cdp, stack: Stack, cleanups: Array<() => Promise<void
   const ref = await alice.eval<string>(
     `(document.querySelector('[data-masked-ref^="[[IBAN"]') || document.querySelector('[data-masked-ref^="[["]'))?.getAttribute('data-masked-ref') || ''`,
   );
-  await alice.navigation(() =>
-    alice.eval(`(() => { const f = document.createElement('form'); f.method = 'post';
-      f.action = location.pathname + '/reveal';
-      for (const [k, v] of [['csrf', document.querySelector('input[name=csrf]').value], ['ref', ${JSON.stringify(ref)}]]) {
-        const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.append(i); }
-      document.body.append(f); f.submit(); })()`),
-  );
+  await alice.postForm('/reveal', { ref });
   await alice.shot('datenschutz', 'reveal-refused-alice', 403);
 
   // (3) Control: no self-approval, a second person approves, the agent applies, a document number comes back.
   console.error('Scene 3: control');
+  // The screen gives alice, the requester, no approve button. She sends the approve verdict anyway; the server
+  // refuses it with 403 (four-eyes rule in decideApproval), and the screenshot shows that refusal.
   await alice.goto(`${pay.webUrl}${payrollApproval}`);
-  await alice.click('button[name="verdict"][value="approve"]');
+  if (await alice.eval<boolean>(`Boolean(document.querySelector('button[name="verdict"][value="approve"]'))`))
+    throw new Error('alice, the requester, sees an approve button on her own request. The four-eyes rule is broken.');
+  await alice.postForm('', { verdict: 'approve', reason: '' });
+  if (!(await alice.eval<boolean>(`document.body.innerText.includes('You cannot approve your own request')`)))
+    alice.problems.push('the self-approval refusal message is missing');
   await alice.shot('control', 'self-approval-refused', 403);
   await bob.goto(`${pay.webUrl}${payrollApproval}`);
   await bob.click('button[name="verdict"][value="approve"]');
@@ -612,9 +631,28 @@ async function main() {
     return 2;
   } finally {
     while (cleanups.length) await cleanups.pop()!().catch(() => {});
-    chrome?.kill();
-    await stack?.close();
-    rmSync(userDataDir, { recursive: true, force: true });
+    await stopChrome(chrome);
+    await stack?.close().catch((e: Error) => console.error(`Could not stop the demo stack cleanly: ${e.message}`));
+    removeProfile(userDataDir);
+  }
+}
+
+/** Kills Chrome and waits (up to 5 s) until it has exited, so it no longer writes into its profile folder. */
+async function stopChrome(chrome: ChildProcess | undefined) {
+  if (!chrome || chrome.exitCode !== null || chrome.signalCode !== null) return;
+  const exited = new Promise<void>((ok) => chrome.once('exit', () => ok()));
+  chrome.kill();
+  await Promise.race([exited, sleep(5_000)]);
+}
+
+/** Removes the temporary Chrome profile. A failure here only leaves a temp folder behind; it never hides the result. */
+function removeProfile(dir: string) {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (e) {
+    console.error(
+      `Could not remove the temporary Chrome profile ${relative(ROOT, dir)} (${(e as Error).message}). It holds no demo data; delete it by hand.`,
+    );
   }
 }
 

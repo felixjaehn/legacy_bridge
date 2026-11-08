@@ -38,6 +38,13 @@ const newValidity = {
   ConditionQuantityUnit: 'PC',
 };
 
+describe('SAP mock – browser UI', () => {
+  it('answers the browser favicon request without an error status', async () => {
+    const { app } = sapMock();
+    expect((await app.request('/favicon.ico')).status).toBe(204);
+  });
+});
+
 describe('SAP mock – contract with the self-authored $metadata', () => {
   it('serves the same $metadata the generator reads', async () => {
     const { app } = sapMock();

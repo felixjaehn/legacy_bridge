@@ -369,6 +369,8 @@ export function createSapMock(o: SapMockOptions) {
   );
 
   app.get('/', (c) => c.redirect('/ui'));
+  // Browsers ask for a favicon on every page; answer "no icon" instead of a 404 in the console.
+  app.get('/favicon.ico', (c) => c.body(null, 204));
   app.get('/ui', (c) => c.html(renderIndex(db)));
   app.get('/ui/inforecord/:id', (c) => {
     const html = renderInfoRecord(db, c.req.param('id'));

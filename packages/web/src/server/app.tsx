@@ -145,6 +145,8 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   app.get('/assets/app.css', (c) => c.body(APP_CSS, 200, { 'content-type': 'text/css; charset=utf-8' }));
   app.get('/assets/approve.js', (c) => c.body(APPROVE_JS, 200, { 'content-type': 'text/javascript; charset=utf-8' }));
   app.get('/assets/flow.js', (c) => c.body(FLOW_JS, 200, { 'content-type': 'text/javascript; charset=utf-8' }));
+  // Browsers ask for a favicon on every page; answer "no icon" instead of a 404 in the console.
+  app.get('/favicon.ico', (c) => c.body(null, 204));
 
   app.get('/', (c) => c.redirect(o.console ? '/projects' : '/approvals', 303));
 

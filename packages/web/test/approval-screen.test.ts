@@ -258,6 +258,12 @@ describe('approval screen – keyboard and accessibility (task 11)', () => {
     expect(css).toMatch(/outline:3px solid var\(--color-focus\)/);
   });
 
+  it('answers the browser favicon request without an error status', async () => {
+    const { app } = setup();
+    const r = await app.request(`${BASE}/favicon.ico`);
+    expect(r.status).toBe(204);
+  });
+
   it('the static a11y checker reports zero findings on every screen', async () => {
     const s = await priceCase({ newPrice: '14.5', second: true });
     const plain = await requestApproval(s.env, s.target, { message: 'hello', Price: 13.1 }, { intent: '<b>x</b>' });
