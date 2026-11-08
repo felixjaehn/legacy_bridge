@@ -535,9 +535,8 @@ async function scenes(cdp: Cdp, stack: Stack, cleanups: Array<() => Promise<void
   await signIn(aliceC, c, 'alice', '/projects/inforecord/host');
   await aliceC.click('form[action="/projects/inforecord/tokens"] button');
   const token = await aliceC.eval<string>('document.querySelector("#issued-token").value');
-  await aliceC.eval(
-    `(() => { const s = document.createElement('style'); s.textContent = '#issued-token{filter:blur(5px)}'; document.head.append(s); })()`,
-  );
+  // CSSOM assignment: the console's CSP (style-src 'self') blocks injected <style> elements, not element.style.
+  await aliceC.eval(`(() => { document.querySelector('#issued-token').style.filter = 'blur(5px)'; })()`);
   await aliceC.shot('hosted', 'token-issued');
   await bobC.goto(`${c}/projects/inforecord/flow`);
   await bobC.shot('flow', 'waiting-for-first-call');
