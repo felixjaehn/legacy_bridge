@@ -21,7 +21,9 @@ const ICONS = {
     'M12 9v4',
     'M12 17h.01',
   ],
+  'arrow-down-right': ['m7 7 10 10', 'M17 7v10H7'],
   'arrow-right': ['M5 12h14', 'm12 5 7 7-7 7'],
+  'arrow-up-right': ['M7 7h10v10', 'M7 17 17 7'],
   ban: [CIRCLE_10, 'm4.9 4.9 14.2 14.2'],
   'check-circle': [CIRCLE_10, 'm9 12 2 2 4-4'],
   'chevron-right': ['m9 18 6-6-6-6'],
@@ -74,6 +76,7 @@ const ICONS = {
   lock: [['rect', 3, 11, 18, 11, 2], 'M7 11V7a5 5 0 0 1 10 0v4'],
   'log-out': ['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'm16 17 5-5-5-5', 'M21 12H9'],
   menu: ['M4 12h16', 'M4 6h16', 'M4 18h16'],
+  minus: ['M5 12h14'],
   play: ['M6 3 20 12 6 21Z'],
   'scroll-text': [
     'M15 12h-5',

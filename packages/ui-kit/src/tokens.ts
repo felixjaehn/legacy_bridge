@@ -5,8 +5,9 @@ import { AA_NORMAL, contrastRatio } from './contrast.ts';
  * - `audit`: calm, light B2B palette (white cards on a very light grey canvas, slate ink, hairline borders, one deep
  *   indigo accent, emerald/amber/rose status colours with tinted backgrounds). Used by the console, the approval
  *   screen and the auditor view (auditors must trust it).
- * - `dark`: near-black canvas, gray-800 panels, white ink and white/60 muted text, for demo surfaces such as the
- *   landing page. No effect on meaning.
+ * - `dark`: near-black canvas, neutral grey panels and hairlines (no blue tint, in the manner of Profound and Vercel),
+ *   white ink and grey muted text, for demo surfaces such as the landing page. No effect on meaning.
+ * Dashboard additions per mode: a 12-step `neutral` scale, an ordered `chart` palette and named `type` styles.
  */
 export type Mode = 'audit' | 'dark';
 
@@ -56,9 +57,87 @@ export interface ColorTokens {
   untrustedBg: string;
 }
 
+/**
+ * Meaning of each of the 12 neutral steps (after Radix Colors, with the Geist rule of one fixed meaning per step).
+ * Index 0 is step 1.
+ */
+export const NEUTRAL_STEPS = [
+  'app background, card surface',
+  'subtle background: table headers, code blocks, striped rows',
+  'component background: chips, segmented control track',
+  'hovered component background',
+  'pressed or selected component background, hairline borders',
+  'subtle borders and separators, chart grid lines',
+  'interactive borders',
+  'hovered borders, chart axis lines',
+  'solid backgrounds, placeholder bars',
+  'hovered solid backgrounds',
+  'secondary text and icons (4.5:1 on steps 1 and 2)',
+  'primary text and icons',
+] as const;
+
+/** Twelve greys, step 1 first. Step 1 equals `color.bg`, step 11 `color.muted`, step 12 `color.ink`. */
+export type NeutralScale = [
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+];
+
+export interface ChartTokens {
+  /**
+   * Eight series colours, applied strictly in this order (IBM Carbon data visualisation order, chosen so neighbours
+   * differ clearly). Each reaches 3:1 against bg, panel and canvas (WCAG 1.4.11).
+   */
+  categorical: [string, string, string, string, string, string, string, string];
+  /**
+   * Five-step single-hue palette for ordered data, smallest value first. In light mode larger values are darker, in
+   * dark mode lighter. Steps are not required to reach 3:1, so cells always print their value.
+   */
+  sequential: [string, string, string, string, string];
+}
+
+/** Named text styles after Vercel Geist: size, line height, weight and letter spacing travel together. */
+export const TYPE_STYLE_NAMES = [
+  'heading-32',
+  'heading-24',
+  'heading-20',
+  'heading-16',
+  'heading-14',
+  'label-14',
+  'label-13',
+  'label-12',
+  'copy-16',
+  'copy-14',
+  'copy-13',
+  'mono-13',
+  'mono-12',
+] as const;
+export type TypeStyleName = (typeof TYPE_STYLE_NAMES)[number];
+
+export interface TypeStyle {
+  size: string;
+  lineHeight: string;
+  weight: number;
+  tracking: string;
+  /** Use the monospace font stack. */
+  mono?: boolean;
+}
+
 export interface Tokens {
   mode: Mode;
   color: ColorTokens;
+  neutral: NeutralScale;
+  chart: ChartTokens;
+  type: Record<TypeStyleName, TypeStyle>;
   font: { body: string; mono: string; size: string };
   space: { xs: string; sm: string; md: string; lg: string; xl: string };
   radius: string;
@@ -73,6 +152,23 @@ const FONT = {
   size: '16px',
 };
 const SPACE = { xs: '.25rem', sm: '.5rem', md: '1rem', lg: '1.75rem', xl: '2.5rem' };
+
+/** Text styles (same in both modes). Sizes in rem so they follow the user's font size setting. */
+const TYPE: Record<TypeStyleName, TypeStyle> = {
+  'heading-32': { size: '2rem', lineHeight: '2.5rem', weight: 600, tracking: '-0.04em' },
+  'heading-24': { size: '1.5rem', lineHeight: '2rem', weight: 600, tracking: '-0.03em' },
+  'heading-20': { size: '1.25rem', lineHeight: '1.625rem', weight: 600, tracking: '-0.02em' },
+  'heading-16': { size: '1rem', lineHeight: '1.5rem', weight: 600, tracking: '-0.01em' },
+  'heading-14': { size: '.875rem', lineHeight: '1.25rem', weight: 600, tracking: '-0.005em' },
+  'label-14': { size: '.875rem', lineHeight: '1.25rem', weight: 400, tracking: '0' },
+  'label-13': { size: '.8125rem', lineHeight: '1rem', weight: 400, tracking: '0' },
+  'label-12': { size: '.75rem', lineHeight: '1rem', weight: 400, tracking: '0' },
+  'copy-16': { size: '1rem', lineHeight: '1.5rem', weight: 400, tracking: '0' },
+  'copy-14': { size: '.875rem', lineHeight: '1.25rem', weight: 400, tracking: '0' },
+  'copy-13': { size: '.8125rem', lineHeight: '1.125rem', weight: 400, tracking: '0' },
+  'mono-13': { size: '.8125rem', lineHeight: '1.25rem', weight: 400, tracking: '0', mono: true },
+  'mono-12': { size: '.75rem', lineHeight: '1rem', weight: 400, tracking: '0', mono: true },
+};
 
 export const TOKENS: Record<Mode, Tokens> = {
   audit: {
@@ -111,6 +207,27 @@ export const TOKENS: Record<Mode, Tokens> = {
       markBg: '#fef08a',
       untrustedBg: '#f8fafc',
     },
+    neutral: [
+      '#ffffff',
+      '#f8fafc',
+      '#f1f5f9',
+      '#eaeff5',
+      '#e2e8f0',
+      '#d5dde7',
+      '#cbd5e1',
+      '#94a3b8',
+      '#64748b',
+      '#56657a',
+      '#475569',
+      '#0f172a',
+    ],
+    chart: {
+      // Carbon light order: Purple 70, Cyan 50, Teal 70, Magenta 70, Red 50, Red 90, Green 60, Blue 80.
+      categorical: ['#6929c4', '#1192e8', '#005d5d', '#9f1853', '#fa4d56', '#570408', '#198038', '#002d9c'],
+      // Carbon Purple 20, 40, 60, 70, 90: darker means more.
+      sequential: ['#e8daff', '#be95ff', '#8a3ffc', '#6929c4', '#31135e'],
+    },
+    type: TYPE,
     font: FONT,
     space: SPACE,
     radius: '8px',
@@ -125,13 +242,13 @@ export const TOKENS: Record<Mode, Tokens> = {
     mode: 'dark',
     color: {
       bg: '#0a0a0a',
-      panel: '#111827',
+      panel: '#171717',
       canvas: '#000000',
       sidebar: '#0a0a0a',
       ink: '#ffffff',
       muted: '#a3a3a3',
-      line: '#1f2937',
-      control: '#6b7280',
+      line: '#262626',
+      control: '#737373',
       accent: '#a5b4fc',
       onAccent: '#0a0a0a',
       accentBg: '#1e1b4b',
@@ -146,7 +263,7 @@ export const TOKENS: Record<Mode, Tokens> = {
       warnBg: '#2b1d05',
       badBg: '#2d0a14',
       infoBg: '#0b1a33',
-      neutralBg: '#1f2937',
+      neutralBg: '#262626',
       gradientFrom: '#ffffff',
       gradientTo: '#a3a3a3',
       onGradient: '#0a0a0a',
@@ -157,6 +274,28 @@ export const TOKENS: Record<Mode, Tokens> = {
       markBg: '#4a3f12',
       untrustedBg: '#0f0f12',
     },
+    // Pure greys, no tint (Profound-style near-black).
+    neutral: [
+      '#0a0a0a',
+      '#171717',
+      '#1f1f1f',
+      '#262626',
+      '#2e2e2e',
+      '#333333',
+      '#404040',
+      '#525252',
+      '#737373',
+      '#8a8a8a',
+      '#a3a3a3',
+      '#ffffff',
+    ],
+    chart: {
+      // Carbon dark order: Purple 60, Cyan 40, Teal 60, Magenta 40, Red 50, Red 10, Green 30, Blue 50.
+      categorical: ['#8a3ffc', '#33b1ff', '#007d79', '#ff7eb6', '#fa4d56', '#fff1f1', '#6fdc8c', '#4589ff'],
+      // Carbon Purple 90, 70, 60, 40, 20: lighter means more.
+      sequential: ['#31135e', '#6929c4', '#8a3ffc', '#be95ff', '#e8daff'],
+    },
+    type: TYPE,
     font: FONT,
     space: SPACE,
     radius: '8px',
@@ -251,7 +390,42 @@ export function contrastFindings(tokens: Record<Mode, Tokens> = TOKENS): Contras
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-/** CSS custom properties for one mode, e.g. `--color-ink`, `--space-md`. */
+export interface DataVizFinding {
+  mode: Mode;
+  /** `chart-<n>` or `neutral-<step>`. */
+  fg: string;
+  /** A `ColorTokens` key or `neutral-<step>`. */
+  bg: string;
+  ratio: number;
+  required: number;
+}
+
+const CHART_SURFACES = ['bg', 'panel', 'canvas'] as const;
+
+/**
+ * Contrast problems of the dashboard tokens (empty = all pass): every chart colour needs 3:1 against bg, panel and
+ * canvas (WCAG 1.4.11 non-text), neutral steps 11 and 12 need 4.5:1 on steps 1 and 2 (text).
+ */
+export function dataVizFindings(tokens: Record<Mode, Tokens> = TOKENS): DataVizFinding[] {
+  const out: DataVizFinding[] = [];
+  for (const t of Object.values(tokens)) {
+    t.chart.categorical.forEach((c, i) => {
+      for (const bg of CHART_SURFACES) {
+        const ratio = contrastRatio(c, t.color[bg]);
+        if (ratio < 3) out.push({ mode: t.mode, fg: `chart-${i + 1}`, bg, ratio, required: 3 });
+      }
+    });
+    for (const fg of [11, 12])
+      for (const bg of [1, 2]) {
+        const ratio = contrastRatio(t.neutral[fg - 1]!, t.neutral[bg - 1]!);
+        if (ratio < AA_NORMAL)
+          out.push({ mode: t.mode, fg: `neutral-${fg}`, bg: `neutral-${bg}`, ratio, required: AA_NORMAL });
+      }
+  }
+  return out;
+}
+
+/** CSS custom properties for one mode, e.g. `--color-ink`, `--space-md`, `--neutral-6`, `--chart-1`. */
 export function tokenVariables(t: Tokens): string {
   const vars = [
     ...Object.entries(t.color).map(([k, v]) => `--color-${kebab(k)}:${v}`),
@@ -262,6 +436,15 @@ export function tokenVariables(t: Tokens): string {
     `--radius:${t.radius}`,
     `--radius-lg:${t.radiusLg}`,
     ...Object.entries(t.shadow).map(([k, v]) => `--shadow-${k}:${v}`),
+    ...t.neutral.map((v, i) => `--neutral-${i + 1}:${v}`),
+    ...t.chart.categorical.map((v, i) => `--chart-${i + 1}:${v}`),
+    ...t.chart.sequential.map((v, i) => `--seq-${i + 1}:${v}`),
+    ...Object.entries(t.type).flatMap(([name, s]) => [
+      `--type-${name}-size:${s.size}`,
+      `--type-${name}-line:${s.lineHeight}`,
+      `--type-${name}-weight:${s.weight}`,
+      `--type-${name}-tracking:${s.tracking}`,
+    ]),
   ];
   return vars.join(';');
 }

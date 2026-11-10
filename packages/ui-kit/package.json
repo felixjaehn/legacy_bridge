@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "description": "Design tokens (audit and dark mode), shared hono/jsx components and a static accessibility checker.",
+  "description": "Design tokens (audit and dark mode, neutral scale, chart palettes, type styles), shared hono/jsx components including dashboard components and CSP-safe SVG charts, number and chart helpers, and a static accessibility checker.",
   "exports": {
     ".": "./src/index.ts"
   },

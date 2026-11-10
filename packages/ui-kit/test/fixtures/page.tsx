@@ -1,7 +1,10 @@
 /** @jsxImportSource hono/jsx */
 import {
+  ActivityFeed,
   AppShell,
   Badge,
+  BarChart,
+  BarList,
   Button,
   ButtonLink,
   Callout,
@@ -10,21 +13,33 @@ import {
   CardHeader,
   CheckboxGroup,
   CodeBlock,
+  DashboardCell,
+  DashboardGrid,
   DataTable,
+  DonutChart,
   DownloadLink,
   EmptyState,
+  FacetFilter,
   FeatureGrid,
   Field,
   Hero,
   KeyValue,
+  LineChart,
+  Meter,
+  MetricCard,
+  MetricGrid,
   PageHeader,
+  RankedTable,
   SearchField,
+  SectionHeader,
+  SegmentedControl,
   SiteNav,
   StatCard,
   StatGrid,
   StatusBadge,
   Steps,
   TabNav,
+  formatDelta,
 } from '../../src/index.ts';
 
 /** A console page built only from the design system, with invented test data. */
@@ -194,6 +209,211 @@ export function landingPage(): string {
             ]}
           />
         </main>
+      </body>
+    </html>
+  );
+  return `<!doctype html>${String(page)}`;
+}
+
+const DAYS = Array.from({ length: 15 }, (_, i) => `Nov ${i + 1}`);
+const ALLOWED = [120, 150, 180, 170, 220, 260, 240, 300, 340, 310, 290, 330, 360, 350, 380];
+const BLOCKED = [4, 6, 3, 8, 5, 9, 4, 7, 6, 5, 3, 4, 6, 2, 3];
+
+/** Every dashboard component on one console page, with invented test data. */
+export function dashboardKitPage(mode: 'audit' | 'dark' = 'audit'): string {
+  const page = (
+    <html lang="en" data-mode={mode}>
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Overview - Legacy Bridge</title>
+      </head>
+      <body>
+        <AppShell
+          brand={{ name: 'Legacy Bridge', href: '/' }}
+          nav={[{ items: [{ label: 'Overview', href: '/overview', icon: 'layout-dashboard', current: true }] }]}
+          context="Overview"
+        >
+          <PageHeader
+            title="Overview"
+            description="Calls, approvals and blocked actions across all projects."
+            actions={
+              <SegmentedControl
+                label="Time range"
+                items={[
+                  { label: '24h', href: '?range=24h' },
+                  { label: '7d', href: '?range=7d' },
+                  { label: '30d', href: '?range=30d', current: true },
+                  { label: 'All time', href: '?range=all' },
+                ]}
+              />
+            }
+          />
+          <MetricGrid label="Key figures">
+            <MetricCard
+              label="Tool calls"
+              value="4.1K"
+              delta={formatDelta(4120, 3600)}
+              hint="last 30 days"
+              sparkline={ALLOWED}
+              href="/audit"
+            />
+            <MetricCard
+              label="Blocked calls"
+              value="75"
+              delta={formatDelta(75, 60)}
+              positive="down"
+              sparkline={BLOCKED}
+            />
+            <MetricCard label="Open approvals" value="3" delta={formatDelta(3, 3)} icon="clock" />
+            <MetricCard label="Personal values masked" value="98.6" unit="%" delta={formatDelta(98.6, 97.9)} />
+          </MetricGrid>
+          <SectionHeader title="Usage" description="Every call on the record." />
+          <DashboardGrid label="Usage">
+            <DashboardCell span={8}>
+              <Card>
+                <CardHeader title="Tool calls per day" description="Allowed and blocked" />
+                <CardBody>
+                  <LineChart
+                    title="Tool calls per day"
+                    labels={DAYS}
+                    variant="area"
+                    series={[
+                      { name: 'Allowed', values: ALLOWED },
+                      { name: 'Blocked', values: BLOCKED },
+                    ]}
+                  />
+                </CardBody>
+              </Card>
+            </DashboardCell>
+            <DashboardCell span={4}>
+              <Card>
+                <CardHeader title="Calls by system" />
+                <CardBody>
+                  <DonutChart
+                    title="Calls by system"
+                    centerValue="4.1K"
+                    centerLabel="calls"
+                    items={[
+                      { label: 'SAP mock', value: 2400 },
+                      { label: 'Parcel Tracking mock', value: 1100 },
+                      { label: 'COBOL batch', value: 620 },
+                    ]}
+                  />
+                </CardBody>
+              </Card>
+            </DashboardCell>
+            <DashboardCell span={6}>
+              <Card>
+                <CardHeader title="Calls by tool" />
+                <CardBody>
+                  <BarList
+                    label="Calls by tool"
+                    items={[
+                      { label: 'inforecord_read', value: 2100, href: '/tools/inforecord_read' },
+                      { label: 'po_create', value: 820 },
+                      { label: 'payee_verify', value: 410 },
+                    ]}
+                  />
+                </CardBody>
+              </Card>
+            </DashboardCell>
+            <DashboardCell span={6}>
+              <Card>
+                <CardHeader title="Approvals per weekday" />
+                <CardBody>
+                  <BarChart
+                    title="Approvals per weekday"
+                    labels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri']}
+                    stacked
+                    series={[
+                      { name: 'Approved', values: [5, 8, 6, 9, 4] },
+                      { name: 'Rejected', values: [1, 0, 2, 1, 1] },
+                    ]}
+                  />
+                </CardBody>
+              </Card>
+            </DashboardCell>
+            <DashboardCell span={6}>
+              <Card>
+                <CardHeader title="Most active agents" />
+                <CardBody>
+                  <RankedTable
+                    caption="Most active agents"
+                    captionHidden
+                    nameLabel="Agent"
+                    columns={[{ label: 'Calls' }, { label: 'Blocked' }]}
+                    deltaLabel="Change"
+                    rows={[
+                      {
+                        name: 'Procurement agent',
+                        href: '/agents/procurement',
+                        values: [2300, 41],
+                        delta: formatDelta(2300, 2000),
+                      },
+                      { name: 'Payroll agent', values: [1200, 30], delta: formatDelta(1200, 1300) },
+                    ]}
+                  />
+                </CardBody>
+              </Card>
+            </DashboardCell>
+            <DashboardCell span={3}>
+              <Card>
+                <CardHeader title="Limits" />
+                <CardBody>
+                  <Meter label="Rate limit" value={84} max={100} valueText="84 of 100 calls per minute" />
+                  <Meter label="Result cap" value={120} max={500} />
+                </CardBody>
+              </Card>
+            </DashboardCell>
+            <DashboardCell span={3}>
+              <Card>
+                <CardHeader title="Filter" />
+                <CardBody>
+                  <FacetFilter
+                    title="Category"
+                    items={[
+                      { label: 'Reads', value: 'read', count: 3900, href: '?category=read', selected: true },
+                      { label: 'Writes', value: 'write', count: 145, href: '?category=write' },
+                      { label: 'Reveals', value: 'reveal', count: 12, href: '?category=reveal' },
+                    ]}
+                  />
+                </CardBody>
+              </Card>
+            </DashboardCell>
+            <DashboardCell span={12}>
+              <Card>
+                <CardHeader title="Recent activity" />
+                <CardBody>
+                  <ActivityFeed
+                    label="Recent activity"
+                    events={[
+                      {
+                        id: 'evt_1',
+                        action: 'approval.granted',
+                        occurredAt: '2026-11-07T10:00:00Z',
+                        occurredAtText: '10:00 UTC',
+                        actor: { type: 'user', id: 'usr_bob', name: 'Bob Example' },
+                        targets: [{ type: 'tool', id: 'inforecord_update_price' }],
+                        context: { location: '127.0.0.1' },
+                        status: 'approved',
+                      },
+                      {
+                        id: 'evt_2',
+                        action: 'tool.blocked',
+                        occurredAt: '2026-11-07T09:58:00Z',
+                        occurredAtText: '09:58 UTC',
+                        actor: { type: 'agent', id: 'procurement-agent' },
+                        targets: [{ type: 'tool', id: 'po_create' }],
+                        status: 'blocked',
+                      },
+                    ]}
+                  />
+                </CardBody>
+              </Card>
+            </DashboardCell>
+          </DashboardGrid>
+        </AppShell>
       </body>
     </html>
   );
