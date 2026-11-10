@@ -579,6 +579,22 @@ async function scenes(cdp: Cdp, stack: Stack, cleanups: Array<() => Promise<void
   await erin.setViewport(NARROW);
   await erin.goto(`${pay.webUrl}/audit`);
   await erin.shot('narrow', 'audit-home');
+
+  // Design system showcase: public and read-only, so a fresh visitor tab without sign-in.
+  console.error('Design system');
+  const visitor = await tab('visitor@console');
+  await visitor.goto(`${c}/design-system`);
+  await visitor.shot('design-system', 'dashboard-light');
+  await visitor.goto(`${c}/design-system?mode=dark`);
+  await visitor.shot('design-system', 'dashboard-dark');
+  // A different document each time, so every navigation fires a load event (a hash-only change would not).
+  await visitor.goto(`${c}/design-system#foundations`);
+  await visitor.shot('design-system', 'foundations-light');
+  await visitor.goto(`${c}/design-system?mode=dark#components`);
+  await visitor.shot('design-system', 'components-dark');
+  await visitor.setViewport(NARROW);
+  await visitor.goto(`${c}/design-system?range=7d`);
+  await visitor.shot('narrow', 'design-system');
 }
 
 function writeReport(chromeVersion: string) {

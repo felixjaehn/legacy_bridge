@@ -27,6 +27,7 @@ import { ApprovalPage, ListPage, LoginPage, NotFoundPage, ShellContext, type She
 import { SessionStore, sessionCookieName, sameOrigin, tokensEqual, type Session } from './sessions.ts';
 import { UserDirectory, type DemoUser } from './users.ts';
 import { LandingPage } from './landing.tsx';
+import { DesignSystemPage, designSystemQuery } from './design-system.tsx';
 import { renderPdf } from './pdf.ts';
 import { approvalLookup, closedReason, mayReveal, protectCorrections, revealValue } from './sensitive.ts';
 import { approvalView } from './view.ts';
@@ -164,6 +165,12 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
     signedIn(c)
       ? c.redirect(o.console ? '/projects' : '/approvals', 303)
       : page(c, <LandingPage console={!!o.console} />),
+  );
+
+  // Public, read-only design system showcase. Rendered without the shell context on purpose: it reads no session,
+  // no approval store and no audit log, only the validated query string.
+  app.get('/design-system', (c) =>
+    c.html(html`<!doctype html>${(<DesignSystemPage query={designSystemQuery(c.req.query())} />)}`),
   );
 
   app.get('/login', (c) => {

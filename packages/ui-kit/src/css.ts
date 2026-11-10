@@ -1,4 +1,4 @@
-import { TOKENS, TYPE_STYLE_NAMES, tokensCss } from './tokens.ts';
+import { TOKENS, TYPE_STYLE_NAMES, tokensCss, type ColorTokens } from './tokens.ts';
 
 /**
  * Base stylesheet of the design system. Served as a file from the app's own origin (/assets/app.css), so a strict
@@ -9,7 +9,8 @@ import { TOKENS, TYPE_STYLE_NAMES, tokensCss } from './tokens.ts';
  * key-value lists and empty states, 11 landing page, 12 legacy page frame (header.site, footer.site), 13 focus,
  * 14 motion (only with prefers-reduced-motion: no-preference), 15 forced colours, 16 dashboard and data
  * visualisation (type styles, metric cards, deltas, charts, bar lists, meters, segmented control, facet filters,
- * ranked tables, activity feed, dashboard grid, density; with its own motion and forced-colour rules).
+ * ranked tables, activity feed, dashboard grid, density; with its own motion and forced-colour rules), 17 token
+ * specimens (colour swatches, type, spacing, radius and shadow samples for the design system page).
  * Breakpoints: 40rem (small tablets) and 64rem (desktop with sidebar).
  */
 /** `.ui-text-<name>` utility classes for the Geist-style text styles in the tokens. */
@@ -31,6 +32,29 @@ const seriesClasses = () =>
         ? `\n.ui-chart-line.ui-series-${i + 1}, .ui-legend-line.ui-series-${i + 1} { stroke-dasharray:${dash}; }`
         : ''),
   ).join('\n');
+
+export type SwatchGroup = 'neutral' | 'chart' | 'seq' | 'color';
+
+const kebabKey = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+/** Class list of a colour swatch chip: `swatchClass('chart', 1)` is `ui-swatch-chip ui-swatch-chart-1`. */
+export function swatchClass(group: SwatchGroup, key: number | keyof ColorTokens): string {
+  return `ui-swatch-chip ui-swatch-${group}-${typeof key === 'number' ? key : kebabKey(key)}`;
+}
+
+/**
+ * One background rule per colour token (neutral steps, chart and sequential palettes, every named colour), generated
+ * from the token objects, so a swatch never needs an inline style and the stylesheet stays the single source.
+ */
+export function swatchClasses(): string {
+  const t = TOKENS.audit;
+  return [
+    ...t.neutral.map((_, i) => `.ui-swatch-neutral-${i + 1} { background:var(--neutral-${i + 1}); }`),
+    ...t.chart.categorical.map((_, i) => `.ui-swatch-chart-${i + 1} { background:var(--chart-${i + 1}); }`),
+    ...t.chart.sequential.map((_, i) => `.ui-swatch-seq-${i + 1} { background:var(--seq-${i + 1}); }`),
+    ...Object.keys(t.color).map((k) => `.ui-swatch-color-${kebabKey(k)} { background:var(--color-${kebabKey(k)}); }`),
+  ].join('\n');
+}
 
 export const UI_CSS = `${tokensCss()}
 
@@ -672,4 +696,33 @@ a.ui-metric-label:hover { color:var(--color-ink); text-decoration:underline; }
   .ui-segment[aria-current="page"], .ui-facet-option[aria-current="true"] { outline:2px solid CanvasText; }
   .ui-delta { border:1px solid CanvasText; }
 }
+
+/* 17. Token specimens: colour swatches, type, spacing, radius and shadow samples (design system page) -------- */
+.ui-swatch-grid { list-style:none; margin:0; padding:0; display:grid; gap:.75rem;
+  grid-template-columns:repeat(auto-fill, minmax(10.5rem, 1fr)); }
+.ui-swatch { display:grid; gap:.375rem; align-content:start; min-width:0; }
+.ui-swatch-chip { display:block; height:3rem; border-radius:var(--radius); border:1px solid var(--color-line); }
+.ui-swatch-name { font-size:.8125rem; font-weight:500; }
+.ui-swatch-value, .ui-swatch-ratio { font-family:var(--font-mono); font-size:.75rem; color:var(--color-muted);
+  font-variant-numeric:tabular-nums; }
+.ui-swatch-note { font-size:.75rem; color:var(--color-muted); line-height:1.35; }
+${swatchClasses()}
+.ui-specimen-list { list-style:none; margin:0; padding:0; display:grid; }
+.ui-specimen { display:grid; gap:.25rem; padding:.75rem 0; border-bottom:1px solid var(--color-line); min-width:0; }
+.ui-specimen:last-child { border-bottom:0; }
+.ui-specimen-meta { font-family:var(--font-mono); font-size:.75rem; color:var(--color-muted); }
+.ui-specimen-sample { overflow-wrap:anywhere; }
+.ui-space-sample { display:block; height:.75rem; border-radius:2px; background:var(--chart-1); }
+.ui-space-sample-xs { width:var(--space-xs); } .ui-space-sample-sm { width:var(--space-sm); }
+.ui-space-sample-md { width:var(--space-md); } .ui-space-sample-lg { width:var(--space-lg); }
+.ui-space-sample-xl { width:var(--space-xl); }
+.ui-shape-grid { display:grid; gap:1rem; grid-template-columns:repeat(auto-fill, minmax(8rem, 1fr)); }
+.ui-shape-sample { display:grid; place-items:center; min-height:5rem; padding:.5rem; text-align:center;
+  border:1px solid var(--color-line); background:var(--color-bg); font-family:var(--font-mono); font-size:.75rem;
+  color:var(--color-muted); }
+.ui-radius-sample { border-radius:var(--radius); } .ui-radius-sample-lg { border-radius:var(--radius-lg); }
+.ui-shadow-sample-sm { box-shadow:var(--shadow-sm); border-radius:var(--radius); }
+.ui-shadow-sample-md { box-shadow:var(--shadow-md); border-radius:var(--radius); }
+.ui-shadow-sample-lg { box-shadow:var(--shadow-lg); border-radius:var(--radius); }
+@media (forced-colors: active) { .ui-swatch-chip { forced-color-adjust:none; } }
 `;

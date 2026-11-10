@@ -307,6 +307,9 @@ export function LandingPage(props: { console: boolean }) {
         <footer class="landing-footer">
           <div class="landing-footer-inner">
             <BrandLink brand={BRAND} />
+            <a class="landing-footer-link" href="/design-system">
+              Design system
+            </a>
             <p>
               Works with SAP systems; not affiliated with SAP SE. Every name, number and IBAN shown here is invented
               demo data.

@@ -289,6 +289,8 @@ h2.landing-left { margin-top:1rem; }
 .landing-footer-inner { max-width:72rem; margin:0 auto; padding:2rem 1rem; display:flex; flex-wrap:wrap; align-items:center;
   justify-content:space-between; gap:1rem; }
 .landing-footer-inner p { margin:0; max-width:40rem; }
+.landing-footer-link { color:var(--color-muted); }
+.landing-footer-link:hover { color:var(--color-ink); }
 @media (min-width: 64rem) { .landing-split { grid-template-columns:minmax(0, 1fr) minmax(0, 1.1fr); gap:3rem; } }
 `;
 
