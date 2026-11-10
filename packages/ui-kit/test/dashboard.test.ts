@@ -536,4 +536,34 @@ describe('dashboard kit page', () => {
     expect(UI_CSS).toMatch(/@media \(forced-colors: active\) \{[\s\S]*\.ui-chart-line[\s\S]*CanvasText/);
     expect(UI_CSS).toContain('tabular-nums');
   });
+
+  it('in forced colours, bar, donut and legend-dot parts keep their series colour, outlined in CanvasText', () => {
+    const blocks = [...UI_CSS.matchAll(/@media \(forced-colors: active\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]!);
+    const rule = (sel: string) =>
+      blocks.flatMap((b) => b.split('\n')).find((l) => l.includes(sel) && l.includes('forced-color-adjust')) ?? '';
+    for (const sel of ['.ui-chart-bar', '.ui-donut-segment', '.ui-legend-dot']) {
+      expect(rule(sel), sel).toContain('forced-color-adjust:none');
+    }
+    const css = blocks.join('\n');
+    expect(css).not.toMatch(/\.ui-chart-bar, \.ui-donut-segment \{ fill:CanvasText/);
+    expect(css).toMatch(/\.ui-chart-bar, \.ui-donut-segment[^}]*stroke:CanvasText/);
+    expect(css).toMatch(/\.ui-legend-dot[^}]*border:1px solid CanvasText/);
+  });
+
+  it('LineChart places a shorter series on the same x slots as the labels', () => {
+    const html = render(
+      LineChart({
+        title: 'Calls',
+        labels: ['a', 'b', 'c', 'd', 'e'],
+        series: [
+          { name: 'Long', values: [1, 2, 3, 4, 5] },
+          { name: 'Short', values: [1, 2, 3] },
+        ],
+      }),
+    );
+    const lines = all(parseHtml(html), (n) => hasClass(n, 'ui-chart-line')).map((n) => n.attrs.d ?? '');
+    const xs = (d: string) => [...d.matchAll(/[ML](-?[\d.]+) /g)].map((m) => Number(m[1]));
+    expect(xs(lines[0]!)).toEqual([0, 150, 300, 450, 600]);
+    expect(xs(lines[1]!)).toEqual([0, 150, 300]);
+  });
 });

@@ -682,13 +682,15 @@ a.ui-metric-label:hover { color:var(--color-ink); text-decoration:underline; }
   .ui-segment, .ui-facet-option { transition:background-color .15s ease, color .15s ease, box-shadow .15s ease; }
 }
 
-/* Forced colours: series become CanvasText strokes and fills; dash patterns and legends keep them apart. */
+/* Forced colours: lines become CanvasText and stay apart by their dash pattern. Bar, donut and legend-dot parts keep
+   their series colour (forced-color-adjust:none) with a CanvasText outline, because a single system colour would make
+   every part look the same; the legend (in stack and clockwise order) and the data table carry the same values. */
 @media (forced-colors: active) {
   .ui-chart-line, .ui-legend-line, .ui-sparkline-line { stroke:CanvasText; }
   .ui-chart-area, .ui-sparkline-area { fill:none; }
-  .ui-chart-bar, .ui-donut-segment { fill:CanvasText; stroke:Canvas; }
+  .ui-chart-bar, .ui-donut-segment { forced-color-adjust:none; stroke:CanvasText; }
   .ui-chart-gridline { stroke:GrayText; }
-  .ui-legend-dot { border:.3125rem solid CanvasText; }
+  .ui-legend-dot { forced-color-adjust:none; border:1px solid CanvasText; }
   .ui-bar-list-bar, .ui-meter-fill { fill:Highlight; fill-opacity:1; }
   .ui-bar-list-label { color:CanvasText; }
   .ui-bar-list-svg { opacity:.35; }

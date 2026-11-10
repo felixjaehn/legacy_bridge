@@ -13,6 +13,10 @@ export interface ActivityEvent {
   occurredAtText?: string;
   actor: { type: string; id: string; name?: string };
   targets: Array<{ type: string; id: string; name?: string }>;
+  /**
+   * `location` names the system or host the event ran on (for example "MCP runtime"). Never put a person's IP address
+   * here: the audit rules allow pseudonyms only, and the feed prints this value next to the actor.
+   */
   context?: { location?: string; userAgent?: string };
   /** Result word, shown as a StatusBadge (approved, blocked, ...). */
   status?: string;

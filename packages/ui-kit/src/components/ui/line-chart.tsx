@@ -26,7 +26,8 @@ export function xLabelIndexes(n: number): number[] {
 /**
  * Time-series chart (Profound "Active users" style): compact y ticks from niceTicks, first/middle/last date on the
  * x axis, horizontal grid lines only, one colour and dash pattern per series, a legend for several series and the
- * numbers as a table behind "Show data table". `variant: 'area'` fills under each line.
+ * numbers as a table behind "Show data table". `variant: 'area'` fills under each line. All series share the x slots
+ * of the longest one, so a shorter series starts at the first label and ends early instead of being stretched.
  */
 export function LineChart(props: {
   /** Names the chart for screen readers and captions the data table. */
@@ -80,7 +81,7 @@ export function LineChart(props: {
               ? series.map((s, i) => (
                   <path
                     class={`ui-chart-area ${seriesClass(i)}`}
-                    d={areaPath(s.values, BOX, domain)}
+                    d={areaPath(s.values, BOX, domain, n)}
                     aria-hidden="true"
                   />
                 ))
@@ -88,7 +89,7 @@ export function LineChart(props: {
             {series.map((s, i) => (
               <path
                 class={`ui-chart-line ${seriesClass(i)}`}
-                d={linePath(s.values, BOX, domain)}
+                d={linePath(s.values, BOX, domain, n)}
                 vector-effect="non-scaling-stroke"
                 aria-hidden="true"
               />

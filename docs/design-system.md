@@ -249,6 +249,11 @@ Applied strictly in this order. The ratio is the lowest against `bg`, `panel` an
 | chart-7 | `#198038` | 4.72:1       | `#6fdc8c` | 10.49:1      |
 | chart-8 | `#002d9c` | 10.65:1      | `#4589ff` | 5.36:1       |
 
+Series 5 (red) and series 7 (green) share hue families with the `bad` and `ok` status colours. A chart with five or
+more series can therefore show a series that reads as "bad" or "good". Do not place such a chart next to status
+colours without a legend, and keep charts that sit beside status badges or meters to four series or fewer. We keep
+Carbon's order instead of reordering, because Carbon chose that order for contrast between neighbouring colours.
+
 ### 4.3 Sequential palette
 
 Smallest value first. Light mode: darker means more; dark mode: lighter means more. The low steps do not reach 3:1,
@@ -343,22 +348,22 @@ import { MetricCard, MetricGrid, formatCompact, formatDelta } from '@legacy-brid
 
 ### 5.1 Dashboard and data visualisation
 
-| Component                        | Purpose                                     | Main props                                                                                          | Accessibility                                                                              |
-| -------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `MetricGrid`, `MetricCard`       | KPI cards: label, big number, change, trend | `label`, `value`, `unit`, `delta`, `positive` (up, down, none), `hint`, `sparkline`, `href`, `icon` | grid is a labelled group; the change is a sentence for screen readers; trend is decorative |
-| `DeltaBadge`                     | change against the previous period          | `delta` (from `formatDelta`), `positive`                                                            | sign, arrow and text; tone never the only signal                                           |
-| `Sparkline`                      | small trend line                            | `values`, `label`, `series`                                                                         | `role="img"` with `aria-label` when labelled, hidden otherwise                             |
-| `LineChart`                      | time series as lines or areas               | `title`, `labels`, `series`, `variant` (line, area), `xLabel`, `format`                             | summary sentence, legend, data table with every value; dash pattern per series             |
-| `BarChart`                       | grouped or stacked bars                     | `title`, `labels`, `series`, `stacked`, `format`                                                    | summary sentence, legend, data table                                                       |
-| `DonutChart`                     | parts of a whole                            | `title`, `items`, `centerValue`, `centerLabel`, `xLabel`                                            | summary sentence and table with share per part                                             |
-| `BarList`                        | ranked horizontal bars (calls per tool)     | `label`, `items` (label, value, href), `max`, `format`                                              | a list; each item prints label and value as text                                           |
-| `Meter`                          | value against a limit                       | `label`, `value`, `max`, `warnAt`, `badAt`, `valueText`, `hint`                                     | `role="meter"` with value attributes and printed numbers                                   |
-| `SegmentedControl`               | time range or mode switch                   | `label`, `items` (label, href, current)                                                             | a labelled `<nav>` of links with `aria-current="page"`; works without JavaScript           |
-| `FacetFilter`                    | filters with live counts                    | `title`, `items` (label, value, count, href, selected), `variant` (links, checkboxes)               | links with `aria-current`, or a fieldset of checkboxes; counts have a hidden noun          |
-| `RankedTable`                    | leaderboard                                 | `caption`, `columns`, `rows` (name, href, values, delta), `nameLabel`, `deltaLabel`                 | real table with caption, row headers and right-aligned tabular numbers                     |
-| `ActivityFeed`                   | recent audit events (WorkOS shape)          | `label`, `events` (action, occurredAt, actor, targets, context, status), `empty`                    | an ordered list with `<time datetime>`; all event fields rendered as escaped text          |
-| `DashboardGrid`, `DashboardCell` | 12-column layout                            | `label`, `dense`; cell `span` 3, 4, 6, 8, 12                                                        | one column on phones, half or full width on tablets, the given span from 64rem             |
-| `SectionHeader`                  | title row above a group of cards            | `title`, `id`, `level`, `description`, `actions`                                                    | a real heading at the chosen level                                                         |
+| Component                        | Purpose                                     | Main props                                                                                          | Accessibility                                                                                                                                  |
+| -------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MetricGrid`, `MetricCard`       | KPI cards: label, big number, change, trend | `label`, `value`, `unit`, `delta`, `positive` (up, down, none), `hint`, `sparkline`, `href`, `icon` | grid is a labelled group; the change is a sentence for screen readers; trend is decorative                                                     |
+| `DeltaBadge`                     | change against the previous period          | `delta` (from `formatDelta`), `positive`                                                            | sign, arrow and text; tone never the only signal                                                                                               |
+| `Sparkline`                      | small trend line                            | `values`, `label`, `series`                                                                         | `role="img"` with `aria-label` when labelled, hidden otherwise                                                                                 |
+| `LineChart`                      | time series as lines or areas               | `title`, `labels`, `series`, `variant` (line, area), `xLabel`, `format`                             | summary sentence, legend, data table with every value; dash pattern per series; a shorter series uses the same x slots as the longest          |
+| `BarChart`                       | grouped or stacked bars                     | `title`, `labels`, `series`, `stacked`, `format`                                                    | summary sentence, legend in stack order (first series at the bottom), data table                                                               |
+| `DonutChart`                     | parts of a whole                            | `title`, `items`, `centerValue`, `centerLabel`, `xLabel`                                            | summary sentence, legend in clockwise order from the top, table with share per part                                                            |
+| `BarList`                        | ranked horizontal bars (calls per tool)     | `label`, `items` (label, value, href), `max`, `format`                                              | a list; each item prints label and value as text                                                                                               |
+| `Meter`                          | value against a limit                       | `label`, `value`, `max`, `warnAt`, `badAt`, `valueText`, `hint`                                     | `role="meter"` with value attributes and printed numbers                                                                                       |
+| `SegmentedControl`               | time range or mode switch                   | `label`, `items` (label, href, current)                                                             | a labelled `<nav>` of links with `aria-current="page"`; works without JavaScript                                                               |
+| `FacetFilter`                    | filters with live counts                    | `title`, `items` (label, value, count, href, selected), `variant` (links, checkboxes)               | links with `aria-current`, or a fieldset of checkboxes; counts have a hidden noun                                                              |
+| `RankedTable`                    | leaderboard                                 | `caption`, `columns`, `rows` (name, href, values, delta), `nameLabel`, `deltaLabel`                 | real table with caption, row headers and right-aligned tabular numbers                                                                         |
+| `ActivityFeed`                   | recent audit events (WorkOS shape)          | `label`, `events` (action, occurredAt, actor, targets, context, status), `empty`                    | an ordered list with `<time datetime>`; all event fields rendered as escaped text; `context.location` is a system or host, never a person's IP |
+| `DashboardGrid`, `DashboardCell` | 12-column layout                            | `label`, `dense`; cell `span` 3, 4, 6, 8, 12                                                        | one column on phones, half or full width on tablets, the given span from 64rem                                                                 |
+| `SectionHeader`                  | title row above a group of cards            | `title`, `id`, `level`, `description`, `actions`                                                    | a real heading at the chosen level                                                                                                             |
 
 ### 5.2 Core components
 
@@ -392,6 +397,13 @@ summaries (`src/charts.ts`); `swatchClass` and `swatchClasses` for token swatche
   tests.
 - **No client scripts for charts.** Without tooltips, every chart prints a data table and a summary sentence, which is
   also what assistive technology needs.
+- **Forced colours (Windows High Contrast).** Lines turn `CanvasText` and stay apart by their dash pattern. Bars,
+  donut segments and legend dots keep their series colour (`forced-color-adjust:none`) with a `CanvasText` outline,
+  because one system colour for every part would make the parts look identical. Their colours then have the same
+  contrast as in normal mode, which the high-contrast theme does not tune; the fallback is the legend (in stack or
+  clockwise order, with values for donuts) and the data table, which carry every value as text. Bars and donut
+  segments have no pattern fill: a `<pattern>` needs an id per page, and duplicated ids across charts break the
+  accessibility check. Verify this mode by hand, as static tests cannot render it.
 - **Links instead of widgets.** Range selectors, mode switches and filters are links with validated query values, so
   they work without JavaScript and the URL can be shared.
 

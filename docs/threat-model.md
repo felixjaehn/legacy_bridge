@@ -294,3 +294,13 @@ human. Nothing permits `autoApprove` by default.
 Residual risk: an `autoApprove` permit is as strong as its conditions. Review every new one (the Auditor agent flags
 permits for a whole system or without conditions). Splitting a large order into many small ones is not detected
 across requests; each part is on the record with its own facts.
+
+## Design system showcase (`packages/web` `/design-system`, `packages/ui-kit` dashboard components)
+
+| Threat                                                                                                                                     | Control                                                                                                                                                                       | Test                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The public showcase leaks session, approval or audit data                                                                                  | The page is rendered outside the signed-in shell and reads only the query string, validated against fixed lists; all data is invented                                         | `design-system.test.ts` "reads no session: a signed-in person sees the same page as a visitor", "validates mode, range and category against their allowed lists"  |
+| A screen copied from the showcase prints a person's IP address or a clear personal value next to their name (audit rules: pseudonyms only) | The example events carry no IP address and only placeholders such as `[[IBAN_20c2]]`; `ActivityEvent.context.location` is documented as a system or host, never a person's IP | `design-system.test.ts` "shows no IP address and no app vocabulary in the example data", "shows invented data only, with placeholders instead of personal values" |
+
+Residual risk: `ActivityFeed` cannot tell a host name from a person's IP address; the caller must follow the
+documented rule for `context.location`.

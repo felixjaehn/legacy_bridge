@@ -103,6 +103,30 @@ describe('linePath and areaPath', () => {
     expect(areaPath([], BOX)).toBe('');
   });
 
+  it('spreads a shorter series over a shared number of slots so it lines up with the labels', () => {
+    expect(seriesPoints([0, 10], BOX, { min: 0, max: 10 }, 3)).toEqual([
+      [0, 40],
+      [50, 0],
+    ]);
+    expect(linePath([0, 10], BOX, { min: 0, max: 10 }, 5)).toBe('M0 40L25 0');
+    expect(areaPath([0, 10], BOX, { min: 0, max: 10 }, 3)).toBe('M0 40L50 0L50 40L0 40Z');
+    // Fewer slots than values never squeezes points outside the box.
+    expect(seriesPoints([0, 5, 10], BOX, { min: 0, max: 10 }, 1)).toEqual(
+      seriesPoints([0, 5, 10], BOX, { min: 0, max: 10 }),
+    );
+  });
+
+  it('PBT: with shared slots, point i of any series sits at the same x', () => {
+    fc.assert(
+      fc.property(series, series, box, (a, b, bx) => {
+        const slots = Math.max(a.length, b.length);
+        const pa = seriesPoints(a, bx, undefined, slots);
+        const pb = seriesPoints(b, bx, undefined, slots);
+        for (let i = 0; i < Math.min(pa.length, pb.length); i++) expect(pa[i]![0]).toBe(pb[i]![0]);
+      }),
+    );
+  });
+
   it('PBT: every coordinate lies inside the box for any non-empty finite series', () => {
     fc.assert(
       fc.property(series, box, (values, b) => {

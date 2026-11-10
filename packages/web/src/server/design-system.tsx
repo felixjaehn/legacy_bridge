@@ -145,23 +145,28 @@ const wave = (n: number, base: number, amp: number, phase: number) =>
     Math.max(0, Math.round(base + amp * Math.sin(i / 1.9 + phase) + (base * 0.5 * i) / Math.max(1, n - 1))),
   );
 
+// Neutral example names: the web package is core, so no app vocabulary here (ARCH-01).
 const SYSTEMS = [
-  { name: 'SAP mock', base: 140, amp: 28, phase: 0 },
-  { name: 'Parcel Tracking mock', base: 62, amp: 14, phase: 1.3 },
+  { name: 'OData service', base: 140, amp: 28, phase: 0 },
+  { name: 'SOAP service', base: 62, amp: 14, phase: 1.3 },
   { name: 'COBOL batch', base: 24, amp: 8, phase: 2.4 },
 ];
 
 const TOOLS = [
-  { name: 'inforecord_list_validity', share: 0.41, blocked: 0.002, trend: 1.12 },
-  { name: 'parcel_get_status', share: 0.24, blocked: 0.001, trend: 1.05 },
-  { name: 'payroll_find_employee', share: 0.14, blocked: 0.01, trend: 0.94 },
-  { name: 'procurement_propose_validity', share: 0.09, blocked: 0.04, trend: 1.21 },
-  { name: 'payroll_propose_bank_change', share: 0.07, blocked: 0.06, trend: 1.02 },
-  { name: 'payee_verify', share: 0.05, blocked: 0.003, trend: 0.88 },
+  { name: 'orders_list', share: 0.41, blocked: 0.002, trend: 1.12 },
+  { name: 'shipment_get_status', share: 0.24, blocked: 0.001, trend: 1.05 },
+  { name: 'vendor_find', share: 0.14, blocked: 0.01, trend: 0.94 },
+  { name: 'order_propose_change', share: 0.09, blocked: 0.04, trend: 1.21 },
+  { name: 'vendor_propose_bank_change', share: 0.07, blocked: 0.06, trend: 1.02 },
+  { name: 'account_verify', share: 0.05, blocked: 0.003, trend: 0.88 },
 ];
 
 const SHARES: Record<Exclude<Category, 'all'>, number> = { read: 0.93, write: 0.062, critical: 0.008 };
 
+/**
+ * Example audit events. `context.location` names a system or host, never a person's IP address: the audit rules
+ * allow pseudonyms only.
+ */
 const EVENTS: Array<ActivityEvent & { category: Exclude<Category, 'all'> }> = [
   {
     id: 'evt_106',
@@ -170,8 +175,7 @@ const EVENTS: Array<ActivityEvent & { category: Exclude<Category, 'all'> }> = [
     occurredAt: '2026-11-07T10:04:00Z',
     occurredAtText: 'Nov 7, 10:04 UTC',
     actor: { type: 'user', id: 'bob' },
-    targets: [{ type: 'tool', id: 'procurement_propose_validity' }],
-    context: { location: '127.0.0.1' },
+    targets: [{ type: 'tool', id: 'order_propose_change' }],
     status: 'approved',
   },
   {
@@ -182,7 +186,6 @@ const EVENTS: Array<ActivityEvent & { category: Exclude<Category, 'all'> }> = [
     occurredAtText: 'Nov 7, 10:02 UTC',
     actor: { type: 'user', id: 'bob' },
     targets: [{ type: 'field', id: '[[IBAN_20c2]]' }],
-    context: { location: '127.0.0.1' },
     status: 'allowed',
   },
   {
@@ -191,11 +194,12 @@ const EVENTS: Array<ActivityEvent & { category: Exclude<Category, 'all'> }> = [
     action: 'tool.blocked',
     occurredAt: '2026-11-07T09:58:00Z',
     occurredAtText: 'Nov 7, 09:58 UTC',
-    actor: { type: 'agent', id: 'payroll-agent' },
+    actor: { type: 'agent', id: 'example-agent' },
     targets: [
-      { type: 'tool', id: 'payroll_apply_change' },
-      { type: 'employee', id: '[[EMPLOYEE_4b1e]]' },
+      { type: 'tool', id: 'vendor_apply_bank_change' },
+      { type: 'person', id: '[[PERSON_4b1e]]' },
     ],
+    context: { location: 'MCP runtime' },
     status: 'blocked',
   },
   {
@@ -204,11 +208,12 @@ const EVENTS: Array<ActivityEvent & { category: Exclude<Category, 'all'> }> = [
     action: 'approval.requested',
     occurredAt: '2026-11-07T09:51:00Z',
     occurredAtText: 'Nov 7, 09:51 UTC',
-    actor: { type: 'agent', id: 'payroll-agent' },
+    actor: { type: 'agent', id: 'example-agent' },
     targets: [
-      { type: 'tool', id: 'payroll_propose_bank_change' },
+      { type: 'tool', id: 'vendor_propose_bank_change' },
       { type: 'field', id: '[[IBAN_20c2]]' },
     ],
+    context: { location: 'MCP runtime' },
     status: 'pending',
   },
   {
@@ -217,8 +222,9 @@ const EVENTS: Array<ActivityEvent & { category: Exclude<Category, 'all'> }> = [
     action: 'tool.called',
     occurredAt: '2026-11-07T09:47:00Z',
     occurredAtText: 'Nov 7, 09:47 UTC',
-    actor: { type: 'agent', id: 'procurement-agent' },
-    targets: [{ type: 'tool', id: 'inforecord_list_validity' }],
+    actor: { type: 'agent', id: 'reporting-agent' },
+    targets: [{ type: 'tool', id: 'orders_list' }],
+    context: { location: 'MCP runtime' },
     status: 'done',
   },
   {
@@ -293,12 +299,14 @@ function ExampleDashboard(props: { q: DesignSystemQuery }) {
   const d = rangeData(q.range);
   const { spec } = d;
   const opts = { comparison: spec.comparison };
-  const facetCounts: Record<Category, number> = {
+  const callsBy: Record<Category, number> = {
     all: d.total,
     read: Math.round(d.total * SHARES.read),
     write: Math.round(d.total * SHARES.write),
     critical: Math.round(d.total * SHARES.critical),
   };
+  // Facet counts describe what the facet filters: the example events, not the call totals.
+  const eventCount = (c: Category) => EVENTS.filter((e) => c === 'all' || e.category === c).length;
   const events = EVENTS.filter((e) => q.category === 'all' || e.category === q.category);
   const rangeLabel: Record<Range, string> = { '24h': '24h', '7d': '7d', '30d': '30d', all: 'All time' };
   return (
@@ -374,9 +382,9 @@ function ExampleDashboard(props: { q: DesignSystemQuery }) {
                 centerLabel="calls"
                 xLabel="Classification"
                 items={[
-                  { label: 'Read', value: facetCounts.read },
-                  { label: 'Write', value: facetCounts.write },
-                  { label: 'Critical', value: facetCounts.critical },
+                  { label: 'Read', value: callsBy.read },
+                  { label: 'Write', value: callsBy.write },
+                  { label: 'Critical', value: callsBy.critical },
                 ]}
               />
             </CardBody>
@@ -414,15 +422,15 @@ function ExampleDashboard(props: { q: DesignSystemQuery }) {
         </DashboardCell>
         <DashboardCell span={4}>
           <Card>
-            <CardHeader level={3} title="Filter events" />
+            <CardHeader level={3} title="Filter events" description="Counts are the events each option shows" />
             <CardBody>
               <FacetFilter
                 title="Classification"
-                countNoun="calls"
+                countNoun="events"
                 items={CATEGORIES.map((c) => ({
                   label: c === 'all' ? 'All' : c[0]!.toUpperCase() + c.slice(1),
                   value: c,
-                  count: facetCounts[c],
+                  count: eventCount(c),
                   href: selfHref(q, { category: c }, '#activity'),
                   selected: c === q.category,
                 }))}
@@ -726,7 +734,7 @@ function Components() {
           >
             <tr>
               <td>
-                <code>inforecord_list_validity</code>
+                <code>orders_list</code>
               </td>
               <td>
                 <StatusBadge status="read" tone="neutral" />
@@ -735,7 +743,7 @@ function Components() {
             </tr>
             <tr>
               <td>
-                <code>payroll_propose_bank_change</code>
+                <code>vendor_propose_bank_change</code>
               </td>
               <td>
                 <StatusBadge status="write" tone="warn" />

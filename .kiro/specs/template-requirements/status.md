@@ -2,14 +2,16 @@
 
 Checked on 2026-11-08 at commit `dcb3ebd` against [requirements.md](requirements.md). Every status comes from reading
 or grepping the code at that commit. `met` means the repository does what the requirement says and a test or file
-shows it; `partial` means part of it exists; `missing` means nothing in the repository does it yet.
+shows it; `partial` means part of it exists; `missing` means nothing in the repository does it yet. LEG-01 and
+acceptance criterion 3 were re-rated from `met` to `partial` in review round 1, because their own gap column names a
+missing part.
 
 ## Summary
 
 | Group                | Met | Partial | Missing | Total |
 | -------------------- | --: | ------: | ------: | ----: |
 | ARCH                 |   6 |       4 |       0 |    10 |
-| LEG                  |  11 |       3 |       0 |    14 |
+| LEG                  |  10 |       4 |       0 |    14 |
 | MCP                  |   5 |       4 |       1 |    10 |
 | SEC                  |   9 |       4 |       1 |    14 |
 | WF                   |   8 |       2 |       2 |    12 |
@@ -21,8 +23,8 @@ shows it; `partial` means part of it exists; `missing` means nothing in the repo
 | CLI                  |   3 |       3 |       2 |     8 |
 | TEST                 |   6 |       6 |       0 |    12 |
 | DOC                  |   4 |       2 |       2 |     8 |
-| **All requirements** |  76 |      48 |      15 |   139 |
-| Acceptance criteria  |   7 |       3 |       0 |    10 |
+| **All requirements** |  75 |      49 |      15 |   139 |
+| Acceptance criteria  |   6 |       4 |       0 |    10 |
 
 The security core is in place: Cedar default deny, approvals by a second person, the hash-chained audit log and the
 PII Guard are met and covered by property-based tests. Most open items are about the "thin app" promise (apps are
@@ -43,7 +45,10 @@ around the CLI (`certify`, `doctor`, a wider `verify`).
 3. **Acceptance 10 (all mandatory checks in CI).** `.github/workflows/ci.yml` runs typecheck, lint, tests and the
    submission guard (secret patterns), but no dependency or code security scan (TEST-09) and no MCP conformance
    suite (TEST-06). The repository has no remote, so the workflow has never run on GitHub.
-4. **Core wording (ARCH-01).** App terms in core packages: demo policies for group `procurement` in
+4. **Acceptance 3 (a read-only app cannot write).** Default deny and the reader-only starter permits already refuse
+   writes, but no named read-only app profile exists (for example a policy template or a `bridge new app` option),
+   and no test runs an app configured that way and shows that a write is refused even with an approval.
+5. **Core wording (ARCH-01).** App terms in core packages: demo policies for group `procurement` in
    `packages/cli/src/gate.ts`, seed user "procurement clerk" in `packages/web/src/server/users.ts`, a payroll preview
    in `packages/web/src/server/landing.tsx`, and pricing column names ("Deviation", "Valid from") in
    `packages/web/src/server/pages.tsx` line 645.
@@ -55,18 +60,18 @@ and health endpoint (OPS-04, OPS-06, OPS-07).
 
 ## Acceptance criteria
 
-| ID  | Status  | Evidence                                                                                                                                                                                                                                  | Gap / next step                                                            |
-| --- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| 1   | met     | `bridge generate legacy/inforecord.edmx --system inforecord` then `bridge serve` (README Quickstart); `packages/cli/test/generate-serve.e2e.test.ts`                                                                                      | None                                                                       |
-| 2   | met     | OData, SOAP, RFC and copybook adapters against `mocks/sap-mock`, `mocks/parcel-tracking`, `mocks/payee-check`, `mocks/cobol-batch`; `guarded.test.ts` in `packages/adapter-soap`, `adapter-rfc`, `adapter-copybook`; `docs/mvp-status.md` | None                                                                       |
-| 3   | met     | Default deny and reader-only starter permits (`packages/generator/src/generate.ts`); `packages/gatekeeper/test/hardening.test.ts` "a permit for one system and action grants nothing else"                                                | A named "read-only app" profile does not exist; it is a policy choice      |
-| 4   | met     | `packages/gatekeeper/policies/base.cedar`; `packages/gatekeeper/test/gatekeeper.test.ts` "never allows a write without a distinct approver" (PBT)                                                                                         | None                                                                       |
-| 5   | met     | `packages/audit-log/test/chain.test.ts` "detects any single-character change in any entry" (PBT); `packages/cli/test/verify.test.ts`                                                                                                      | None                                                                       |
-| 6   | met     | `packages/pii-guard/test/session.test.ts` PBT (c) foreign placeholders rejected; `packages/gatekeeper/test/hardening.test.ts` `revealSensitive` denied by default                                                                         | None                                                                       |
-| 7   | partial | `apps/payroll/test/package.test.ts` "imports only @legacy-bridge/<package> indexes"; `packages/cli/test/new-app.test.ts`                                                                                                                  | Duplicated helpers in both apps; import test for every app (see gap 2)     |
-| 8   | partial | Targets regenerate deterministically (`packages/generator/test/generate.test.ts` "is deterministic"); `apps/*/bridge.config.json`                                                                                                         | App logic is code, not spec plus configuration (see gap 1)                 |
-| 9   | met     | `pnpm demo:stack` (`scripts/demo-stack.ts`) on 127.0.0.1 with mocks only; `apps/*/test/demo.test.ts`                                                                                                                                      | None                                                                       |
-| 10  | partial | `.github/workflows/ci.yml` jobs `check`, `submission-guard`, `auditor-review`                                                                                                                                                             | Security scan and MCP conformance missing; never run on GitHub (see gap 3) |
+| ID  | Status  | Evidence                                                                                                                                                                                                                                  | Gap / next step                                                                      |
+| --- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 1   | met     | `bridge generate legacy/inforecord.edmx --system inforecord` then `bridge serve` (README Quickstart); `packages/cli/test/generate-serve.e2e.test.ts`                                                                                      | None                                                                                 |
+| 2   | met     | OData, SOAP, RFC and copybook adapters against `mocks/sap-mock`, `mocks/parcel-tracking`, `mocks/payee-check`, `mocks/cobol-batch`; `guarded.test.ts` in `packages/adapter-soap`, `adapter-rfc`, `adapter-copybook`; `docs/mvp-status.md` | None                                                                                 |
+| 3   | partial | Default deny and reader-only starter permits (`packages/generator/src/generate.ts`); `packages/gatekeeper/test/hardening.test.ts` "a permit for one system and action grants nothing else"                                                | No named read-only app profile and no test that such an app cannot write (see gap 4) |
+| 4   | met     | `packages/gatekeeper/policies/base.cedar`; `packages/gatekeeper/test/gatekeeper.test.ts` "never allows a write without a distinct approver" (PBT)                                                                                         | None                                                                                 |
+| 5   | met     | `packages/audit-log/test/chain.test.ts` "detects any single-character change in any entry" (PBT); `packages/cli/test/verify.test.ts`                                                                                                      | None                                                                                 |
+| 6   | met     | `packages/pii-guard/test/session.test.ts` PBT (c) foreign placeholders rejected; `packages/gatekeeper/test/hardening.test.ts` `revealSensitive` denied by default                                                                         | None                                                                                 |
+| 7   | partial | `apps/payroll/test/package.test.ts` "imports only @legacy-bridge/<package> indexes"; `packages/cli/test/new-app.test.ts`                                                                                                                  | Duplicated helpers in both apps; import test for every app (see gap 2)               |
+| 8   | partial | Targets regenerate deterministically (`packages/generator/test/generate.test.ts` "is deterministic"); `apps/*/bridge.config.json`                                                                                                         | App logic is code, not spec plus configuration (see gap 1)                           |
+| 9   | met     | `pnpm demo:stack` (`scripts/demo-stack.ts`) on 127.0.0.1 with mocks only; `apps/*/test/demo.test.ts`                                                                                                                                      | None                                                                                 |
+| 10  | partial | `.github/workflows/ci.yml` jobs `check`, `submission-guard`, `auditor-review`                                                                                                                                                             | Security scan and MCP conformance missing; never run on GitHub (see gap 3)           |
 
 ## Architecture principle and closing rule
 
@@ -94,22 +99,22 @@ These two rows are not counted in the summary.
 
 ## LEG: Legacy system integration
 
-| ID     | Status  | Evidence                                                                                                                                                                        | Gap / next step                                                                           |
-| ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| LEG-01 | met     | `Adapter` in `packages/runtime/src/adapter.ts`; all four `packages/adapter-*/src/adapter.ts` implement `describe`, `invoke`, `dryRun`                                           | `dryRun` is optional in the interface; a new adapter could omit it                        |
-| LEG-02 | met     | `packages/adapter-odata/src/parse.ts`, `adapter.ts`; `packages/adapter-odata/test/*.test.ts`                                                                                    | None                                                                                      |
-| LEG-03 | met     | `packages/adapter-soap/src/*`; `packages/adapter-soap/test/guarded.test.ts` "records a SOAP fault as a failed outcome"                                                          | None                                                                                      |
-| LEG-04 | met     | `packages/adapter-rfc/src/signature.ts`, `transport.ts`; `packages/adapter-rfc/test/*.test.ts`                                                                                  | Real SAP NW RFC SDK transport is local only (mock transport in repo)                      |
-| LEG-05 | met     | `packages/adapter-copybook/src/*` (codec, batch input); `packages/adapter-copybook/test/batch.test.ts`                                                                          | None                                                                                      |
-| LEG-06 | met     | `registerAdapter` in `packages/runtime/src/adapter.ts`, used by `packages/adapters/src/index.ts`                                                                                | None                                                                                      |
-| LEG-07 | met     | `packages/ir/src/index.ts` (`BridgeIRSchema`); `packages/ir/test/ir.test.ts`                                                                                                    | None                                                                                      |
-| LEG-08 | partial | Inputs validated by Zod schemas from the IR (`toZodInput`, `packages/runtime/src/server.ts`)                                                                                    | Outputs are not validated against the IR types (see MCP-07)                               |
-| LEG-09 | met     | Parsers list every operation from `$metadata`, WSDL, RFC signature and copybook                                                                                                 | None                                                                                      |
-| LEG-10 | met     | `enrichment.confirmed.json` via `bridge enrich apply` / `enrich field` (`packages/cli/src/enrich.ts`); `packages/generator/test/enrichment.test.ts`                             | None                                                                                      |
-| LEG-11 | partial | `bridge.config.json` per target (`baseUrl`, `servicePath`, secret env names); secrets via `getSecret` (`packages/runtime/src/secrets.ts`)                                       | No named environments (dev, test, prod) per connection                                    |
-| LEG-12 | partial | `timeoutMs` in OData and SOAP adapters; plain-English unreachable and fault messages (`packages/adapter-soap/test/adapter.test.ts`)                                             | No structured error kinds; invalid responses are not detected; no timeout in RFC/copybook |
-| LEG-13 | met     | Dry run on the approval screen; "The target system offers no dry run" (`packages/web/src/server/pages.tsx`, `packages/gatekeeper/src/gatekeeper.ts`)                            | None                                                                                      |
-| LEG-14 | met     | Unconfirmed operations are `critical` (`effectiveClassification`, `packages/ir/src/index.ts`); `packages/generator/test/generate.test.ts` "critical until a person confirms it" | None                                                                                      |
+| ID     | Status  | Evidence                                                                                                                                                                        | Gap / next step                                                                                                                                                    |
+| ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| LEG-01 | partial | `Adapter` in `packages/runtime/src/adapter.ts`; all four `packages/adapter-*/src/adapter.ts` implement `describe`, `invoke`, `dryRun`                                           | `dryRun` is optional in the interface, so a new adapter could omit it; make it required (an adapter without a test run returns an explicit "not supported" result) |
+| LEG-02 | met     | `packages/adapter-odata/src/parse.ts`, `adapter.ts`; `packages/adapter-odata/test/*.test.ts`                                                                                    | None                                                                                                                                                               |
+| LEG-03 | met     | `packages/adapter-soap/src/*`; `packages/adapter-soap/test/guarded.test.ts` "records a SOAP fault as a failed outcome"                                                          | None                                                                                                                                                               |
+| LEG-04 | met     | `packages/adapter-rfc/src/signature.ts`, `transport.ts`; `packages/adapter-rfc/test/*.test.ts`                                                                                  | Real SAP NW RFC SDK transport is local only (mock transport in repo)                                                                                               |
+| LEG-05 | met     | `packages/adapter-copybook/src/*` (codec, batch input); `packages/adapter-copybook/test/batch.test.ts`                                                                          | None                                                                                                                                                               |
+| LEG-06 | met     | `registerAdapter` in `packages/runtime/src/adapter.ts`, used by `packages/adapters/src/index.ts`                                                                                | None                                                                                                                                                               |
+| LEG-07 | met     | `packages/ir/src/index.ts` (`BridgeIRSchema`); `packages/ir/test/ir.test.ts`                                                                                                    | None                                                                                                                                                               |
+| LEG-08 | partial | Inputs validated by Zod schemas from the IR (`toZodInput`, `packages/runtime/src/server.ts`)                                                                                    | Outputs are not validated against the IR types (see MCP-07)                                                                                                        |
+| LEG-09 | met     | Parsers list every operation from `$metadata`, WSDL, RFC signature and copybook                                                                                                 | None                                                                                                                                                               |
+| LEG-10 | met     | `enrichment.confirmed.json` via `bridge enrich apply` / `enrich field` (`packages/cli/src/enrich.ts`); `packages/generator/test/enrichment.test.ts`                             | None                                                                                                                                                               |
+| LEG-11 | partial | `bridge.config.json` per target (`baseUrl`, `servicePath`, secret env names); secrets via `getSecret` (`packages/runtime/src/secrets.ts`)                                       | No named environments (dev, test, prod) per connection                                                                                                             |
+| LEG-12 | partial | `timeoutMs` in OData and SOAP adapters; plain-English unreachable and fault messages (`packages/adapter-soap/test/adapter.test.ts`)                                             | No structured error kinds; invalid responses are not detected; no timeout in RFC/copybook                                                                          |
+| LEG-13 | met     | Dry run on the approval screen; "The target system offers no dry run" (`packages/web/src/server/pages.tsx`, `packages/gatekeeper/src/gatekeeper.ts`)                            | None                                                                                                                                                               |
+| LEG-14 | met     | Unconfirmed operations are `critical` (`effectiveClassification`, `packages/ir/src/index.ts`); `packages/generator/test/generate.test.ts` "critical until a person confirms it" | None                                                                                                                                                               |
 
 ## MCP: MCP generation and runtime
 

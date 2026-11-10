@@ -100,13 +100,18 @@ function position(v: number, d: Domain): number {
   return Number.isNaN(t) ? 0.5 : clamp(t, 0, 1);
 }
 
-/** Points of a series spread evenly over the box width; the highest value is at the top. */
+/**
+ * Points of a series spread evenly over the box width; the highest value is at the top. `slots` is the number of x
+ * positions shared by all series of a chart (default: this series' length), so a shorter series keeps point i on
+ * label i instead of being stretched across the whole width.
+ */
 export function seriesPoints(
   values: readonly number[],
   box: Box,
   domain: Domain = extent(values),
+  slots = values.length,
 ): Array<[number, number]> {
-  const n = values.length;
+  const n = Math.max(values.length, Number.isFinite(slots) ? Math.floor(slots) : 0);
   return values.map((v, i) => {
     const x = n === 1 ? box.x + box.width / 2 : box.x + (i / (n - 1)) * box.width;
     const y = box.y + box.height - position(v, domain) * box.height;
@@ -115,15 +120,15 @@ export function seriesPoints(
 }
 
 /** SVG path data of a line through the series, e.g. "M0 40L50 20L100 0". Empty series give "". */
-export function linePath(values: readonly number[], box: Box, domain?: Domain): string {
-  return seriesPoints(values, box, domain)
+export function linePath(values: readonly number[], box: Box, domain?: Domain, slots?: number): string {
+  return seriesPoints(values, box, domain, slots)
     .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`)
     .join('');
 }
 
 /** Closed area under the line down to the bottom of the box. */
-export function areaPath(values: readonly number[], box: Box, domain?: Domain): string {
-  const pts = seriesPoints(values, box, domain);
+export function areaPath(values: readonly number[], box: Box, domain?: Domain, slots?: number): string {
+  const pts = seriesPoints(values, box, domain, slots);
   if (!pts.length) return '';
   const bottom = clamp(round(box.y + box.height), box.y, box.y + box.height);
   const line = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`).join('');

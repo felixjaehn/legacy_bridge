@@ -28,6 +28,11 @@ The original specification was supplied in German under the name "Necro Bridge" 
 stored here as an English translation, because `.kiro/steering/product.md` requires English and plain descriptive
 names without themed names.
 
+The German original is not committed, for the same reason. It was supplied in the chat and kept as a local working
+copy outside version control (`.agents/tasks/task-spec-and-dashboard-design-system/source-spec-de.md`, a gitignored
+folder). This English translation is the record in the repository; every source ID and the strength of every
+obligation were kept (mandatory became SHALL, a capability became SHALL be able to, an option became MAY).
+
 | Source name        | Name in this repository                                                                                                     |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
 | Necro Bridge       | Legacy Bridge                                                                                                               |

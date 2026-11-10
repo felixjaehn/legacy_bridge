@@ -88,6 +88,38 @@ describe('public design system page at /design-system', () => {
       expect(html).toContain(label);
   });
 
+  it('shows no IP address and no app vocabulary in the example data (core package, ARCH-01)', async () => {
+    const { app } = setup();
+    for (const q of ['', '?range=24h', '?category=read']) {
+      const { html } = await get(app, q);
+      expect(html, q).not.toMatch(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
+      expect(html, q).not.toMatch(/procurement|payroll|inforecord|parcel|payee|SAP mock|employee/i);
+    }
+  });
+
+  it('each facet count is the number of activity events the facet shows', async () => {
+    const { app } = setup();
+    const counts = (html: string) => {
+      const facet = all(
+        parseHtml(html),
+        (e) => e.tag === 'nav' && e.attrs['aria-label'] === 'Filter by Classification',
+      );
+      return all(facet[0]!, (e) => e.tag === 'a').map((a) => ({
+        href: a.attrs.href ?? '',
+        count: Number(textContent(all(a, (e) => (e.attrs.class ?? '').includes('ui-facet-count'))[0]!).split(' ')[0]),
+      }));
+    };
+    const events = (html: string) =>
+      all(parseHtml(html), (e) => e.tag === 'li' && (e.attrs.class ?? '').split(' ').includes('ui-activity-item'))
+        .length;
+    const options = counts((await get(app)).html);
+    expect(options).toHaveLength(4);
+    for (const o of options) {
+      const shown = events((await get(app, o.href.replace('/design-system', '').replace('#activity', ''))).html);
+      expect(shown, o.href).toBe(o.count);
+    }
+  });
+
   it('reads no session: a signed-in person sees the same page as a visitor', async () => {
     const { app, env } = setup();
     // A pending approval exists, yet the page shows no approval count, no user and no CSRF token.
