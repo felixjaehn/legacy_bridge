@@ -49,6 +49,8 @@ shot list: [docs/demo/recording-checklist.md](docs/demo/recording-checklist.md).
 
 The web UI (app shell, audit log views, landing page) and what it adds on top of the inspiring templates:
 [docs/ui-redesign.md](docs/ui-redesign.md).
+The dashboard design system (reference research, tokens with measured contrast, component catalogue) and its
+public showcase page `/design-system`: [docs/design-system.md](docs/design-system.md).
 
 ## Testing instructions
 

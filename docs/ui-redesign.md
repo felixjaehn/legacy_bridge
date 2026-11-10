@@ -1,5 +1,7 @@
 # UI redesign report
 
+The dashboard design system and its reference research are documented in [design-system.md](design-system.md).
+
 ## 1. Summary
 
 The web UI of Legacy Bridge was rebuilt on a new design system in `packages/ui-kit`, inspired by apollo.io and by two
