@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ApprovalIdSchema,
   DateSchema,
+  EchoAdapter,
   IntentSchema,
   ProposalRejected,
   appAudience,
@@ -15,6 +16,8 @@ import {
   listItems,
   listen,
   loadTarget,
+  mergeAdapterConfig,
+  registerAdapter,
   startAppHttp,
   toolFail,
   toolOk,
@@ -105,6 +108,43 @@ describe('app HTTP wiring', () => {
       await client.close();
     } finally {
       await http.close();
+    }
+  });
+
+  it('mergeAdapterConfig merges nested plain objects and replaces everything else', () => {
+    const fetchA = (() => undefined) as unknown as typeof fetch;
+    const base = { file: 'a.dat', nested: { copybook: 'x.cpy', file: 'b.dat', stamp: { id: 'ID' } }, list: [1, 2] };
+    expect(mergeAdapterConfig(base, { nested: { file: '/abs/b.dat' } }, { list: [3], fetch: fetchA })).toEqual({
+      file: 'a.dat',
+      nested: { copybook: 'x.cpy', file: '/abs/b.dat', stamp: { id: 'ID' } },
+      list: [3],
+      fetch: fetchA,
+    });
+    // undefined layers and undefined values change nothing; the inputs are not modified
+    expect(mergeAdapterConfig(base, undefined, { file: undefined })).toEqual(base);
+    expect(base.nested.file).toBe('b.dat');
+    // own keys only: a JSON "__proto__" key cannot reach the prototype
+    const evil = JSON.parse('{"__proto__": {"polluted": true}}') as Record<string, unknown>;
+    expect((mergeAdapterConfig({}, evil) as { polluted?: unknown }).polluted).toBeUndefined();
+    expect(({} as { polluted?: unknown }).polluted).toBeUndefined();
+  });
+
+  it('createAppFromSpec hands the adapter the generated config with spec and override settings merged deeply', async () => {
+    let seen: Record<string, unknown> | undefined;
+    registerAdapter('echo', (ir, config) => {
+      seen = config;
+      return new EchoAdapter(ir);
+    });
+    try {
+      await createAppFromSpec({
+        specFile: join(FIXTURES, 'stock-desk', 'app.json'),
+        rules,
+        home: tmpHome(),
+        adapters: { stock: { batch: { file: '/tmp/override.dat' } } },
+      });
+      expect(seen).toMatchObject({ batch: { copybook: 'batch.cpy', file: '/tmp/override.dat' } });
+    } finally {
+      registerAdapter('echo', (ir) => new EchoAdapter(ir));
     }
   });
 

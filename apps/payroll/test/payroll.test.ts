@@ -48,7 +48,7 @@ const BANK = { newBic: 'TBNKXXP1XXX', effectiveDate: '2026-12-01' };
 
 describe('Payroll app tools', () => {
   it('lists the app tools and the generated reads, never the raw append tool', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const names = (await client.listTools()).tools.map((t) => t.name);
     expect(names).toEqual(
@@ -66,7 +66,7 @@ describe('Payroll app tools', () => {
   });
 
   it('finds employees by name and returns placeholders only', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const r = await call(client, 'payroll_find_employee', { query: 'example' });
     const shown = visible(r);
@@ -85,7 +85,7 @@ describe('Payroll app tools', () => {
   });
 
   it('IBAN change with MATCH: one approval by bob (not alice), record appended, chain verifies', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [jane] = await find(s, client, 'Jane Example');
     const p = await call(client, 'payroll_propose_bank_change', {
@@ -147,7 +147,7 @@ describe('Payroll app tools', () => {
   });
 
   it('CLOSE_MATCH needs a second, different approver', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [john] = await find(s, client, 'John Sample');
     const p = await call(client, 'payroll_propose_bank_change', {
@@ -175,7 +175,7 @@ describe('Payroll app tools', () => {
   });
 
   it('NOT_POSSIBLE needs a second approver', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [mira] = await find(s, client, 'Mira');
     const p = await call(client, 'payroll_propose_bank_change', {
@@ -190,7 +190,7 @@ describe('Payroll app tools', () => {
   });
 
   it('NO_MATCH is refused before anyone is asked, and recorded', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [mira] = await find(s, client, 'Mira');
     const p = await call(client, 'payroll_propose_bank_change', {
@@ -213,7 +213,7 @@ describe('Payroll app tools', () => {
   });
 
   it('rejects malformed IBANs, unchanged accounts, leavers and past dates with plain English', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [jane] = await find(s, client, 'Jane');
     const bad = await call(client, 'payroll_propose_bank_change', {
@@ -245,7 +245,7 @@ describe('Payroll app tools', () => {
   });
 
   it('salary change for 3 employees is ONE approval; within the limits one approver is enough', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const team = structured<Found>(await call(client, 'payroll_find_employee', { costCenter: 'CC2000' })).employees;
     const [jane] = await find(s, client, 'Jane');
@@ -282,7 +282,7 @@ describe('Payroll app tools', () => {
   });
 
   it('a salary change above the percent limit needs a second approver; so does a total above the amount limit', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [jane] = await find(s, client, 'Jane');
     const big = await call(client, 'payroll_propose_salary_changes', {
@@ -321,7 +321,7 @@ describe('Payroll app tools', () => {
   });
 
   it('refuses duplicates, leavers and mixed input in a salary request', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [jane] = await find(s, client, 'Jane');
     const dup = await call(client, 'payroll_propose_salary_changes', {
@@ -349,7 +349,7 @@ describe('Payroll app tools', () => {
   });
 
   it('a rejected request is never written', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [jane] = await find(s, client, 'Jane');
     const p = await call(client, 'payroll_propose_salary_changes', {
@@ -369,7 +369,7 @@ describe('Payroll app tools', () => {
   });
 
   it('only the requester can apply, and only approvals opened by the proposal tools', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [jane] = await find(s, client, 'Jane');
     const p = await call(client, 'payroll_propose_salary_changes', {
@@ -402,7 +402,7 @@ describe('Payroll app tools', () => {
   });
 
   it('agents outside payroll-clerks are denied by default', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers, { principal: { id: 'mallory', groups: ['procurement-buyers'] } });
     const r = await call(client, 'payroll_find_employee', { query: 'Jane' });
     expect(r.isError).toBe(true);
@@ -424,7 +424,7 @@ interface Evidence {
 
 describe('Payroll app review round 1', () => {
   it('a MATCH for an account held by someone other than the employee is amber and needs two approvers', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [mira] = await find(s, client, 'Mira');
     // The payee's bank confirms "Max Unrelated" for this IBAN: a MATCH, but not for Mira.
@@ -452,7 +452,7 @@ describe('Payroll app review round 1', () => {
   });
 
   it("another employee's IBAN and holder placeholders for this employee are amber too", async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [jane] = await find(s, client, 'Jane');
     const john = structured<{ employees: Array<{ iban: string; accountHolder: string }> }>(
@@ -471,7 +471,7 @@ describe('Payroll app review round 1', () => {
   });
 
   it('an absolute salary tells the agent nothing about the limits or the current salary', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [jane] = await find(s, client, 'Jane'); // 4850.00 today; 10 % limit at 5335.00
     const propose = (newMonthlySalary: string) =>
@@ -503,7 +503,7 @@ describe('Payroll app review round 1', () => {
   });
 
   it('a percent change still tells the agent the verdict (it reveals nothing the agent did not send)', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [jane] = await find(s, client, 'Jane');
     const p = await call(client, 'payroll_propose_salary_changes', {
@@ -517,7 +517,7 @@ describe('Payroll app review round 1', () => {
 
   it('opens no approval when the dry run of the batch-input record fails', async () => {
     // The employee disappears from the master between the read and the dry run (during the payee check).
-    const s = setup({
+    const s = await setup({
       onPayeeCheck: (master) =>
         writeFileSync(
           master,

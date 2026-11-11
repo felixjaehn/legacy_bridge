@@ -2,23 +2,19 @@
  * The Payroll app demo: Payee Check mock (SOAP verification of payee), the approval screen with the auditor view and
  * the Payroll MCP server (HTTP, audience-bound token), all on 127.0.0.1 and one state directory (BRIDGE_HOME,
  * default ./.bridge). The payroll master is copied into that directory and the batch-input file lives there too,
- * so the demo never edits committed data.
+ * so the demo never edits committed data. Only the mock wiring and the console hints are app code; serving is the
+ * template's.
  *   pnpm demo:payroll        (or: pnpm --filter @legacy-bridge/payroll demo)
  * Ports: PAYROLL_PAYEE_CHECK_PORT (4730), PAYROLL_WEB_PORT (4748), PAYROLL_MCP_PORT (4761); 0 = any free port.
  */
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
-import type { AddressInfo } from 'node:net';
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { serve } from '@hono/node-server';
 import { PAYROLL_MASTER_FILE } from '@legacy-bridge/cobol-batch';
 import { DEMO_IBANS, SERVICE_PATH, createPayeeCheck } from '@legacy-bridge/payee-check';
-import { BridgeEnvironment, TokenRegistry, bridgeHome, createHttpFetch } from '@legacy-bridge/runtime';
+import { BridgeEnvironment, bridgeHome, listen, loadAppSpec, startAppHttp } from '@legacy-bridge/runtime';
 import { createApprovalApp } from '@legacy-bridge/web';
-import { loadConfig } from './config.ts';
-import { createPayrollApp } from './server.ts';
-
-export const MCP_AUDIENCE = 'bridge:payroll';
+import { APP_DIR, APP_SPEC_FILE, createApp } from './index.ts';
 
 export interface DemoOptions {
   home?: string;
@@ -33,24 +29,13 @@ export interface Demo {
   payeeCheckUrl: string;
   webUrl: string;
   mcpUrl: string;
+  /** Token audience of the MCP endpoint (bridge:payroll-app). */
+  audience: string;
   /** The demo's copy of the payroll master and its batch-input file (inside `home`). */
   files: { master: string; batch: string };
   /** Bearer token for alice (payroll-clerks). Shown once; only its hash is stored. */
   token: string;
   close(): Promise<void>;
-}
-
-async function listen(fetchImpl: (r: Request) => Response | Promise<Response>, port: number) {
-  const server = serve({ fetch: fetchImpl, port, hostname: '127.0.0.1' });
-  await new Promise<void>((ok, fail) => {
-    if (server.listening) ok();
-    server.once('listening', () => ok());
-    server.once('error', fail);
-  });
-  return {
-    port: (server.address() as AddressInfo).port,
-    close: () => new Promise<void>((ok) => server.close(() => ok())),
-  };
 }
 
 export async function startDemo(o: DemoOptions = {}): Promise<Demo> {
@@ -66,39 +51,36 @@ export async function startDemo(o: DemoOptions = {}): Promise<Demo> {
   const payeeCheckUrl = `http://localhost:${payeeServer.port}`;
 
   // The approval screen asks Cedar for revealSensitive, so it loads the Payroll app policies too.
-  const { policies } = loadConfig();
+  const policies = loadAppSpec(APP_SPEC_FILE).spec.policies.map((p) => readFileSync(join(APP_DIR, p), 'utf8'));
   const webEnv = BridgeEnvironment.open({ home, policies, approvalBaseUrl: 'http://localhost' });
   const web = await listen(createApprovalApp({ env: webEnv, devLogin: true }).fetch, o.ports?.web ?? 4748);
   const webUrl = `http://localhost:${web.port}`;
 
-  const app = createPayrollApp({
+  const app = await createApp({
     home,
-    payeeCheckUrl,
     approvalBaseUrl: webUrl,
-    masterFile: master,
-    batchFile: batch,
+    adapters: {
+      payroll: { dataFile: master, batchInput: { file: batch } },
+      'payee-check': { baseUrl: payeeCheckUrl },
+    },
     ...(o.today ? { today: () => o.today! } : {}),
   });
-  const tokens = new TokenRegistry(app.env.paths.tokens);
-  const token = tokens.issue({
-    audience: MCP_AUDIENCE,
-    principal: 'alice',
-    groups: ['payroll-clerks'],
-    label: 'payroll demo',
+  const mcp = await startAppHttp({
+    app,
+    principals: [{ id: 'alice', groups: ['payroll-clerks'], label: 'payroll demo' }],
+    port: o.ports?.mcp ?? 4761,
   });
-  const mcpFetch = createHttpFetch({ factory: app.factory, tokens, audience: MCP_AUDIENCE });
-  const mcp = await listen(mcpFetch, o.ports?.mcp ?? 4761);
 
   return {
     home,
     payeeCheckUrl,
     webUrl,
-    mcpUrl: `http://localhost:${mcp.port}/mcp`,
+    mcpUrl: mcp.url,
+    audience: mcp.audience,
     files: { master, batch },
-    token,
+    token: mcp.tokens.alice!,
     close: async () => {
       await mcp.close();
-      await mcpFetch.close();
       await web.close();
       await payeeServer.close();
     },
@@ -122,7 +104,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const d = await startDemo({ ports });
   console.error(`Payee Check     ${d.payeeCheckUrl}${SERVICE_PATH}  ·  WSDL ${SERVICE_PATH}?wsdl`);
   console.error(`Approval screen ${d.webUrl}/approvals  (sign in as bob or carol; audit as erin at /audit)`);
-  console.error(`Payroll MCP     ${d.mcpUrl}  (audience ${MCP_AUDIENCE}, principal alice, group payroll-clerks)`);
+  console.error(`Payroll MCP     ${d.mcpUrl}  (audience ${d.audience}, principal alice, group payroll-clerks)`);
   console.error(`   Bearer token for alice (shown once): ${d.token}`);
   console.error(`   Payroll master copy ${d.files.master}`);
   console.error(`   Batch-input file    ${d.files.batch}`);

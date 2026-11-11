@@ -31,7 +31,7 @@ nightly: PAYUPD.cbl reads PAYMAST.DAT + PAYCHG.DAT → PAYMAST.NEW + PAYCHG.REJ 
 | `mocks/cobol-batch/cobol/PAYUPD.cbl`         | nightly batch that applies the change records (written, not run)                             |
 | `mocks/payee-check`                          | Hono SOAP mock with name matching and faults                                                 |
 | `generated/payroll`, `generated/payee-check` | generated targets with human confirmations (`enrichment.confirmed.json`)                     |
-| `apps/payroll`                               | composite tools, pure checks, policies, demo (FEAT-003)                                      |
+| `apps/payroll`                               | `app.json` + `src/rules.ts` on the template, pure checks, policies, demo                     |
 
 ## Decisions
 
@@ -54,3 +54,32 @@ nightly: PAYUPD.cbl reads PAYMAST.DAT + PAYCHG.DAT → PAYMAST.NEW + PAYCHG.REJ 
   differences are `CLOSE_MATCH` with the name on record; names shorter than four characters are never close.
 - **The batch-input file is not committed.** `generated/payroll` points at `mocks/cobol-batch/data/PAYCHG.DAT`, which
   is gitignored; the demo uses its own copy in the demo state directory.
+
+## Built on the template
+
+Since app version 1.0.0 the Payroll app has no server code. `app.json` declares the targets (`payroll`: copybook,
+generated reads exposed; `payee-check`: SOAP, nothing exposed), `knownValues: ["payroll"]`, the settings and the four
+tools; `src/rules.ts` computes what the spec cannot say declaratively:
+
+| Tool                             | Kind    | Rules                           | Template features used                                                                                                                     |
+| -------------------------------- | ------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `payroll_find_employee`          | query   | `findEmployees`, `employeeText` | local read on `payroll-app`, `query` input `sensitivity: personal`, `respond.rule`                                                         |
+| `payroll_propose_bank_change`    | propose | `bankChange`                    | `action.kind payroll-bank-change`, `requireValidDryRun`, `agent.lines/view`, `checksDetail: summary`, `dryRun.passed`, `texts.pending`     |
+| `payroll_propose_salary_changes` | propose | `salaryChanges`                 | as above with `payroll-salary-changes`, plus `agent.checks` and `agent.withholdApproverCount` from the rule, `max: "$settings.maxChanges"` |
+| `payroll_apply_change`           | apply   | none                            | `accepts` both kinds, `done` text with `{$data.recordCount}`, `structured.recordCount`                                                     |
+
+Settings (`app.json`, validated by `settingsSchema` in `src/rules.ts`): `salaryLimitPercent` (10, percent per
+employee), `salaryTotalDeltaLimit` (2000 per request), `recentChangeDays` (30) and `maxChanges` (20, at most the
+`maxItems` of the change-record operation). The payroll master and batch-input paths come from
+`generated/payroll/bridge.config.json`; tests and the demo override `dataFile` and `batchInput.file`, which the
+template merges deeply over the generated settings.
+
+### Deviations from the hand-written server
+
+- `salaryPercentLimit: 0.1` became `salaryLimitPercent: 10`, because the tool description shows the number as it
+  is (`{$settings.salaryLimitPercent} %`). Texts are unchanged for the default values.
+- The token audience of the MCP endpoint is `bridge:payroll-app` (template: `bridge:<app system>`), not
+  `bridge:payroll`.
+- Template-owned: every agent-facing text passes the caller's PII session once more; `payroll_apply_change` also
+  waits for the known-values registration; approvals record `app: { id: "payroll", version: "1.0.0" }` next to the
+  evidence kind.

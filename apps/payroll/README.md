@@ -25,7 +25,7 @@ This starts three servers on 127.0.0.1, all sharing one state directory (`BRIDGE
 | --------------- | ---------------------------------------------------------------------- | -------------------------- |
 | Payee Check     | http://localhost:4730/payee-check/VerificationService (SOAP 1.1, WSDL) | `PAYROLL_PAYEE_CHECK_PORT` |
 | Approval screen | http://localhost:4748/approvals (sign in as `bob` or `carol`)          | `PAYROLL_WEB_PORT`         |
-| Payroll MCP     | http://localhost:4761/mcp (audience `bridge:payroll`)                  | `PAYROLL_MCP_PORT`         |
+| Payroll MCP     | http://localhost:4761/mcp (audience `bridge:payroll-app`)              | `PAYROLL_MCP_PORT`         |
 
 Port `0` picks a free port. The demo copies the payroll master (`mocks/cobol-batch/data/PAYMAST.DAT`) to
 `$BRIDGE_HOME/payroll/PAYMAST.DAT` and appends approved change records to `$BRIDGE_HOME/payroll/PAYCHG.DAT`, so
@@ -36,7 +36,8 @@ prompts. Configure your MCP client with the URL and `Authorization: Bearer <toke
 For stdio clients (e.g. Kiro) start the Payee Check mock (`pnpm --filter @legacy-bridge/payee-check start`) and the
 approval screen (`pnpm web`), then run
 `BRIDGE_PRINCIPAL=alice BRIDGE_GROUPS=payroll-clerks pnpm --filter @legacy-bridge/payroll start`. That appends to the
-batch-input file configured in `bridge.config.json` (`mocks/cobol-batch/data/PAYCHG.DAT`, gitignored).
+batch-input file configured in `generated/payroll/bridge.config.json` (`mocks/cobol-batch/data/PAYCHG.DAT`,
+gitignored).
 
 ## Tools
 
@@ -64,12 +65,36 @@ with a recorded reveal):
 - an account holder who is neither the employee nor the holder on record (amber, even with `MATCH`): second
   approver, who should confirm the account with the employee in writing;
 - a master record changed within `recentChangeDays` (30) days: second approver;
-- a salary change above `salaryPercentLimit` (10 %) for one employee, or a total monthly change above
+- a salary change above `salaryLimitPercent` (10 %) for one employee, or a total monthly change above
   `salaryTotalDeltaLimit` (2000.00) for the request: second approver;
 - a new salary amount equal to the current salary (amber);
 - employees on leave (amber), the effective date, the dry run of the batch-input write.
 
-All limits are in `bridge.config.json`, not in code.
+All limits are `settings` in `app.json`, not in code (see below).
+
+## How it is built
+
+The app is `app.json` plus `src/rules.ts` on the Legacy Bridge template (`@legacy-bridge/runtime`); there is no
+server code. `app.json` declares the two targets, the Cedar policy file, the settings, `knownValues: ["payroll"]`
+(names and account holders of the master are registered with the PII Guard before any tool runs) and the four
+tools with their inputs, sensitivities, approval action (`requireValidDryRun`, evidence kinds
+`payroll-bank-change` and `payroll-salary-changes`) and texts. `src/rules.ts` holds the computations (employee
+search, verification of payee, account-holder and recent-change checks, salary limits and what the agent may be
+told); `src/checks.ts` the pure helpers. `src/index.ts` and `test/package.test.ts` are rendered by the template:
+
+```sh
+node --import tsx packages/cli/src/bin.ts new app --check payroll    # exit 0 when they match app.json
+node --import tsx packages/cli/src/bin.ts new app --update payroll   # re-render them
+```
+
+| Setting                 | Default | Meaning                                                                  |
+| ----------------------- | ------- | ------------------------------------------------------------------------ |
+| `salaryLimitPercent`    | 10      | A salary change above this percent for one employee needs two approvers  |
+| `salaryTotalDeltaLimit` | 2000    | A total monthly change above this amount per request needs two approvers |
+| `recentChangeDays`      | 30      | A master record changed within this many days makes a bank change amber  |
+| `maxChanges`            | 20      | Most salary changes in one request (at most the 20 records of one write) |
+
+To change a limit, edit `settings` in `app.json` and restart; the tool descriptions and checks follow.
 
 ## Example session
 

@@ -127,7 +127,7 @@ describe('Payroll app – PII Guard properties', () => {
     const reached = { pending: 0, applied: 0 };
     await fc.assert(
       fc.asyncProperty(staffArb, fc.array(stepArb, { minLength: 1, maxLength: 6 }), async (staff, steps) => {
-        const s = setup({ employees: staff });
+        const s = await setup({ employees: staff });
         const local: Array<() => Promise<void>> = [];
         try {
           const client = await connect(s, local);
@@ -245,7 +245,7 @@ describe('Payroll app – PII Guard properties', () => {
   });
 
   it('a placeholder minted in a foreign session blocks the call; nothing is proposed or written (PBT)', async () => {
-    const s = setup();
+    const s = await setup();
     const own = await connect(s, closers);
     const ids = structured<{ employees: Array<{ employee: string; iban: string }> }>(
       await call(own, 'payroll_find_employee', {}),
@@ -291,7 +291,7 @@ describe('Payroll app – PII Guard properties', () => {
 
 describe('Payroll app – reveal on the approval screen', () => {
   it('bob (approver) may reveal; the pii-revealed event is written before the value; alice is refused and recorded', async () => {
-    const s = setup();
+    const s = await setup();
     const client = await connect(s, closers);
     const [jane] = structured<{ employees: Array<{ employee: string }> }>(
       await call(client, 'payroll_find_employee', { query: 'Jane' }),

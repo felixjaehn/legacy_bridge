@@ -3,24 +3,10 @@
  * traffic-light checks are shown to the approver. No function here puts a clear salary, name or IBAN into a
  * reason text: callers pass placeholders where a value must be named.
  */
+import { ProposalRejected, type Check } from '@legacy-bridge/runtime';
 
-export type Light = 'green' | 'amber' | 'red';
-
-/** One line on the approval screen. `reason` is written by the Payroll app from target-system data, never by the agent. */
-export interface Check {
-  id: string;
-  label: string;
-  status: Light;
-  reason: string;
-}
-
-/** Thrown for proposals that must not reach a human at all. The message tells the agent what to fix. */
-export class ProposalRejected extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ProposalRejected';
-  }
-}
+export { ProposalRejected };
+export type { Check };
 
 export function isIsoDate(s: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);

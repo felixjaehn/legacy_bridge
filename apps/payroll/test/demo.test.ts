@@ -5,7 +5,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { PAYROLL_MASTER_FILE } from '@legacy-bridge/cobol-batch';
 import { DEMO_IBANS, SERVICE_PATH } from '@legacy-bridge/payee-check';
 import { afterEach, describe, expect, it } from 'vitest';
-import { startDemo, type Demo } from '../src/index.ts';
+import { startDemo, type Demo } from '../src/demo.ts';
 import { TODAY, structured, text } from './helpers.ts';
 
 let demo: Demo | undefined;

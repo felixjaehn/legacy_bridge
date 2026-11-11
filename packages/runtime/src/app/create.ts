@@ -28,7 +28,7 @@ export interface CreateAppOptions {
   approvalBaseUrl?: string;
   today?: () => string;
   /**
-   * Per target id: a ready Adapter (tests), or settings merged over the target's adapter config (for example an
+   * Per target id: a ready Adapter (tests), or settings merged deeply over the target's adapter config (for example an
    * injected `fetch`, an RFC `transport` or another `baseUrl`).
    */
   adapters?: Readonly<Record<string, Adapter | Record<string, unknown>>>;
@@ -47,6 +47,34 @@ export interface App {
 
 const isAdapter = (v: unknown): v is Adapter =>
   typeof v === 'object' && v !== null && typeof (v as { invoke?: unknown }).invoke === 'function';
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+  const proto = Object.getPrototypeOf(v) as unknown;
+  return proto === Object.prototype || proto === null;
+};
+
+/**
+ * Adapter settings in layers (generated bridge.config.json, then app.json, then overrides): nested plain objects are
+ * merged key by key (an override of `batchInput.file` keeps `batchInput.copybook`), anything else replaces the
+ * value below it, and `undefined` changes nothing. Own keys only; `__proto__` is ignored. Inputs are not modified.
+ */
+export function mergeAdapterConfig(
+  ...layers: ReadonlyArray<Readonly<Record<string, unknown>> | undefined>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const layer of layers) {
+    if (!layer) continue;
+    for (const key of Object.keys(layer)) {
+      if (key === '__proto__') continue;
+      const value = layer[key];
+      if (value === undefined) continue;
+      const below = out[key];
+      out[key] = isPlainObject(value) && isPlainObject(below) ? mergeAdapterConfig(below, value) : value;
+    }
+  }
+  return out;
+}
 
 /** Loads app.json, its targets, adapters and policies, opens the environment and builds the server factory. */
 export async function createAppFromSpec(o: CreateAppOptions): Promise<App> {
@@ -71,7 +99,7 @@ export async function createAppFromSpec(o: CreateAppOptions): Promise<App> {
           dir: t.adapterBaseDir ? resolve(dir, t.adapterBaseDir) : loaded.dir,
           config: {
             ...loaded.config,
-            adapter: { ...(loaded.config.adapter ?? {}), ...t.adapter, ...(override ?? {}) },
+            adapter: mergeAdapterConfig(loaded.config.adapter, t.adapter, override),
           },
         });
     targets[id] = { ir: loaded.ir, adapter, dir: loaded.dir };

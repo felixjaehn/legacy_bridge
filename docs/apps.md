@@ -225,13 +225,13 @@ The other rules in the two files list which group may read which system and requ
 ### Thresholds
 
 Limits that decide between one and two approvers are settings, not code: `settings` in `apps/procurement/app.json`
-and the payroll app's configuration:
+and `settings` in `apps/payroll/app.json`:
 
 | App         | Setting                 | Value | Meaning                                                               |
 | ----------- | ----------------------- | ----- | --------------------------------------------------------------------- |
 | Procurement | `deviationThreshold`    | 0.1   | A new price more than 10 % from the current price needs two approvers |
 | Procurement | `maxOrderItems`         | 20    | Most items in one purchase order                                      |
-| Payroll     | `salaryPercentLimit`    | 0.1   | A salary change above 10 % for one employee needs two approvers       |
+| Payroll     | `salaryLimitPercent`    | 10    | A salary change above 10 % for one employee needs two approvers       |
 | Payroll     | `salaryTotalDeltaLimit` | 2000  | A total monthly change above 2000.00 needs two approvers              |
 | Payroll     | `recentChangeDays`      | 30    | A master record changed within 30 days needs two approvers            |
 
@@ -253,6 +253,7 @@ and the payroll app's configuration:
 | `generated/payroll` from the COBOL copybooks: `payroll_list_employees`, `payroll_get_employee`, the change record write | Policies in `payroll.cedar`, including the rule that forbids automatic approval                                                  |
 | `generated/payee-check` from the SOAP WSDL: verification of payee                                                       | Checks: IBAN check digits, verification of payee outcomes, salary limits, recent master changes                                  |
 | Gatekeeper, audit log, PII Guard, approval screen (base)                                                                | Combined tools: `payroll_find_employee`, `payroll_propose_bank_change`, `payroll_propose_salary_changes`, `payroll_apply_change` |
+|                                                                                                                         | (declared in `apps/payroll/app.json`; the computations behind them in `apps/payroll/src/rules.ts`)                               |
 
 ## Try it
 

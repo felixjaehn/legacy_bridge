@@ -8,7 +8,12 @@
     "description": "Test app of the app kit: find stock items and change their prices with a second person's approval."
   },
   "targets": {
-    "stock": { "dir": "../generated/stock", "kind": "echo", "expose": "reads" }
+    "stock": {
+      "dir": "../generated/stock",
+      "kind": "echo",
+      "adapter": { "batch": { "copybook": "batch.cpy", "file": "batch.dat" } },
+      "expose": "reads"
+    }
   },
   "policies": ["policies/stock-desk.cedar"],
   "settings": { "maxChange": 0.2, "maxMatches": 5 },

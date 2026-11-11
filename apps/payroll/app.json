@@ -1,0 +1,221 @@
+{
+  "$schema": "../../packages/runtime/app.schema.json",
+  "specVersion": 1,
+  "app": {
+    "id": "payroll",
+    "version": "1.0.0",
+    "title": "Payroll app",
+    "description": "Payroll master changes over MCP: find employees in a COBOL copybook payroll master, propose a change of bank details (checked by a SOAP verification of payee) or salary changes for several employees, and append them to the fixed-length batch-input file after a different person approved. Names, IBANs and salaries reach the agent only as placeholders.",
+    "profile": "read-write",
+    "system": "payroll-app"
+  },
+  "targets": {
+    "payroll": {
+      "dir": "../../generated/payroll",
+      "kind": "copybook",
+      "adapter": { "knownValueCategories": ["person-name", "bank-account"] },
+      "expose": "reads"
+    },
+    "payee-check": {
+      "dir": "../../generated/payee-check",
+      "kind": "soap",
+      "adapter": { "baseUrl": "http://localhost:4730" },
+      "expose": "none"
+    }
+  },
+  "policies": ["policies/payroll.cedar"],
+  "settings": { "salaryLimitPercent": 10, "salaryTotalDeltaLimit": 2000, "recentChangeDays": 30, "maxChanges": 20 },
+  "knownValues": ["payroll"],
+  "tools": [
+    {
+      "kind": "query",
+      "name": "payroll_find_employee",
+      "title": "Find employees in the payroll master",
+      "description": "Finds employees by name, employee id or a placeholder you got earlier, optionally within a cost center (leavers only on request). Names, employee ids, IBANs and salaries come back as placeholders; pass them back unchanged to the proposal tools. Read only.",
+      "placeholderNote": true,
+      "input": [
+        {
+          "name": "query",
+          "type": "string",
+          "min": 1,
+          "max": 80,
+          "optional": true,
+          "sensitivity": "personal",
+          "description": "Part of the name, the 8-digit employee id or a placeholder; leave out to list everyone"
+        },
+        {
+          "name": "costCenter",
+          "type": "string",
+          "min": 1,
+          "max": 10,
+          "optional": true,
+          "description": "Cost center, e.g. CC1000"
+        },
+        {
+          "name": "includeLeavers",
+          "type": "boolean",
+          "optional": true,
+          "description": "Also list employees who left (status X); default false"
+        }
+      ],
+      "steps": [{ "rule": "findEmployees", "as": "found" }],
+      "output": "$steps.found",
+      "respond": { "rule": "employeeText" }
+    },
+    {
+      "kind": "propose",
+      "name": "payroll_propose_bank_change",
+      "title": "Propose a change of bank details",
+      "description": "Checks a new IBAN for one employee with the payee's bank (verification of payee), runs a dry run of the batch-input change record and opens an approval request for a different person. NO_MATCH is refused; CLOSE_MATCH, a bank that does not take part, an account holder who is not the employee, or a master record changed recently need two approvers. It never writes by itself.",
+      "placeholderNote": true,
+      "input": [
+        {
+          "name": "employee",
+          "type": "string",
+          "min": 1,
+          "max": 40,
+          "sensitivity": "personal",
+          "description": "The employee placeholder from payroll_find_employee (e.g. [[PERSONID_1a2b]]) or the 8-digit employee id"
+        },
+        {
+          "name": "newIban",
+          "type": "string",
+          "min": 1,
+          "max": 80,
+          "sensitivity": "personal",
+          "description": "New IBAN (or its placeholder)"
+        },
+        {
+          "name": "newBic",
+          "type": "string",
+          "min": 1,
+          "max": 40,
+          "sensitivity": "personal",
+          "description": "BIC of the new account (or its placeholder)"
+        },
+        {
+          "name": "newAccountHolder",
+          "type": "string",
+          "min": 1,
+          "max": 80,
+          "optional": true,
+          "sensitivity": "personal",
+          "description": "Account holder of the new account (default: the holder on record)"
+        },
+        {
+          "name": "effectiveDate",
+          "type": "date",
+          "description": "First payday the new account is used for, YYYY-MM-DD"
+        },
+        {
+          "name": "reasonCode",
+          "type": "enum",
+          "enum": ["ACCT", "CORR"],
+          "default": "ACCT",
+          "description": "ACCT new account, CORR correction"
+        }
+      ],
+      "steps": [{ "rule": "bankChange", "as": "proposal" }],
+      "action": {
+        "target": "payroll",
+        "operation": "payroll_append_pay_changes",
+        "kind": "payroll-bank-change",
+        "params": "$steps.proposal.params",
+        "evidence": "$steps.proposal.evidence",
+        "requiresSecondApproval": "$steps.proposal.requiresSecondApproval",
+        "requireValidDryRun": true,
+        "checks": "$steps.proposal.checks",
+        "next": "payroll_apply_change",
+        "agent": {
+          "lines": "$steps.proposal.agentLines",
+          "view": "$steps.proposal.agentView",
+          "checksDetail": "summary"
+        },
+        "dryRun": { "passed": "Dry run of the batch-input write: passed (nothing written)" },
+        "texts": { "pending": "Not written yet: a different person must approve this change." }
+      }
+    },
+    {
+      "kind": "propose",
+      "name": "payroll_propose_salary_changes",
+      "title": "Propose salary changes",
+      "description": "Proposes new monthly salaries for up to {$settings.maxChanges} employees as ONE request: each as a new amount or a percent change, with one effective date and reason. Runs a dry run of the batch-input change records and opens one approval request for a different person. A change above {$settings.salaryLimitPercent} % for one employee, or a total monthly change above {$settings.salaryTotalDeltaLimit} for the request, needs two approvers. It never writes by itself.",
+      "placeholderNote": true,
+      "input": [
+        {
+          "name": "changes",
+          "type": "array",
+          "min": 1,
+          "max": "$settings.maxChanges",
+          "sensitivity": "personal",
+          "items": {
+            "type": "object",
+            "fields": [
+              {
+                "name": "employee",
+                "type": "string",
+                "min": 1,
+                "max": 40,
+                "description": "The employee placeholder from payroll_find_employee (e.g. [[PERSONID_1a2b]]) or the 8-digit employee id"
+              },
+              {
+                "name": "newMonthlySalary",
+                "type": "string",
+                "pattern": "^\\d{1,7}(\\.\\d{1,2})?$",
+                "optional": true,
+                "description": "New monthly salary, e.g. 5100.00 (or give percent instead)"
+              },
+              {
+                "name": "percent",
+                "type": "number",
+                "min": -50,
+                "max": 100,
+                "optional": true,
+                "description": "Change in percent, e.g. 3 for +3 %"
+              }
+            ]
+          }
+        },
+        { "name": "effectiveDate", "type": "date", "description": "First month of the new salary, YYYY-MM-DD" },
+        {
+          "name": "reasonCode",
+          "type": "enum",
+          "enum": ["PROM", "ANRV", "CORR"],
+          "description": "PROM promotion, ANRV annual review, CORR correction"
+        }
+      ],
+      "steps": [{ "rule": "salaryChanges", "as": "proposal" }],
+      "action": {
+        "target": "payroll",
+        "operation": "payroll_append_pay_changes",
+        "kind": "payroll-salary-changes",
+        "params": "$steps.proposal.params",
+        "evidence": "$steps.proposal.evidence",
+        "requiresSecondApproval": "$steps.proposal.requiresSecondApproval",
+        "requireValidDryRun": true,
+        "checks": "$steps.proposal.checks",
+        "next": "payroll_apply_change",
+        "agent": {
+          "checks": "$steps.proposal.agentChecks",
+          "lines": "$steps.proposal.agentLines",
+          "view": "$steps.proposal.agentView",
+          "withholdApproverCount": "$steps.proposal.withholdApproverCount",
+          "checksDetail": "summary"
+        },
+        "dryRun": { "passed": "Dry run of the batch-input write: passed (nothing written)" },
+        "texts": { "pending": "Not written yet: a different person must approve this change." }
+      }
+    },
+    {
+      "kind": "apply",
+      "name": "payroll_apply_change",
+      "title": "Apply an approved payroll change",
+      "description": "Appends the approved change records to the batch-input file of the payroll master; the nightly batch applies them. Only works after a different person approved the request; the approved values are used, not anything you send.",
+      "target": "payroll",
+      "operation": "payroll_append_pay_changes",
+      "accepts": ["payroll-bank-change", "payroll-salary-changes"],
+      "done": "Change records appended to the batch-input file; the nightly payroll batch applies them. Document number: {$gate.documentNumber} ({$data.recordCount} record(s)).",
+      "structured": { "recordCount": { "$number": "$data.recordCount" } }
+    }
+  ]
+}

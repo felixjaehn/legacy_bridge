@@ -179,7 +179,11 @@ request; any other error is reported as the tool error.
 `{ factory, env, spec, specFile, targets }`. Adapters come from the runtime registry (`createAdapter`). The runtime
 cannot import `@legacy-bridge/adapters` (it depends on the runtime), so an app imports it once for its side effect
 before calling `createAppFromSpec`. `adapters[targetId]` is either a ready `Adapter` (tests) or settings merged over
-the target's adapter config (injected `fetch`, RFC `transport`, `baseUrl`). The approval URL defaults to
+the target's adapter config (injected `fetch`, RFC `transport`, `baseUrl`). The adapter config is
+`mergeAdapterConfig(generated bridge.config.json adapter, app.json target adapter, override)`: nested plain objects
+merge key by key (an override of `batchInput.file` keeps the generated `batchInput.copybook` and `stamp`), anything
+else (arrays, functions, class instances) replaces the value below it, `undefined` changes nothing, own keys only
+(`__proto__` ignored). Tested in `packages/runtime/test/app-helpers.test.ts`. The approval URL defaults to
 `BRIDGE_APPROVAL_URL` or `http://localhost:4747`.
 
 ## 6. Read-only profile
@@ -227,6 +231,10 @@ Differences the rebuild has to accept: query texts are built from the Gatekeeper
 price comparison text uses the raw value); every app tool waits for the known-values registration (today payroll's
 apply does not); the purchase-order `pending` result also carries `requiresSecondApproval` unless withheld; derived
 numbers in descriptions (for example a percentage) need their own setting.
+
+Payroll (FEAT-005) needed one kit change: the deep adapter-config merge above (tests and the demo point the copybook
+target at their own master and batch-input files). Its derived number is handled by the setting
+`salaryLimitPercent` (10) instead of the fraction 0.1, and its token audience became `bridge:payroll-app`.
 
 ## 9. `bridge new app` and the architecture check
 

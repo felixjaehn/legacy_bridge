@@ -7,7 +7,7 @@ import { EMPLOYEES, buildPayrollMaster, readPayChanges, type Employee } from '@l
 import { createPayeeCheck } from '@legacy-bridge/payee-check';
 import type { Identity } from '@legacy-bridge/runtime';
 import { createApprovalApp } from '@legacy-bridge/web';
-import { createPayrollApp } from '../src/index.ts';
+import { createApp } from '../src/index.ts';
 
 export const TODAY = '2026-11-06';
 export const BASE = 'http://localhost:4748';
@@ -18,29 +18,32 @@ export const dave: Identity = { principal: { id: 'dave', groups: ['payroll-clerk
  * A fresh state directory with its own copy of the payroll master (invented employees, or the ones given) and an
  * empty batch-input file location; the Payee Check mock runs in process.
  */
-export function setup(o: { employees?: readonly Employee[]; onPayeeCheck?: (master: string) => void } = {}) {
+export async function setup(o: { employees?: readonly Employee[]; onPayeeCheck?: (master: string) => void } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'payroll-'));
   const master = join(home, 'PAYMAST.DAT');
   const batch = join(home, 'PAYCHG.DAT');
   writeFileSync(master, buildPayrollMaster('ascii', o.employees ?? EMPLOYEES));
   const payee = createPayeeCheck();
-  const app = createPayrollApp({
+  const app = await createApp({
     home,
     approvalBaseUrl: BASE,
-    payeeCheckUrl: 'http://payee-check.test',
-    fetch: ((u: RequestInfo | URL, i?: RequestInit) => {
-      o.onPayeeCheck?.(master);
-      return payee.app.fetch(new Request(u, i));
-    }) as typeof fetch,
-    masterFile: master,
-    batchFile: batch,
+    adapters: {
+      payroll: { dataFile: master, batchInput: { file: batch } },
+      'payee-check': {
+        baseUrl: 'http://payee-check.test',
+        fetch: ((u: RequestInfo | URL, i?: RequestInit) => {
+          o.onPayeeCheck?.(master);
+          return payee.app.fetch(new Request(u, i));
+        }) as typeof fetch,
+      },
+    },
     today: () => TODAY,
   });
   const web = createApprovalApp({ env: app.env, devLogin: true });
   return { home, master, batch, payee, app, web };
 }
 
-export type Setup = ReturnType<typeof setup>;
+export type Setup = Awaited<ReturnType<typeof setup>>;
 
 export async function connect(s: Setup, closers: Array<() => Promise<void>>, identity: Identity = alice) {
   const handler = createMcpHandler(() => s.app.factory(identity));

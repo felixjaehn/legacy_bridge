@@ -21,3 +21,6 @@
 - [x] 8. `src/demo.ts`, `pnpm demo:payroll`, demo test on free ports
   - _Requirements: 6_
 - [x] 9. Docs: app README, threat model, skeleton, README, KIRO_LOG
+- [x] 10. Rebuild on the template: `app.json` (targets, settings, tools) and `src/rules.ts` (with the pure helpers in
+      `src/checks.ts`); `src/server.ts`, `src/config.ts` and `bridge.config.json` removed; `src/index.ts` and
+      `test/package.test.ts` rendered by `bridge new app --update payroll` and checked by `--check`
