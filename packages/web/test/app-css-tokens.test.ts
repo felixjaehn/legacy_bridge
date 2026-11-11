@@ -14,6 +14,12 @@ describe('APP_CSS is driven by tokens', () => {
     expect(APP_CSS).not.toMatch(/prefers-reduced-motion: reduce/);
   });
 
+  it('has no gradient, no gradient text and no decorative shadow', () => {
+    expect(cssTokenFindings(APP_CSS).filter((f) => /Gradients|decorative shadow/.test(f))).toEqual([]);
+    expect(APP_CSS.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/gradient\(|background-clip\s*:\s*text/i);
+    expect(APP_CSS).not.toMatch(/--shadow-(sm|md|lg)\b/);
+  });
+
   it('has no font-weight 650', () => {
     expect(APP_CSS).not.toMatch(/font-weight:\s*650/);
   });

@@ -41,7 +41,13 @@ function hue(hex: string): number {
   const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return (h * 60 + 360) % 360;
 }
+/** A grey has no hue, so it is neither red nor green. */
+const isGrey = (hex: string) => {
+  const [r, g, b] = parseHex(hex);
+  return r === g && g === b;
+};
 const isRedOrGreen = (hex: string) => {
+  if (isGrey(hex)) return false;
   const h = hue(hex);
   return h < 20 || h > 340 || (h > 90 && h < 160);
 };
@@ -150,32 +156,41 @@ describe('dashboard tokens', () => {
     expect(UI_CSS).toContain('.ui-text-heading-32');
   });
 
-  it('dark mode surfaces and every neutral step are pure greys (equal R, G and B, no tint)', () => {
-    const t = TOKENS.dark;
-    const surfaces = (['bg', 'panel', 'canvas', 'sidebar', 'line', 'control', 'neutralBg', 'untrustedBg'] as const).map(
-      (k) => [k, t.color[k]] as const,
-    );
+  it.each(MODES)('%s mode: surfaces and every neutral step are pure greys (equal R, G and B, no tint)', (mode) => {
+    const t = TOKENS[mode];
+    const keys = [
+      'bg',
+      'panel',
+      'canvas',
+      'sidebar',
+      'line',
+      'control',
+      'neutralBg',
+      'accentBg',
+      'untrustedBg',
+    ] as const;
+    const surfaces = keys.map((k) => [k, t.color[k]] as const);
     const steps = t.neutral.map((v, i) => [`neutral-${i + 1}`, v] as const);
-    for (const [name, hex] of [...surfaces, ...steps]) {
-      const [r, g, b] = parseHex(hex);
-      expect([g, b], `${name} ${hex}`).toEqual([r, r]);
-    }
+    for (const [name, hex] of [...surfaces, ...steps]) expect(isGrey(hex), `${mode} ${name} ${hex}`).toBe(true);
   });
 
-  it('keeps the audit mode colours unchanged', () => {
+  it.each(MODES)('%s mode: the sequential ramp is pure grey and series 1 is the ink colour', (mode) => {
+    const t = TOKENS[mode];
+    for (const hex of t.chart.sequential) expect(isGrey(hex), `${mode} ${hex}`).toBe(true);
+    expect(t.chart.categorical[0]).toBe(t.color.ink);
+    for (const hex of t.chart.categorical.slice(1, 7)) expect(isGrey(hex), `${mode} ${hex}`).toBe(false);
+  });
+
+  it('uses the flat monochrome audit palette (no slate tint, ink accent)', () => {
     expect(TOKENS.audit.color).toMatchObject({
       bg: '#ffffff',
-      panel: '#f8fafc',
-      canvas: '#f7f8fa',
-      ink: '#0f172a',
-      muted: '#475569',
-      line: '#e2e8f0',
-      control: '#64748b',
-      accent: '#4338ca',
-      ok: '#047857',
-      warn: '#a14a07',
-      bad: '#be123c',
-      info: '#1d4ed8',
+      panel: '#fafafa',
+      canvas: '#fafafa',
+      ink: '#0a0a0a',
+      muted: '#666666',
+      line: '#ebebeb',
+      accent: '#0a0a0a',
+      onAccent: '#ffffff',
     });
   });
 });

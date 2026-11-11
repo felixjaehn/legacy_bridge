@@ -104,6 +104,83 @@ describe('cssTokenFindings', () => {
   });
 });
 
+describe('cssTokenFindings: flat surfaces, no gradients', () => {
+  const GRADIENT = /Gradients are not part of the design system\. Use a flat colour token\./;
+  const SHADOW = /is a decorative shadow/;
+
+  it.each([
+    '.a { background-image:linear-gradient(180deg, #fff, #000); }',
+    '.a { background:radial-gradient(60% 45% at 50% 0%, var(--color-accent-bg), transparent 72%); }',
+    '.a { background:conic-gradient(red, blue); }',
+    '.a { background:repeating-linear-gradient(45deg, red 0 2px, blue 2px 4px); }',
+    '.a { background-image:repeating-radial-gradient(circle, red, blue 10%); }',
+    '.a { --glow:linear-gradient(red, blue); }',
+    '.a { mask-image:LINEAR-GRADIENT(black, transparent); }',
+  ])('reports a gradient in %s', (css) => {
+    const out = cssTokenFindings(css);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatch(GRADIENT);
+  });
+
+  it('reports gradient text (background-clip:text and -webkit-text-fill-color)', () => {
+    const out = cssTokenFindings(
+      '.a { -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }',
+    );
+    expect(out).toHaveLength(3);
+    for (const f of out) expect(f).toMatch(GRADIENT);
+    expect(cssTokenFindings('.a { background-clip:padding-box; }')).toEqual([]);
+  });
+
+  it.each([
+    '.a { box-shadow:0 1px 2px rgba(0,0,0,.1); }',
+    '.a { box-shadow:0 12px 32px -12px var(--color-ink); }',
+    '.a { box-shadow:0 0 0 1px var(--color-line); }',
+    '.a { box-shadow:var(--shadow-overlay), 0 1px 2px rgba(0,0,0,.1); }',
+    '.a { box-shadow:inset 0 1px 2px rgba(0,0,0,.2); }',
+    '.a { box-shadow:0 0 24px var(--color-focus); }',
+    '.a { text-shadow:0 0 8px var(--color-accent); }',
+    '.a { filter:drop-shadow(0 4px 8px rgba(0,0,0,.2)); }',
+  ])('reports a decorative shadow in %s', (css) => {
+    const out = cssTokenFindings(css);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatch(SHADOW);
+  });
+
+  it('allows none, the overlay shadow, inset hairlines and a focus ring from --color-focus', () => {
+    const css =
+      '.a { box-shadow:none; } .b { box-shadow:var(--shadow-overlay); } ' +
+      '.c { box-shadow:inset 3px 0 0 var(--color-bad); } .d { box-shadow:inset 0 0 0 1px var(--color-line); } ' +
+      '.e { box-shadow:0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-focus); } ' +
+      '.f { box-shadow:0 0 0 3px var(--color-focus); } .g { text-shadow:none; } ' +
+      '.i { background-image:none; } @media (prefers-reduced-motion: no-preference) { ' +
+      '.h { transition-property:background-color, box-shadow; } }';
+    expect(cssTokenFindings(css)).toEqual([]);
+  });
+
+  it('UI_CSS has no gradient and no decorative shadow', () => {
+    expect(findings(/Gradients|decorative shadow/)).toEqual([]);
+    expect(UI_CSS.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/gradient\(|background-clip\s*:\s*text/i);
+    expect(UI_CSS).not.toMatch(/--shadow-(sm|md|lg)\b/);
+  });
+
+  it('PBT: any gradient function in any property is reported', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom('linear', 'radial', 'conic'),
+        fc.boolean(),
+        fc.constantFrom('background', 'background-image', 'border-image', 'mask-image', '--x'),
+        (kind, repeating, prop) => {
+          const css = `.a { ${prop}:${repeating ? 'repeating-' : ''}${kind}-gradient(red, blue); }`;
+          expect(
+            cssTokenFindings(css).some((f) => GRADIENT.test(f)),
+            css,
+          ).toBe(true);
+        },
+      ),
+    );
+  });
+});
+
 describe('tokenVariables', () => {
   const hex = fc
     .tuple(fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }), fc.integer({ min: 0, max: 255 }))

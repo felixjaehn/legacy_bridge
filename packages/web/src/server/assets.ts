@@ -40,7 +40,7 @@ main.auth:focus { outline:none; }
 .auth-point-icon { display:inline-flex; align-items:center; justify-content:center; width:2.25rem; height:2.25rem;
   flex:none; border-radius:var(--radius); background:var(--color-accent-bg); color:var(--color-accent); }
 .auth-point-text { display:block; color:var(--color-muted); font-size:var(--font-size-md); }
-.auth-card { margin:0; box-shadow:var(--shadow-lg); }
+.auth-card { margin:0; }
 .auth-card > .ui-card-body:first-child { padding:1.75rem; }
 .auth-title { margin:0 0 .25rem; font-size:var(--font-size-xl); }
 .auth-people { margin:1.25rem 0 0; padding:0; border:0; }
@@ -143,7 +143,7 @@ ol.flow { list-style:none; padding:0; margin:0 0 1.5rem; display:grid; }
   color:var(--color-accent); }
 .flow-stage[data-status="not-started"] .flow-num { border-style:dashed; }
 .flow-body { min-width:0; padding:1rem 1.25rem; background:var(--color-bg); border:1px solid var(--color-line);
-  border-radius:var(--radius-lg); box-shadow:var(--shadow-sm); }
+  border-radius:var(--radius-lg); }
 .flow-stage[data-status="needs-human"] .flow-body { border-color:var(--color-warn); }
 .flow-top { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:.5rem 1rem; }
 .flow-stage h2 { margin:0; font-size:var(--font-size-base); }
@@ -243,7 +243,7 @@ main.landing:focus { outline:none; }
   font-size:var(--font-size-3xs); }
 .lp-main { display:grid; gap:.75rem; min-width:0; }
 .lp-card { min-width:0; padding:.875rem 1rem; border:1px solid var(--color-line); border-radius:var(--radius-lg);
-  background:var(--color-bg); box-shadow:var(--shadow-sm); }
+  background:var(--color-bg); }
 .lp-card-head { display:flex; flex-wrap:wrap; align-items:center; gap:.375rem .75rem; margin:0 0 .75rem; }
 .lp-eyebrow { flex-basis:100%; color:var(--color-muted); font-size:var(--font-size-3xs); font-weight:var(--weight-semibold); letter-spacing:.06em;
   text-transform:uppercase; }

@@ -1,12 +1,15 @@
 import { AA_NORMAL, contrastRatio } from './contrast.ts';
 
 /**
- * Design tokens. Two modes:
- * - `audit`: calm, light B2B palette (white cards on a very light grey canvas, slate ink, hairline borders, one deep
- *   indigo accent, emerald/amber/rose status colours with tinted backgrounds). Used by the console, the approval
- *   screen and the auditor view (auditors must trust it).
- * - `dark`: near-black canvas, neutral grey panels and hairlines (no blue tint, in the manner of Profound and Vercel),
- *   white ink and grey muted text, for demo surfaces such as the landing page. No effect on meaning.
+ * Design tokens for a flat, monochrome look (visual reference: Profound, tryprofound.com). Surfaces are pure greys
+ * separated by hairline borders. There are no gradients and no decorative shadows; the only shadow lifts floating
+ * menus. Ink is the accent: primary buttons are black with white text in audit mode and white with black text in
+ * dark mode. Colour appears only for status (always next to a printed word) and inside data. Keyboard focus uses one
+ * blue per mode so the ring stands out against ink buttons and ink text. Two modes:
+ * - `audit`: white cards on an off-white canvas, near-black ink. Used by the console, the approval screen and the
+ *   auditor view (auditors must trust it).
+ * - `dark`: near-black canvas and panels, light grey ink, for demo surfaces such as the landing page. No effect on
+ *   meaning.
  * Dashboard additions per mode: a 12-step `neutral` scale, an ordered `chart` palette and named `type` styles.
  */
 export type Mode = 'audit' | 'dark';
@@ -29,7 +32,7 @@ export interface ColorTokens {
   accent: string;
   /** Text on a solid accent background (primary buttons). */
   onAccent: string;
-  /** Tinted accent background (active navigation item, accent badges). */
+  /** Grey background of the current navigation item and selected controls (no tint). */
   accentBg: string;
   focus: string;
   ok: string;
@@ -44,10 +47,6 @@ export interface ColorTokens {
   badBg: string;
   infoBg: string;
   neutralBg: string;
-  /** Gradient call-to-action button and its text. */
-  gradientFrom: string;
-  gradientTo: string;
-  onGradient: string;
   /** Light/amber traffic-light dot (decorative, always paired with text). */
   amberDot: string;
   noticeBg: string;
@@ -94,13 +93,14 @@ export type NeutralScale = [
 
 export interface ChartTokens {
   /**
-   * Eight series colours, applied strictly in this order (IBM Carbon data visualisation order, chosen so neighbours
-   * differ clearly). Each reaches 3:1 against bg, panel and canvas (WCAG 1.4.11).
+   * Eight series colours, applied strictly in this order. Series 1 is the ink colour of the mode, so a single-series
+   * chart stays monochrome; series 2 to 8 are restrained hues (blue, teal, amber, rose, violet, green, grey) ordered
+   * so neighbours differ clearly. Each reaches 3:1 against bg, panel and canvas (WCAG 1.4.11).
    */
   categorical: [string, string, string, string, string, string, string, string];
   /**
-   * Five-step single-hue palette for ordered data, smallest value first. In light mode larger values are darker, in
-   * dark mode lighter. Steps are not required to reach 3:1, so cells always print their value.
+   * Five-step pure grey ramp for ordered data, smallest value first. In light mode larger values are darker, in dark
+   * mode lighter. Steps are not required to reach 3:1, so cells always print their value.
    */
   sequential: [string, string, string, string, string];
 }
@@ -179,7 +179,7 @@ export const WEIGHT: Readonly<Record<WeightName, number>> = { regular: 400, medi
 /** What each weight is for, as used by the stylesheets (shown on the design system page and in the docs). */
 export const WEIGHT_USE: Readonly<Record<WeightName, string>> = {
   regular: 'body text, table cells',
-  medium: 'buttons, labels, navigation, badges',
+  medium: 'buttons, labels, navigation, badges, small headings',
   semibold: 'headings, card titles, metric values',
   bold: 'display titles, step numbers, avatars',
 };
@@ -241,24 +241,28 @@ export interface Tokens {
   radiusXl: string;
   /** Pills, badges, meters (`--radius-full`). Circles use 50%. */
   radiusFull: string;
-  shadow: { sm: string; md: string; lg: string };
+  /** The only shadow: floating menus and popovers. Cards, buttons and inputs use a hairline border instead. */
+  shadow: { overlay: string };
   motion: MotionTokens;
   layer: LayerTokens;
 }
 
-/** System fonts only: no web font download, nothing for the CSP to allow. */
+/**
+ * Locally installed fonts only: Inter when the reader has it installed, otherwise the system font. Nothing is
+ * downloaded, so there is nothing for the CSP to allow.
+ */
 const FONT = {
-  body: "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+  body: "'Inter', 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
   mono: "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace",
   size: '16px',
 };
 const SPACE = { xs: '.25rem', sm: '.5rem', md: '1rem', lg: '1.75rem', xl: '2.5rem' };
 const RADII = {
-  radius: '8px',
-  radiusLg: '12px',
+  radius: '6px',
+  radiusLg: '10px',
   radiusXs: '2px',
   radiusSm: '4px',
-  radiusXl: '16px',
+  radiusXl: '12px',
   radiusFull: '999px',
 };
 const S = FONT_SIZE;
@@ -266,11 +270,11 @@ const W = WEIGHT;
 
 /** Text styles (same in both modes), built from the font-size scale and the weights so they cannot drift. */
 const TYPE: Record<TypeStyleName, TypeStyle> = {
-  'heading-32': { size: S['4xl'], lineHeight: '2.5rem', weight: W.semibold, tracking: '-0.04em' },
+  'heading-32': { size: S['4xl'], lineHeight: '2.5rem', weight: W.semibold, tracking: '-0.035em' },
   'heading-24': { size: S['2xl'], lineHeight: '2rem', weight: W.semibold, tracking: '-0.03em' },
   'heading-20': { size: S.xl, lineHeight: '1.625rem', weight: W.semibold, tracking: '-0.02em' },
-  'heading-16': { size: S.base, lineHeight: '1.5rem', weight: W.semibold, tracking: '-0.01em' },
-  'heading-14': { size: S.sm, lineHeight: '1.25rem', weight: W.semibold, tracking: '-0.005em' },
+  'heading-16': { size: S.base, lineHeight: '1.5rem', weight: W.medium, tracking: '-0.01em' },
+  'heading-14': { size: S.sm, lineHeight: '1.25rem', weight: W.medium, tracking: '-0.01em' },
   'label-14': { size: S.sm, lineHeight: '1.25rem', weight: W.regular, tracking: '0' },
   'label-13': { size: S.xs, lineHeight: '1rem', weight: W.regular, tracking: '0' },
   'label-12': { size: S['2xs'], lineHeight: '1rem', weight: W.regular, tracking: '0' },
@@ -298,128 +302,115 @@ export const TOKENS: Record<Mode, Tokens> = {
     mode: 'audit',
     color: {
       bg: '#ffffff',
-      panel: '#f8fafc',
-      canvas: '#f7f8fa',
-      sidebar: '#ffffff',
-      ink: '#0f172a',
-      muted: '#475569',
-      line: '#e2e8f0',
-      control: '#64748b',
-      accent: '#4338ca',
+      panel: '#fafafa',
+      canvas: '#fafafa',
+      sidebar: '#fafafa',
+      ink: '#0a0a0a',
+      muted: '#666666',
+      line: '#ebebeb',
+      control: '#8a8a8a',
+      accent: '#0a0a0a',
       onAccent: '#ffffff',
-      accentBg: '#eef2ff',
-      focus: '#4338ca',
-      ok: '#047857',
-      warn: '#a14a07',
-      bad: '#be123c',
-      info: '#1d4ed8',
+      accentBg: '#f2f2f2',
+      focus: '#0060df',
+      ok: '#0f7b4b',
+      warn: '#9a4a00',
+      bad: '#c0283f',
+      info: '#2459c9',
       onOk: '#ffffff',
       onBad: '#ffffff',
-      okBg: '#ecfdf5',
-      warnBg: '#fffbeb',
-      badBg: '#fff1f2',
-      infoBg: '#eff6ff',
-      neutralBg: '#f1f5f9',
-      gradientFrom: '#1e293b',
-      gradientTo: '#0f172a',
-      onGradient: '#ffffff',
-      amberDot: '#f59e0b',
-      noticeBg: '#fffbeb',
-      errorBg: '#fff1f2',
-      changedBg: '#fef9c3',
-      markBg: '#fef08a',
-      untrustedBg: '#f8fafc',
+      okBg: '#effaf4',
+      warnBg: '#fdf6ec',
+      badBg: '#fdf1f3',
+      infoBg: '#f0f5fd',
+      neutralBg: '#f2f2f2',
+      amberDot: '#e5a000',
+      noticeBg: '#fdf6ec',
+      errorBg: '#fdf1f3',
+      changedBg: '#fbf3d0',
+      markBg: '#f7e594',
+      untrustedBg: '#fafafa',
     },
+    // Pure greys, no tint. Surfaces above follow the same rule (tested).
     neutral: [
       '#ffffff',
-      '#f8fafc',
-      '#f1f5f9',
-      '#eaeff5',
-      '#e2e8f0',
-      '#d5dde7',
-      '#cbd5e1',
-      '#94a3b8',
-      '#64748b',
-      '#56657a',
-      '#475569',
-      '#0f172a',
+      '#fafafa',
+      '#f2f2f2',
+      '#efefef',
+      '#ebebeb',
+      '#e0e0e0',
+      '#c7c7c7',
+      '#a3a3a3',
+      '#8a8a8a',
+      '#7a7a7a',
+      '#666666',
+      '#0a0a0a',
     ],
     chart: {
-      // Carbon light order: Purple 70, Cyan 50, Teal 70, Magenta 70, Red 50, Red 90, Green 60, Blue 80.
-      categorical: ['#6929c4', '#1192e8', '#005d5d', '#9f1853', '#fa4d56', '#570408', '#198038', '#002d9c'],
-      // Carbon Purple 20, 40, 60, 70, 90: darker means more.
-      sequential: ['#e8daff', '#be95ff', '#8a3ffc', '#6929c4', '#31135e'],
+      // Ink, blue, teal, amber, rose, violet, green, grey.
+      categorical: ['#0a0a0a', '#2b6de0', '#0e8a7e', '#b26b00', '#d1365d', '#7347d6', '#2f8a3b', '#8a8a8a'],
+      // Pure greys: darker means more.
+      sequential: ['#ebebeb', '#c2c2c2', '#8f8f8f', '#5c5c5c', '#1f1f1f'],
     },
     ...SHARED,
-    shadow: {
-      sm: '0 1px 2px rgba(15, 23, 42, .06)',
-      md: '0 1px 3px rgba(15, 23, 42, .08), 0 1px 2px rgba(15, 23, 42, .04)',
-      lg: '0 12px 32px -12px rgba(15, 23, 42, .18)',
-    },
+    shadow: { overlay: '0 8px 24px -8px rgba(0, 0, 0, .12), 0 0 0 1px rgba(0, 0, 0, .04)' },
   },
   dark: {
     mode: 'dark',
     color: {
       bg: '#0a0a0a',
-      panel: '#171717',
+      panel: '#141414',
       canvas: '#000000',
       sidebar: '#0a0a0a',
-      ink: '#ffffff',
-      muted: '#a3a3a3',
-      line: '#262626',
+      ink: '#ededed',
+      muted: '#a1a1a1',
+      line: '#242424',
       control: '#737373',
-      accent: '#a5b4fc',
+      accent: '#ffffff',
       onAccent: '#0a0a0a',
-      accentBg: '#1e1b4b',
-      focus: '#a5b4fc',
-      ok: '#34d399',
-      warn: '#fbbf24',
-      bad: '#fb7185',
-      info: '#93c5fd',
+      accentBg: '#1a1a1a',
+      focus: '#52a8ff',
+      ok: '#3fc98a',
+      warn: '#f0b452',
+      bad: '#ff6b7f',
+      info: '#6ea8ff',
       onOk: '#0a0a0a',
       onBad: '#0a0a0a',
-      okBg: '#052e24',
-      warnBg: '#2b1d05',
-      badBg: '#2d0a14',
-      infoBg: '#0b1a33',
-      neutralBg: '#262626',
-      gradientFrom: '#ffffff',
-      gradientTo: '#a3a3a3',
-      onGradient: '#0a0a0a',
-      amberDot: '#fbbf24',
-      noticeBg: '#2b1d05',
-      errorBg: '#2d0a14',
-      changedBg: '#2a2610',
+      okBg: '#0b1f16',
+      warnBg: '#221a0b',
+      badBg: '#261014',
+      infoBg: '#0e1a2e',
+      neutralBg: '#1f1f1f',
+      amberDot: '#f0b452',
+      noticeBg: '#221a0b',
+      errorBg: '#261014',
+      changedBg: '#262110',
       markBg: '#4a3f12',
       untrustedBg: '#111111',
     },
-    // Pure greys, no tint (Profound-style near-black). Surfaces above follow the same rule (tested).
+    // Pure greys, no tint (near-black like Profound). Surfaces above follow the same rule (tested).
     neutral: [
       '#0a0a0a',
-      '#171717',
+      '#141414',
+      '#1a1a1a',
       '#1f1f1f',
-      '#262626',
+      '#242424',
       '#2e2e2e',
-      '#333333',
-      '#404040',
+      '#3d3d3d',
       '#525252',
       '#737373',
-      '#8a8a8a',
-      '#a3a3a3',
-      '#ffffff',
+      '#878787',
+      '#a1a1a1',
+      '#ededed',
     ],
     chart: {
-      // Carbon dark order: Purple 60, Cyan 40, Teal 60, Magenta 40, Red 50, Red 10, Green 30, Blue 50.
-      categorical: ['#8a3ffc', '#33b1ff', '#007d79', '#ff7eb6', '#fa4d56', '#fff1f1', '#6fdc8c', '#4589ff'],
-      // Carbon Purple 90, 70, 60, 40, 20: lighter means more.
-      sequential: ['#31135e', '#6929c4', '#8a3ffc', '#be95ff', '#e8daff'],
+      // Ink, blue, teal, amber, rose, violet, green, grey.
+      categorical: ['#ededed', '#5b9bff', '#2fc2b0', '#e8a33d', '#f2668b', '#a68cf5', '#5fc46a', '#8f8f8f'],
+      // Pure greys: lighter means more.
+      sequential: ['#262626', '#4d4d4d', '#7a7a7a', '#ababab', '#e0e0e0'],
     },
     ...SHARED,
-    shadow: {
-      sm: '0 1px 2px rgba(0, 0, 0, .5)',
-      md: '0 1px 3px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .04)',
-      lg: '0 24px 64px -24px rgba(0, 0, 0, .9)',
-    },
+    shadow: { overlay: '0 8px 24px -8px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .06)' },
   },
 };
 
@@ -456,8 +447,6 @@ export const TEXT_PAIRS: ReadonlyArray<readonly [fg: keyof ColorTokens, bg: keyo
   ['bad', 'errorBg'],
   ['onOk', 'ok'],
   ['onBad', 'bad'],
-  ['onGradient', 'gradientFrom'],
-  ['onGradient', 'gradientTo'],
   ['ink', 'noticeBg'],
   ['ink', 'errorBg'],
   ['ink', 'changedBg'],
@@ -475,7 +464,7 @@ export const NON_TEXT_PAIRS: ReadonlyArray<readonly [fg: keyof ColorTokens, bg: 
   ['focus', 'sidebar'],
   ['focus', 'accentBg'],
   ['accent', 'bg'],
-  ['gradientFrom', 'canvas'],
+  ['accent', 'canvas'],
 ];
 
 export interface ContrastFinding {

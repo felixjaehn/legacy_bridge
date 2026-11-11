@@ -53,7 +53,9 @@ const SHORTHAND_WEIGHT = /(?<![\w.(-])([1-9]\d{2}|bold|bolder|lighter)(?![\w.%-]
  * - font weights, z-index values, transition and animation durations and border radii must use tokens;
  * - font sizes in rem or px must use tokens, also inside the `font` shorthand; the display sizes in
  *   `DISPLAY_FONT_SIZES` are allowed only on `DISPLAY_SELECTORS`;
- * - transitions and animations appear only inside `@media (prefers-reduced-motion: no-preference)`.
+ * - transitions and animations appear only inside `@media (prefers-reduced-motion: no-preference)`;
+ * - no gradients (linear, radial, conic, repeating, gradient text) and no decorative shadows: `box-shadow` is `none`,
+ *   `var(--shadow-overlay)`, an inset hairline in a colour token or a focus ring from `var(--color-focus)`.
  * Comments are ignored.
  */
 export function cssTokenFindings(css: string, tokens: string = tokensCss()): string[] {
@@ -109,5 +111,47 @@ export function cssTokenFindings(css: string, tokens: string = tokensCss()): str
       if (!/^(var\(--radius(-[\w-]+)?\)|0|50%)$/.test(part))
         out.push(`"${d}" uses a literal radius. Use var(--radius-xs|sm|lg|xl|full) or var(--radius).`);
 
+  out.push(...flatSurfaceFindings(src));
+  return out;
+}
+
+const GRADIENT_MESSAGE = 'Gradients are not part of the design system. Use a flat colour token.';
+const SHADOW_MESSAGE =
+  'is a decorative shadow. Separate surfaces with a hairline border; only var(--shadow-overlay) on floating menus, ' +
+  'an inset hairline in a colour token or a focus ring from var(--color-focus) are allowed.';
+
+/** Comma-separated parts of a value, ignoring commas inside parentheses. */
+const layers = (value: string) => value.split(/,(?![^(]*\))/).map((p) => p.trim());
+
+/** `inset <2-4 lengths> var(--color-*)`: a hairline or a status edge drawn inside the box. */
+const INSET_HAIRLINE = /^inset(\s+-?\d*\.?\d+(px|rem)?){2,4}\s+var\(--color-[\w-]+\)$/;
+/** `0 0 0 <spread> var(--color-*)`: one ring of a focus indicator (no blur, no offset). */
+const RING = /^0 0 0 \d*\.?\d+(px|rem) var\(--color-[\w-]+\)$/;
+
+function allowedBoxShadow(value: string): boolean {
+  if (value === 'none' || value === 'var(--shadow-overlay)') return true;
+  const parts = layers(value);
+  if (parts.every((p) => INSET_HAIRLINE.test(p))) return true;
+  return parts.every((p) => RING.test(p)) && parts.some((p) => p.endsWith('var(--color-focus)'));
+}
+
+/**
+ * Flat look: no gradient of any kind (also not as gradient text), no decorative shadow (box, text or drop shadow).
+ * Comments must already be stripped.
+ */
+function flatSurfaceFindings(src: string): string[] {
+  const out: string[] = [];
+  for (const m of src.matchAll(/(?<![\w-])((?:repeating-)?(?:linear|radial|conic)-gradient)\s*\(/gi))
+    out.push(`"${m[1]!.toLowerCase()}(...)" is a gradient. ${GRADIENT_MESSAGE}`);
+  for (const d of declarations(src, /(?:-webkit-)?background-clip/))
+    if (/\btext\b/.test(valueOf(d))) out.push(`"${d}" draws gradient text. ${GRADIENT_MESSAGE}`);
+  for (const d of declarations(src, /-webkit-text-fill-color/))
+    out.push(`"${d}" is only needed for gradient text. ${GRADIENT_MESSAGE}`);
+
+  for (const d of declarations(src, /box-shadow/))
+    if (!allowedBoxShadow(valueOf(d))) out.push(`"${d}" ${SHADOW_MESSAGE}`);
+  for (const d of declarations(src, /text-shadow/)) if (valueOf(d) !== 'none') out.push(`"${d}" ${SHADOW_MESSAGE}`);
+  for (const d of declarations(src, /filter/))
+    if (/drop-shadow\(/.test(valueOf(d))) out.push(`"${d}" ${SHADOW_MESSAGE}`);
   return out;
 }

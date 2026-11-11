@@ -81,28 +81,68 @@ describe('design tokens', () => {
       ['bad', 'badBg'],
       ['info', 'infoBg'],
       ['muted', 'neutralBg'],
-      ['onGradient', 'gradientFrom'],
-      ['onGradient', 'gradientTo'],
     ])
       expect(TEXT_PAIRS).toContainEqual(pair);
     for (const pair of [
       ['control', 'canvas'],
       ['focus', 'canvas'],
       ['focus', 'sidebar'],
+      ['accent', 'canvas'],
     ])
       expect(NON_TEXT_PAIRS).toContainEqual(pair);
   });
 
-  it('uses a system font stack and exports radius and shadow tokens', () => {
+  it('has no gradient token anywhere (keys or values) in either mode', () => {
+    const keys = (o: unknown): string[] =>
+      o && typeof o === 'object' ? Object.entries(o).flatMap(([k, v]) => [k, ...keys(v)]) : [];
     for (const mode of ['audit', 'dark'] as const) {
-      expect(TOKENS[mode].font.body).toMatch(/^ui-sans-serif, system-ui/);
-      expect(TOKENS[mode].font.body).not.toMatch(/Poppins|Inter"/);
+      for (const k of keys(TOKENS[mode])) expect(k, `${mode}.${k}`).not.toMatch(/gradient/i);
+      expect(JSON.stringify(TOKENS[mode])).not.toMatch(/gradient/i);
+    }
+    for (const [fg, bg] of [...TEXT_PAIRS, ...NON_TEXT_PAIRS]) expect(`${fg} ${bg}`).not.toMatch(/gradient/i);
+    expect(tokensCss()).not.toMatch(/gradient/i);
+  });
+
+  it('has exactly one shadow, for floating overlays, in both modes', () => {
+    for (const mode of ['audit', 'dark'] as const) expect(Object.keys(TOKENS[mode].shadow)).toEqual(['overlay']);
+    const css = tokensCss();
+    expect(css).toContain('--shadow-overlay:');
+    expect(css).not.toMatch(/--shadow-(sm|md|lg):/);
+  });
+
+  it('uses ink as the accent: black primary buttons in audit mode, white in dark mode', () => {
+    expect(TOKENS.audit.color.accent).toBe(TOKENS.audit.color.ink);
+    expect(TOKENS.audit.color.onAccent).toBe('#ffffff');
+    expect(TOKENS.dark.color.accent).toBe('#ffffff');
+    expect(TOKENS.dark.color.onAccent).toBe(TOKENS.dark.color.bg);
+  });
+
+  it('uses tight radii: 6px controls, 10px cards, 12px framed previews', () => {
+    for (const mode of ['audit', 'dark'] as const) {
+      const t = TOKENS[mode];
+      expect([t.radiusXs, t.radiusSm, t.radius, t.radiusLg, t.radiusXl]).toEqual(['2px', '4px', '6px', '10px', '12px']);
+    }
+  });
+
+  it('keeps headings at medium or semibold with negative tracking', () => {
+    for (const [name, s] of Object.entries(TOKENS.audit.type).filter(([n]) => n.startsWith('heading-'))) {
+      expect(s.weight, name).toBeLessThanOrEqual(600);
+      expect(Number.parseFloat(s.tracking), name).toBeLessThanOrEqual(-0.01);
+      expect(Number.parseFloat(s.tracking), name).toBeGreaterThanOrEqual(-0.035);
+    }
+    expect(TOKENS.audit.type['heading-16'].weight).toBe(500);
+    expect(TOKENS.audit.type['heading-14'].weight).toBe(500);
+  });
+
+  it('uses locally installed fonts only (Inter if present, then the system stack) and exports radius tokens', () => {
+    for (const mode of ['audit', 'dark'] as const) {
+      expect(TOKENS[mode].font.body).toMatch(/^'Inter', 'Inter Variable', ui-sans-serif, system-ui/);
+      expect(TOKENS[mode].font.body).not.toMatch(/Poppins|url\(/);
     }
     const css = tokensCss();
+    expect(css).not.toMatch(/@font-face|url\(/);
     expect(css).toContain('--radius-lg:');
-    expect(css).toContain('--shadow-sm:');
-    expect(css).toContain('--shadow-md:');
-    expect(css).toContain('--color-canvas:#f7f8fa');
+    expect(css).toContain('--color-canvas:#fafafa');
   });
 
   it('the base stylesheet has visible focus styles and no colour-only status', () => {

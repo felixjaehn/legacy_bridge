@@ -335,23 +335,23 @@ test checks it against this table and against the selectors that use each step. 
 root size. The display sizes (2.25rem to 4.5rem) are allowed only on `.ui-hero-title`, `.ui-section-title` and
 `.auth-promise` (`DISPLAY_SELECTORS`).
 
-| Token           | Value           | Use                                            |
-| --------------- | --------------- | ---------------------------------------------- |
-| font-size-3xs   | .6875rem (11px) | labels in the miniature product preview only   |
-| font-size-2xs   | .75rem (12px)   | navigation headings, user roles, swatch values |
-| font-size-xs    | .8125rem (13px) | badges, table headers, hints, meta text        |
-| font-size-sm    | .875rem (14px)  | secondary text, descriptions, small buttons    |
-| font-size-md    | .9375rem (15px) | buttons, inputs, navigation, table cells       |
-| font-size-base  | 1rem (16px)     | body text, card titles                         |
-| font-size-lg    | 1.125rem (18px) | lead text, h2                                  |
-| font-size-xl    | 1.25rem (20px)  | dashboard section titles, sign-in title        |
-| font-size-2xl   | 1.5rem (24px)   | h1 and page titles                             |
-| font-size-3xl   | 1.75rem (28px)  | landing section titles, stat values            |
-| font-size-4xl   | 2rem (32px)     | metric values                                  |
-| weight-regular  | 400             | body text, table cells                         |
-| weight-medium   | 500             | buttons, labels, navigation, badges            |
-| weight-semibold | 600             | headings, card titles, metric values           |
-| weight-bold     | 700             | display titles, step numbers, avatars          |
+| Token           | Value           | Use                                                 |
+| --------------- | --------------- | --------------------------------------------------- |
+| font-size-3xs   | .6875rem (11px) | labels in the miniature product preview only        |
+| font-size-2xs   | .75rem (12px)   | navigation headings, user roles, swatch values      |
+| font-size-xs    | .8125rem (13px) | badges, table headers, hints, meta text             |
+| font-size-sm    | .875rem (14px)  | secondary text, descriptions, small buttons         |
+| font-size-md    | .9375rem (15px) | buttons, inputs, navigation, table cells            |
+| font-size-base  | 1rem (16px)     | body text, card titles                              |
+| font-size-lg    | 1.125rem (18px) | lead text, h2                                       |
+| font-size-xl    | 1.25rem (20px)  | dashboard section titles, sign-in title             |
+| font-size-2xl   | 1.5rem (24px)   | h1 and page titles                                  |
+| font-size-3xl   | 1.75rem (28px)  | landing section titles, stat values                 |
+| font-size-4xl   | 2rem (32px)     | metric values                                       |
+| weight-regular  | 400             | body text, table cells                              |
+| weight-medium   | 500             | buttons, labels, navigation, badges, small headings |
+| weight-semibold | 600             | headings, card titles, metric values                |
+| weight-bold     | 700             | display titles, step numbers, avatars               |
 
 In-between weights such as 650 are not allowed: system fonts render them inconsistently.
 

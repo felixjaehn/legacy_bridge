@@ -555,7 +555,7 @@ function foundationBlocks(mode: Mode): Block[] {
       id: 'foundation-chart-palette',
       title: 'Chart palette',
       description:
-        'Eight series colours in a fixed order (IBM Carbon order). Each reaches 3:1 against card, panel and canvas; the lowest ratio is printed.',
+        'Eight series colours in a fixed order; series 1 is the ink colour, so one series stays monochrome. Each reaches 3:1 against card, panel and canvas; the lowest ratio is printed.',
       span: 12,
       body: (
         <ul class="ui-swatch-grid">
@@ -747,13 +747,11 @@ function foundationBlocks(mode: Mode): Block[] {
     {
       id: 'foundation-shadow',
       title: 'Shadow',
-      description: 'Used sparingly; borders separate surfaces first.',
+      description: 'One shadow, for floating menus only. Cards, buttons and inputs use a hairline border.',
       span: 4,
       body: (
         <div class="ui-shape-grid">
-          <span class="ui-shape-sample ui-shadow-sample-sm">shadow-sm</span>
-          <span class="ui-shape-sample ui-shadow-sample-md">shadow-md</span>
-          <span class="ui-shape-sample ui-shadow-sample-lg">shadow-lg</span>
+          <span class="ui-shape-sample ui-shadow-sample-overlay">shadow-overlay</span>
         </div>
       ),
     },
