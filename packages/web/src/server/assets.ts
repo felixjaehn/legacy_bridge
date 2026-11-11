@@ -158,11 +158,10 @@ ol.flow { list-style:none; padding:0; margin:0 0 1.5rem; display:grid; }
 .flow-stage ul { margin:.25rem 0; padding-left:1.1rem; font-size:var(--font-size-sm); }
 .flow-link { margin:.5rem 0 0; }
 .flow-link a { display:inline-flex; align-items:center; gap:.25rem; font-weight:var(--weight-medium); }
-ol.flow.flow-animate .flow-stage { opacity:0; transform:translateY(.5rem);
-  transition:opacity var(--motion-slow) var(--motion-easing), transform var(--motion-slow) var(--motion-easing); }
-ol.flow.flow-animate .flow-stage.flow-shown { opacity:1; transform:none; }
-@media (prefers-reduced-motion: reduce) {
-  ol.flow.flow-animate .flow-stage { opacity:1; transform:none; transition:none; }
+@media (prefers-reduced-motion: no-preference) {
+  ol.flow.flow-animate .flow-stage { opacity:0; transform:translateY(.5rem);
+    transition:opacity var(--motion-slow) var(--motion-easing), transform var(--motion-slow) var(--motion-easing); }
+  ol.flow.flow-animate .flow-stage.flow-shown { opacity:1; transform:none; }
 }
 
 /* 6. Auditor view: sober audit mode. No gradients, no motion; every status is a printed word. ------------------- */

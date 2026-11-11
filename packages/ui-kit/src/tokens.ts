@@ -137,11 +137,9 @@ export const FONT_SIZE_NAMES = ['3xs', '2xs', 'xs', 'sm', 'md', 'base', 'lg', 'x
 export type FontSizeName = (typeof FONT_SIZE_NAMES)[number];
 
 /**
- * Font-size scale in rem (follows the user's font size setting). Emitted as `--font-size-<name>`.
- * 3xs: labels inside the miniature product preview only; 2xs: eyebrows, badges, counts; xs: hints, table headers,
- * meta text; sm: secondary text, small buttons; md: controls, navigation, table cells; base: body text, card titles;
- * lg: lead text, h2; xl: section titles in cards; 2xl: h1 and page titles; 3xl: large page titles, KPI values;
- * 4xl: metric values. Hero display sizes (2.25rem to 4.5rem) stay literal, see `DISPLAY_FONT_SIZES` in css-lint.ts.
+ * Font-size scale in rem (follows the user's font size setting). Emitted as `--font-size-<name>`. What each step is
+ * for is in `FONT_SIZE_USE`. Hero display sizes (2.25rem to 4.5rem) stay literal on the selectors in
+ * `DISPLAY_SELECTORS`, see css-lint.ts.
  */
 export const FONT_SIZE: Readonly<Record<FontSizeName, string>> = {
   '3xs': '.6875rem',
@@ -157,9 +155,34 @@ export const FONT_SIZE: Readonly<Record<FontSizeName, string>> = {
   '4xl': '2rem',
 };
 
+/**
+ * What each font-size step is for, as used by the stylesheets. The design system page and the table in
+ * docs/design-system.md show these notes; a test ties them to the selectors that use each step.
+ */
+export const FONT_SIZE_USE: Readonly<Record<FontSizeName, string>> = {
+  '3xs': 'labels in the miniature product preview only',
+  '2xs': 'navigation headings, user roles, swatch values',
+  xs: 'badges, table headers, hints, meta text',
+  sm: 'secondary text, descriptions, small buttons',
+  md: 'buttons, inputs, navigation, table cells',
+  base: 'body text, card titles',
+  lg: 'lead text, h2',
+  xl: 'dashboard section titles, sign-in title',
+  '2xl': 'h1 and page titles',
+  '3xl': 'landing section titles, stat values',
+  '4xl': 'metric values',
+};
+
 export type WeightName = 'regular' | 'medium' | 'semibold' | 'bold';
 /** Four standard weights. System fonts render them consistently; in-between values such as 650 do not. */
 export const WEIGHT: Readonly<Record<WeightName, number>> = { regular: 400, medium: 500, semibold: 600, bold: 700 };
+/** What each weight is for, as used by the stylesheets (shown on the design system page and in the docs). */
+export const WEIGHT_USE: Readonly<Record<WeightName, string>> = {
+  regular: 'body text, table cells',
+  medium: 'buttons, labels, navigation, badges',
+  semibold: 'headings, card titles, metric values',
+  bold: 'display titles, step numbers, avatars',
+};
 
 export interface MotionTokens {
   /** Hover and colour changes. */
@@ -175,7 +198,7 @@ export interface MotionTokens {
   /** Standard easing (decelerating). */
   easing: string;
 }
-/** Durations and easing. Only used inside `prefers-reduced-motion: no-preference`. */
+/** Durations and easing. Only used inside `prefers-reduced-motion: no-preference` (enforced by `cssTokenFindings`). */
 export const MOTION: Readonly<MotionTokens> = {
   fast: '120ms',
   base: '180ms',

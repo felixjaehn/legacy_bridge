@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   DISPLAY_FONT_SIZES,
+  DISPLAY_SELECTORS,
   TOKENS,
   UI_CSS,
   cssTokenFindings,
@@ -54,18 +55,48 @@ describe('cssTokenFindings', () => {
       '.a { color:var(--color-inkk); font-weight:650; font-size:.9375rem; z-index:30; ' +
       'transition:color .15s ease; border-radius:999px; }';
     const out = cssTokenFindings(css);
-    expect(out).toHaveLength(6);
+    expect(out).toHaveLength(7);
     expect(out.join('\n')).toMatch(/var\(--color-inkk\) is used but never defined/);
+    expect(out.join('\n')).toMatch(/outside @media \(prefers-reduced-motion: no-preference\)/);
     for (const word of ['weight', 'font size', 'z-index', 'duration', 'radius'])
       expect(out.join('\n')).toContain(`literal ${word}`);
   });
 
   it('accepts tokens, display sizes, em sizes, 0 and 50%', () => {
     const css =
-      '.a { --local:1px; width:var(--local); font-weight:var(--weight-bold); font-size:4.5rem; ' +
-      'z-index:var(--layer-sticky); transition:color var(--motion-fast) var(--motion-easing); ' +
-      'border-radius:50%; } .b { border-radius:0; font-size:.875em; animation-delay:calc(var(--motion-stagger) * 2); }';
+      '.ui-hero-title { --local:1px; width:var(--local); font-weight:var(--weight-bold); font-size:4.5rem; ' +
+      'z-index:var(--layer-sticky); border-radius:50%; } .b { border-radius:0; font-size:.875em; } ' +
+      '@media (prefers-reduced-motion: no-preference) { .a { transition:color var(--motion-fast) var(--motion-easing); } ' +
+      '.b { animation-delay:calc(var(--motion-stagger) * 2); } }';
     expect(cssTokenFindings(css)).toEqual([]);
+  });
+
+  it('checks sizes and weights inside the font shorthand', () => {
+    const out = cssTokenFindings('.a { font:600 .9rem/1.4 var(--font-body); } .b { font:bold 1rem sans-serif; }');
+    expect(out.filter((f) => /literal weight/.test(f))).toHaveLength(2);
+    expect(out.filter((f) => /literal font size/.test(f))).toHaveLength(2);
+    expect(cssTokenFindings('.a { font:inherit; } .b { font:var(--font-size)/1.5 var(--font-body); }')).toEqual([]);
+  });
+
+  it('allows display sizes only on the display selectors', () => {
+    expect(DISPLAY_SELECTORS).toEqual(['.ui-hero-title', '.ui-section-title', '.auth-promise']);
+    expect(cssTokenFindings('@media (min-width: 64rem) { .ui-hero-title { font-size:4.5rem; } }')).toEqual([]);
+    expect(cssTokenFindings('.ui-card-title { font-size:2.5rem; }')).toEqual([
+      '".ui-card-title" uses the display size 2.5rem. Display sizes are only for .ui-hero-title, .ui-section-title, .auth-promise; use a var(--font-size-*) token.',
+    ]);
+  });
+
+  it('allows motion only inside prefers-reduced-motion: no-preference', () => {
+    const inside =
+      '@media (prefers-reduced-motion: no-preference) { .a { transition:color var(--motion-fast) var(--motion-easing); } }';
+    expect(cssTokenFindings(inside)).toEqual([]);
+    expect(cssTokenFindings('.a { transition:none; animation:none; }')).toEqual([]);
+    const outside = cssTokenFindings(
+      '.a { transition:opacity var(--motion-slow) var(--motion-easing); } ' +
+        '@media (prefers-reduced-motion: reduce) { .a { transition:none; } }',
+    );
+    expect(outside).toHaveLength(1);
+    expect(outside[0]).toMatch(/outside @media \(prefers-reduced-motion: no-preference\)/);
   });
 
   it('ignores comments', () => {

@@ -7,6 +7,13 @@ describe('APP_CSS is driven by tokens', () => {
     expect(cssTokenFindings(APP_CSS)).toEqual([]);
   });
 
+  it('animates the build flow only when the reader has no reduced-motion preference', () => {
+    expect(APP_CSS).toMatch(
+      /@media \(prefers-reduced-motion: no-preference\) \{\s*ol\.flow\.flow-animate \.flow-stage \{/,
+    );
+    expect(APP_CSS).not.toMatch(/prefers-reduced-motion: reduce/);
+  });
+
   it('has no font-weight 650', () => {
     expect(APP_CSS).not.toMatch(/font-weight:\s*650/);
   });

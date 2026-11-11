@@ -3,9 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   FONT_SIZE_NAMES,
+  FONT_SIZE_USE,
   TOKENS,
   UI_CSS,
   WEIGHT,
+  WEIGHT_USE,
   all,
   checkHtml,
   contrastRatio,
@@ -168,10 +170,13 @@ describe('public design system page at /design-system', () => {
       for (const n of FONT_SIZE_NAMES) {
         expect(html, `${mode} font-size ${n}`).toContain(`ui-font-size-sample-${n}`);
         expect(text).toContain(`font-size-${n} · ${t.fontSize[n]}`);
+        expect(text, `${mode} font-size ${n} note`).toContain(FONT_SIZE_USE[n]);
       }
+      expect(text).toContain('pixel values assume the default 16px root size');
       for (const [n, v] of Object.entries(t.weight)) {
         expect(html, `${mode} weight ${n}`).toContain(`ui-weight-sample-${n}`);
         expect(text).toContain(`weight-${n} · ${v}`);
+        expect(text, `${mode} weight ${n} note`).toContain(WEIGHT_USE[n as keyof typeof WEIGHT_USE]);
       }
       for (const [cls, label, value] of [
         ['ui-radius-sample-xs', 'radius-xs', t.radiusXs],

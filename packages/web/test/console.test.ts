@@ -670,7 +670,7 @@ describe('console: build flow (hosted-console Req 8)', () => {
     expect(body).toContain("getAttribute('data-api')");
     const css = await (await app.request(`${BASE}/assets/app.css`)).text();
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{\s*ol\.flow\.flow-animate \.flow-stage \{ opacity:1/,
+      /@media \(prefers-reduced-motion: no-preference\) \{\s*ol\.flow\.flow-animate \.flow-stage \{ opacity:0/,
     );
     // Hidden only once the script runs: without it the stages are plain visible list items.
     expect(css).not.toMatch(/^\.flow-stage \{[^}]*opacity:0/m);

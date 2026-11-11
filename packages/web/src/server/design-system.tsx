@@ -28,6 +28,7 @@ import {
   DonutChart,
   EmptyState,
   FONT_SIZE_NAMES,
+  FONT_SIZE_USE,
   FacetFilter,
   LineChart,
   Meter,
@@ -43,6 +44,7 @@ import {
   TOKENS,
   TYPE_STYLE_NAMES,
   TabNav,
+  WEIGHT_USE,
   contrastRatio,
   formatCompact,
   formatDelta,
@@ -50,7 +52,6 @@ import {
   type ActivityEvent,
   type ButtonVariant,
   type ColorTokens,
-  type FontSizeName,
   type LayerTokens,
   type Mode,
   type MotionTokens,
@@ -508,27 +509,8 @@ function OnThisPage(props: { label: string; blocks: Block[] }) {
   );
 }
 
-const rem = (v: string) => `${Math.round(Number.parseFloat(v) * 16 * 100) / 100}px`;
+const pxAtDefaultRoot = (v: string) => `${Math.round(Number.parseFloat(v) * 16 * 100) / 100}px`;
 
-const FONT_SIZE_USE: Record<FontSizeName, string> = {
-  '3xs': 'miniature labels in previews',
-  '2xs': 'captions, swatch values, legends',
-  xs: 'table cells, badges, meta lines',
-  sm: 'secondary text, buttons, inputs',
-  md: 'card titles, navigation',
-  base: 'body copy',
-  lg: 'section titles',
-  xl: 'small page titles',
-  '2xl': 'page titles',
-  '3xl': 'large figures',
-  '4xl': 'metric values',
-};
-const WEIGHT_USE: Record<WeightName, string> = {
-  regular: 'body copy and table cells',
-  medium: 'labels, navigation, badges',
-  semibold: 'headings and card titles',
-  bold: 'metric values and strong emphasis',
-};
 const MOTION_USE: Record<keyof MotionTokens, string> = {
   fast: 'hover and colour changes',
   base: 'menus and panels opening',
@@ -692,14 +674,15 @@ function foundationBlocks(mode: Mode): Block[] {
     {
       id: 'foundation-font-sizes',
       title: 'Font sizes',
-      description: 'The scale behind every text style (--font-size-*). Each step is shown at its size.',
+      description:
+        'The scale behind every text style (--font-size-*). Each step is shown at its size; pixel values assume the default 16px root size.',
       span: 4,
       body: (
         <ul class="ui-specimen-list">
           {FONT_SIZE_NAMES.map((n) => (
             <TokenRow
               name={`font-size-${n}`}
-              value={`${t.fontSize[n]} (${rem(t.fontSize[n])})`}
+              value={`${t.fontSize[n]} (${pxAtDefaultRoot(t.fontSize[n])})`}
               note={FONT_SIZE_USE[n]}
               sample={<span class={`ui-specimen-sample ui-font-size-sample-${n}`}>4,120 calls</span>}
             />
