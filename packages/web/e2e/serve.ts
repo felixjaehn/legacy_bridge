@@ -66,13 +66,23 @@ export function createE2eServer(home = mkdtempSync(join(tmpdir(), 'bridge-e2e-')
               { label: 'Info record', value: '5300000123' },
             ],
             oldValue: '12.50 EUR / 100 PC',
-            newValue: {
+            fields: [
+              {
+                field: 'ConditionRateValue',
+                label: 'new price',
+                unit: '{ConditionRateValueUnit} / {ConditionQuantity} {ConditionQuantityUnit}',
+                correctable: true,
+                kind: 'number',
+              },
+              { field: 'ConditionValidityStartDate', label: 'valid from', correctable: true, kind: 'date' },
+            ],
+            comparison: {
+              label: 'Deviation',
               field: 'ConditionRateValue',
-              label: 'new price',
-              unit: '{ConditionRateValueUnit} / {ConditionQuantity} {ConditionQuantityUnit}',
+              per: 'ConditionQuantity',
+              reference: 0.125,
+              threshold: 0.1,
             },
-            deviation: { currentPerUnit: 0.125, threshold: 0.1, perUnitField: 'ConditionQuantity' },
-            validFrom: { field: 'ConditionValidityStartDate' },
           },
           mail: { id: 'mail-00000000000000e2', subject: 'Price update' },
           quotes: [

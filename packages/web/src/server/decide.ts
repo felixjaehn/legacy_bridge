@@ -1,7 +1,7 @@
 import type { Approval, ApprovalStore } from '@legacy-bridge/gatekeeper';
 import type { DemoUser } from './users.ts';
 import { isSensitiveParam } from './sensitive.ts';
-import { changeSummary, checkCorrections, deviationOf, parseFormValue } from './view.ts';
+import { changeSummary, checkCorrections, comparisonOf, parseFormValue } from './view.ts';
 
 export interface DecisionInput {
   verdict: unknown;
@@ -89,13 +89,14 @@ export function decideApproval(
     if (a.approver && Object.keys(corrections).length)
       return fail(400, 'The second approver can approve or reject, but not change values.');
     const summary = changeSummary(a);
-    if (summary && !a.requiresSecondApproval && Object.keys(corrections).length) {
+    const threshold = summary?.comparison?.threshold;
+    if (summary && threshold !== undefined && !a.requiresSecondApproval && Object.keys(corrections).length) {
       // A correction must not sneak a change past the four-eyes threshold that the app computed.
-      const d = deviationOf(summary, { ...(a.approvedParams ?? a.params), ...corrections });
-      if (d?.aboveThreshold && summary.deviation)
+      const d = comparisonOf(summary, { ...(a.approvedParams ?? a.params), ...corrections });
+      if (d?.aboveThreshold)
         return fail(
           400,
-          `This correction moves the value ${Number.isFinite(d.ratio) ? `${(d.ratio * 100).toFixed(1)} %` : 'by an unknown amount'} away from the current value, above the ${(summary.deviation.threshold * 100).toFixed(0)} % threshold that needs two approvers. Reject the request and ask for a new one with the right value.`,
+          `This correction moves the value ${Number.isFinite(d.ratio) ? `${(d.ratio * 100).toFixed(1)} %` : 'by an unknown amount'} away from the reference value, above the ${(threshold * 100).toFixed(0)} % threshold that needs two approvers. Reject the request and ask for a new one with the right value.`,
         );
     }
   }

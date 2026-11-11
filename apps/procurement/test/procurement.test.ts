@@ -150,8 +150,12 @@ describe('Procurement app – price validity (propose → approval by bob → ne
     ).text();
     expect(page).toContain('data-check="deviation" data-check-status="green"');
     expect(page).toContain('<strong data-new-value="12.9">12.9 EUR / 100 PC</strong>');
-    expect(page).toContain('data-deviation-above="false"');
+    expect(page).toContain('data-comparison-above="false"');
     expect(page).toContain('Purchasing organization');
+    // The approver can correct the price and the start date.
+    expect(page).toContain('name="approved.ConditionRateValue"');
+    expect(page).toContain('name="approved.ConditionValidityStartDate"');
+    expect(page).toContain('Correct valid from (optional, YYYY-MM-DD)');
 
     const early = await call(client, 'procurement_apply_validity', { approvalId });
     expect(text(early)).toMatch(/Still waiting/);

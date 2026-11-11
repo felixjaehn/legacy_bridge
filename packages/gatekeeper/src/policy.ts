@@ -16,7 +16,7 @@ export type Action = 'read' | 'write' | 'critical';
 export type PolicyAction = Action | 'readSensitive' | 'revealSensitive' | 'autoApprove';
 
 /**
- * Business facts of a write for Cedar rules such as "a purchase order under 500 EUR from a known supplier". Apps
+ * Business facts of a write for Cedar rules such as "a change under 500 EUR with a known counterparty". Apps
  * compute them from target-system data, never from the agent's free text.
  */
 export interface GateFacts {
@@ -24,7 +24,7 @@ export interface GateFacts {
   amount?: number;
   /** ISO currency code, e.g. "EUR". */
   currency?: string;
-  /** The other party, e.g. the supplier number of a purchase order. */
+  /** The other party, e.g. the business partner number of the target record. */
   counterparty?: string;
   labels: string[];
 }

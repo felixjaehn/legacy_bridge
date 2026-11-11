@@ -310,21 +310,24 @@ export default defineRules({
         ...(current
           ? { oldValue: `${money(current.price)} ${row.currency} / ${row.priceUnit} ${row.quantityUnit}` }
           : {}),
-        newValue: {
+        fields: [
+          {
+            field: 'ConditionRateValue',
+            label: 'new price',
+            unit: '{ConditionRateValueUnit} / {ConditionQuantity} {ConditionQuantityUnit}',
+            correctable: true,
+            kind: 'number',
+          },
+          { field: 'ConditionValidityStartDate', label: 'valid from', correctable: true, kind: 'date' },
+        ],
+        // Price per unit against the current price per unit; above the threshold one approver cannot correct it.
+        comparison: {
+          label: 'Deviation',
           field: 'ConditionRateValue',
-          label: 'new price',
-          unit: '{ConditionRateValueUnit} / {ConditionQuantity} {ConditionQuantityUnit}',
+          per: 'ConditionQuantity',
+          threshold: threshold(ctx),
+          ...(dev.currentPerUnit !== undefined ? { reference: dev.currentPerUnit } : {}),
         },
-        ...(dev.currentPerUnit !== undefined
-          ? {
-              deviation: {
-                currentPerUnit: dev.currentPerUnit,
-                threshold: threshold(ctx),
-                perUnitField: 'ConditionQuantity',
-              },
-            }
-          : {}),
-        validFrom: { field: 'ConditionValidityStartDate' },
       },
       ...(current
         ? {

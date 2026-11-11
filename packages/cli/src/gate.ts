@@ -35,10 +35,10 @@ register('release', 'Lift a kill switch set by `bridge block`', (args, io) => {
 });
 
 const DEMO_POLICIES = `
-@id("procurement-read")
-permit (principal in Group::"procurement", action == Action::"read", resource in System::"demo");
-@id("procurement-write")
-permit (principal in Group::"procurement", action == Action::"write", resource in System::"demo");
+@id("demo-requesters-read")
+permit (principal in Group::"demo-requesters", action == Action::"read", resource in System::"demo");
+@id("demo-requesters-write")
+permit (principal in Group::"demo-requesters", action == Action::"write", resource in System::"demo");
 `;
 
 /** Scripted walk-through of the Gatekeeper in a throw-away state directory. */
@@ -61,7 +61,7 @@ export async function simulate(io: Io): Promise<number> {
     },
     dryRun: async (p: Record<string, unknown>) => ({ wouldSet: p }),
   };
-  const alice = { id: 'alice', groups: ['procurement'] };
+  const alice = { id: 'alice', groups: ['demo-requesters'] };
   const base = { principal: alice, system: 'demo', params: { price: '13.10' } };
 
   const r1 = await gate.execute({ ...base, tool: 'demo_read_price', classification: 'read' }, target);

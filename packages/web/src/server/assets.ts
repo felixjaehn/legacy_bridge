@@ -112,9 +112,9 @@ ul.checks { list-style:none; padding:0; margin:0; }
 .check:last-child { border-bottom:0; }
 .check-red { background:var(--color-error-bg); }
 table.change td { min-width:8rem; }
-.deviation-above { color:var(--color-warn); font-weight:var(--weight-medium); }
-.deviation-above::before { content:"\\26A0  "; }
-.deviation-within { color:var(--color-ok); }
+.comparison-above { color:var(--color-warn); font-weight:var(--weight-medium); }
+.comparison-above::before { content:"\\26A0  "; }
+.comparison-within { color:var(--color-ok); }
 code[data-revealed] { outline:2px solid var(--color-warn); outline-offset:1px; }
 @media (min-width: 80rem) {
   .review-grid { grid-template-columns:minmax(0, 1fr) 22rem; }

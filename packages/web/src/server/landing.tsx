@@ -26,7 +26,7 @@ const PROMISE_END = 'Every call on the record.';
 const PREVIEW_LINES = [
   { seq: 41, kind: 'intent', who: 'alice via Kiro', what: 'allow · clerks-write', hash: '3f9c2a1b7e04' },
   { seq: 42, kind: 'approval', who: 'bob', what: 'approved, four eyes', hash: '9a7e51c0d2b8' },
-  { seq: 43, kind: 'outcome', who: 'payroll', what: 'done · document PR-0042', hash: 'c51d08e9a3f6' },
+  { seq: 43, kind: 'outcome', who: 'legacy system', what: 'done · document 0042', hash: 'c51d08e9a3f6' },
 ];
 
 /**
@@ -37,7 +37,7 @@ function ProductPreview() {
   return (
     <>
       <p class="visually-hidden">
-        Product preview: an approval card for a bank account change in a payroll system, the new IBAN shown only as the
+        Product preview: an approval card for a change to a record in a legacy system, the new IBAN shown only as the
         placeholder [[IBAN_20c2]], waiting for a second person, next to three hash-chained audit log lines.
       </p>
       <div class="landing-preview" data-mode="audit" aria-hidden="true">
@@ -67,7 +67,7 @@ function ProductPreview() {
           <div class="lp-card">
             <div class="lp-card-head">
               <span class="lp-eyebrow">Review change</span>
-              <span class="lp-title">payroll_change_bank_account on Payroll</span>
+              <span class="lp-title">records_update_account on the legacy system</span>
               <span class="badge-row">
                 <span class="ui-badge ui-badge-warn ui-status">
                   <span class="ui-badge-dot" aria-hidden="true"></span>
@@ -77,17 +77,17 @@ function ProductPreview() {
               </span>
             </div>
             <div class="lp-rows">
-              <span class="lp-key">Employee id</span>
+              <span class="lp-key">Record id</span>
               <span class="lp-value">10000001</span>
               <span class="lp-key">New IBAN</span>
               <span class="lp-value">
                 <code>[[IBAN_20c2]]</code> <span class="ui-badge ui-badge-info">masked</span>
               </span>
-              <span class="lp-key">Account holder</span>
+              <span class="lp-key">Name</span>
               <span class="lp-value">
                 <code>[[NAME_7f3a]]</code> <span class="ui-badge ui-badge-info">masked</span>
               </span>
-              <span class="lp-key">Payee check</span>
+              <span class="lp-key">Dry run</span>
               <span class="lp-value">
                 <span class="ui-badge ui-badge-ok ui-status">
                   <span class="ui-badge-dot" aria-hidden="true"></span>
@@ -198,7 +198,7 @@ export function LandingPage(props: { console: boolean }) {
               {
                 title: 'Drop a description',
                 text: 'Upload an OData $metadata file, a WSDL, an RFC/BAPI signature or a COBOL copybook. The generator turns it into typed MCP tools.',
-                meta: 'bridge generate legacy/inforecord.edmx',
+                meta: 'bridge generate legacy/service.edmx',
               },
               {
                 title: 'Review and confirm',
@@ -228,7 +228,7 @@ export function LandingPage(props: { console: boolean }) {
               },
               {
                 title: 'PII Guard',
-                text: 'IBANs, names and salaries reach the model as session-bound placeholders like [[IBAN_20c2]]. Reveals are recorded.',
+                text: 'IBANs, names and other personal values reach the model as session-bound placeholders like [[IBAN_20c2]]. Reveals are recorded.',
               },
               {
                 title: 'Hash-chained audit log',

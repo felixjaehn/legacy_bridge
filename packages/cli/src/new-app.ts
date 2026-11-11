@@ -39,7 +39,7 @@ export interface NewAppResult {
 function assertName(name: string): void {
   if (!APP_NAME_RE.test(name))
     throw new Error(
-      `"${name}" is not a valid app name. Use 3 to 40 lower-case letters, digits and dashes, starting with a letter (e.g. payroll).`,
+      `"${name}" is not a valid app name. Use 3 to 40 lower-case letters, digits and dashes, starting with a letter (e.g. stock-desk).`,
     );
 }
 

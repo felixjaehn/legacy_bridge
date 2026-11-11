@@ -206,7 +206,7 @@ function toField(p: Xml, ctx: Ctx, opts: { required?: boolean; key?: boolean } =
   const link = unitLink(p, ctx);
   let category = inf.category;
   let confidence = inf.confidence;
-  // A value with a currency is an amount, with a unit a quantity – unless a stronger meaning was found (salary).
+  // A value with a currency is an amount, with a unit a quantity – unless a stronger meaning was found (compensation).
   if ((link.currencyField || link.unitField) && !STRONG.has(category) && inf.sensitivity === 'internal') {
     category = link.currencyField ? 'amount' : 'quantity';
     confidence = Math.max(confidence, 0.9);

@@ -9,7 +9,7 @@ import { CONDITION_KEYS, type Condition } from './conditions.ts';
 
 /** Same rule as `bridge new app <name>`: lower case, digits and dashes, 3 to 40 characters. */
 export const APP_NAME_RE = /^[a-z][a-z0-9-]{1,38}[a-z0-9]$/;
-/** MCP tool names of app tools: snake case, e.g. `orders_propose_change`. */
+/** MCP tool names of app tools: snake case, e.g. `records_propose_change`. */
 export const TOOL_NAME_RE = /^[a-z][a-z0-9_]{2,63}$/;
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const SETTINGS_REF_RE = /^\$settings(\.[A-Za-z0-9_-]+)+$/;
@@ -140,7 +140,7 @@ const RespondSchema = z.strictObject({
 });
 
 const toolBase = {
-  name: z.string().regex(TOOL_NAME_RE, 'must be a snake_case tool name such as "orders_find_order"'),
+  name: z.string().regex(TOOL_NAME_RE, 'must be a snake_case tool name such as "records_find_record"'),
   title: z.string().min(1).max(200),
   description: z.string().min(1).max(4000),
   /** Appends the runtime's placeholder note to the description. */

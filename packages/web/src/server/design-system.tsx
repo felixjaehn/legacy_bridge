@@ -160,11 +160,11 @@ const SYSTEMS = [
 ];
 
 const TOOLS = [
-  { name: 'orders_list', share: 0.41, blocked: 0.002, trend: 1.12 },
-  { name: 'shipment_get_status', share: 0.24, blocked: 0.001, trend: 1.05 },
-  { name: 'vendor_find', share: 0.14, blocked: 0.01, trend: 0.94 },
-  { name: 'order_propose_change', share: 0.09, blocked: 0.04, trend: 1.21 },
-  { name: 'vendor_propose_bank_change', share: 0.07, blocked: 0.06, trend: 1.02 },
+  { name: 'records_list', share: 0.41, blocked: 0.002, trend: 1.12 },
+  { name: 'records_get_status', share: 0.24, blocked: 0.001, trend: 1.05 },
+  { name: 'records_find', share: 0.14, blocked: 0.01, trend: 0.94 },
+  { name: 'records_propose_change', share: 0.09, blocked: 0.04, trend: 1.21 },
+  { name: 'account_propose_change', share: 0.07, blocked: 0.06, trend: 1.02 },
   { name: 'account_verify', share: 0.05, blocked: 0.003, trend: 0.88 },
 ];
 
@@ -182,7 +182,7 @@ const EVENTS: Array<ActivityEvent & { category: Exclude<Category, 'all'> }> = [
     occurredAt: '2026-11-07T10:04:00Z',
     occurredAtText: 'Nov 7, 10:04 UTC',
     actor: { type: 'user', id: 'bob' },
-    targets: [{ type: 'tool', id: 'order_propose_change' }],
+    targets: [{ type: 'tool', id: 'records_propose_change' }],
     status: 'approved',
   },
   {
@@ -203,7 +203,7 @@ const EVENTS: Array<ActivityEvent & { category: Exclude<Category, 'all'> }> = [
     occurredAtText: 'Nov 7, 09:58 UTC',
     actor: { type: 'agent', id: 'example-agent' },
     targets: [
-      { type: 'tool', id: 'vendor_apply_bank_change' },
+      { type: 'tool', id: 'account_apply_change' },
       { type: 'person', id: '[[PERSON_4b1e]]' },
     ],
     context: { location: 'MCP runtime' },
@@ -217,7 +217,7 @@ const EVENTS: Array<ActivityEvent & { category: Exclude<Category, 'all'> }> = [
     occurredAtText: 'Nov 7, 09:51 UTC',
     actor: { type: 'agent', id: 'example-agent' },
     targets: [
-      { type: 'tool', id: 'vendor_propose_bank_change' },
+      { type: 'tool', id: 'account_propose_change' },
       { type: 'field', id: '[[IBAN_20c2]]' },
     ],
     context: { location: 'MCP runtime' },
@@ -230,7 +230,7 @@ const EVENTS: Array<ActivityEvent & { category: Exclude<Category, 'all'> }> = [
     occurredAt: '2026-11-07T09:47:00Z',
     occurredAtText: 'Nov 7, 09:47 UTC',
     actor: { type: 'agent', id: 'reporting-agent' },
-    targets: [{ type: 'tool', id: 'orders_list' }],
+    targets: [{ type: 'tool', id: 'records_list' }],
     context: { location: 'MCP runtime' },
     status: 'done',
   },
@@ -899,7 +899,7 @@ const COMPONENT_BLOCKS: Block[] = [
     <DataTable level={3} caption="Example tools" columns={['Tool', 'Classification', { label: 'Calls', align: 'end' }]}>
       <tr>
         <td>
-          <code>orders_list</code>
+          <code>records_list</code>
         </td>
         <td>
           <StatusBadge status="read" tone="neutral" />
@@ -908,7 +908,7 @@ const COMPONENT_BLOCKS: Block[] = [
       </tr>
       <tr>
         <td>
-          <code>vendor_propose_bank_change</code>
+          <code>account_propose_change</code>
         </td>
         <td>
           <StatusBadge status="write" tone="warn" />

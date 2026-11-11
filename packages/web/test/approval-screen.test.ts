@@ -49,6 +49,9 @@ const why = (html: string) => {
 
 const lines = (n: ReturnType<typeof cell>) => all(n, (e) => e.tag === 'div').map(textContent);
 
+/** Focusable controls in tab order as `tag:accessible name`. */
+const order = (html: string) => focusOrder(html).map((f) => `${f.tag}:${f.name}`);
+
 /** Removes every element marked as untrusted data, so the rest of the page can be checked for agent/mail text. */
 const trustedPart = (html: string) =>
   html
@@ -72,7 +75,7 @@ describe('approval screen – change summary (task 11)', () => {
     ]);
     expect(lines(cell(html, 'old-new'))).toEqual(['Old: 12.50 EUR / 100 PC', 'New: 13.1 EUR / 100 PC']);
     expect(textContent(cell(html, 'deviation'))).toBe('+4.8 % within the 10 % threshold');
-    expect(html).toContain('data-deviation-above="false"');
+    expect(html).toContain('data-comparison-above="false"');
     expect(textContent(cell(html, 'valid-from'))).toBe('2026-12-01');
     // The source sentence is highlighted and labelled as untrusted data.
     expect(html).toContain(
@@ -98,7 +101,7 @@ describe('approval screen – change summary (task 11)', () => {
     const bob = await login(app, 'bob');
     const { html } = await getPage(app, bob, `/approve/${id}`);
     expect(textContent(cell(html, 'deviation'))).toBe('+16.0 % above the 10 % threshold');
-    expect(html).toContain('class="deviation deviation-above" data-deviation-above="true"');
+    expect(html).toContain('class="comparison comparison-above" data-comparison-above="true"');
     expect(html).toContain('data-approvals-given="0" data-approvals-needed="2"');
     expect(html).toContain('Four-eyes rule');
   });
@@ -296,6 +299,92 @@ describe('approval screen – keyboard and accessibility (task 11)', () => {
     await postForm(s.app, carol, s.id, { verdict: 'reject', reason: 'no' });
     Object.assign(pages, { decided: (await getPage(s.app, carol, `/approve/${s.id}`)).html });
     for (const [name, html] of Object.entries(pages)) expect(checkHtml(html), name).toEqual([]);
+  });
+});
+
+describe('approval screen – generic summary fields (evidence.summary.fields)', () => {
+  const genericEvidence = (comparison?: Record<string, unknown>) => ({
+    summary: {
+      position: [{ label: 'Record', value: 'R-1' }],
+      oldValue: '40',
+      fields: [
+        { field: 'Amount', label: 'new amount', unit: '{Unit}', correctable: true, kind: 'number' },
+        { field: 'Due', label: 'due date', correctable: true, kind: 'date' },
+        { field: 'Note', label: 'note' },
+      ],
+      ...(comparison ? { comparison } : {}),
+    },
+  });
+  const params = { Amount: 42, Unit: 'units', Due: '2026-12-01', Note: 'fixed text' };
+
+  it('renders one column per further field and a correction input only for correctable fields', async () => {
+    const s = setup();
+    const rec = recordingTarget();
+    const id = await requestApproval(s.env, rec.target, params, {
+      evidence: genericEvidence({ label: 'Change', field: 'Amount', reference: 40 }),
+    });
+    const bob = await login(s.app, 'bob');
+    const { html } = await getPage(s.app, bob, `/approve/${id}`);
+    expect(checkHtml(html)).toEqual([]);
+    const headers = all(parseHtml(html), (e) => e.tag === 'th' && e.attrs.scope === 'col').map(textContent);
+    expect(headers.slice(0, 6)).toEqual(['Position', 'Old / New', 'Change', 'Due date', 'Note', 'Source']);
+    expect(lines(cell(html, 'old-new'))).toEqual(['Old: 40', 'New: 42 units']);
+    // No threshold: the change is shown without a threshold sentence.
+    expect(textContent(cell(html, 'change'))).toBe('+5.0 %');
+    expect(textContent(cell(html, 'due-date'))).toBe('2026-12-01');
+    expect(textContent(cell(html, 'note'))).toBe('fixed text');
+    const inputs = all(decision(html), (e) => e.tag === 'input').map((e) => e.attrs.name);
+    expect(inputs).toEqual(['approved.Amount', 'approved.Due']);
+    expect(order(html)).toContain('input:Correct due date (optional, YYYY-MM-DD)');
+  });
+
+  it('records a correction of every correctable field as "agent proposed X, human set Y"', async () => {
+    const s = setup();
+    const rec = recordingTarget();
+    const id = await requestApproval(s.env, rec.target, params, {
+      evidence: genericEvidence({ label: 'Change', field: 'Amount', reference: 40, threshold: 0.1 }),
+    });
+    const bob = await login(s.app, 'bob');
+    const r = await postForm(s.app, bob, id, {
+      verdict: 'approve',
+      'approved.Amount': '43',
+      'approved.Due': '2026-12-15',
+    });
+    expect(r.status).toBe(303);
+    expect(s.env.approvals.get(id)!.corrections).toEqual([
+      { field: 'Amount', proposed: 42, approved: 43 },
+      { field: 'Due', proposed: '2026-12-01', approved: '2026-12-15' },
+    ]);
+    const { html } = await getPage(s.app, bob, `/approve/${id}`);
+    expect(textContent(cell(html, 'old-new'))).toContain('agent proposed 42, human set 43');
+    expect(textContent(cell(html, 'due-date'))).toContain('agent proposed 2026-12-01, human set 2026-12-15');
+    expect(textContent(cell(html, 'change'))).toBe('+7.5 % within the 10 % threshold');
+  });
+
+  it('shows "(no current value)" without a reference and a summary without comparison has no such column', async () => {
+    const s = setup();
+    const rec = recordingTarget();
+    const noRef = await requestApproval(s.env, rec.target, params, {
+      evidence: genericEvidence({ label: 'Change', field: 'Amount', threshold: 0.1 }),
+    });
+    const none = await requestApproval(s.env, rec.target, params, { evidence: genericEvidence() });
+    const bob = await login(s.app, 'bob');
+    expect(textContent(cell((await getPage(s.app, bob, `/approve/${noRef}`)).html, 'change'))).toBe(
+      '(no current value)',
+    );
+    const plain = (await getPage(s.app, bob, `/approve/${none}`)).html;
+    const headers = all(parseHtml(plain), (e) => e.tag === 'th' && e.attrs.scope === 'col').map(textContent);
+    expect(headers.slice(0, 4)).toEqual(['Position', 'Old / New', 'Due date', 'Note']);
+  });
+
+  it('ignores a summary without fields (nothing is rendered as a business view)', async () => {
+    const s = setup();
+    const rec = recordingTarget();
+    const id = await requestApproval(s.env, rec.target, params, {
+      evidence: { summary: { position: [{ label: 'Record', value: 'R-1' }], fields: [] } },
+    });
+    const bob = await login(s.app, 'bob');
+    expect((await getPage(s.app, bob, `/approve/${id}`)).html).not.toContain('id="change"');
   });
 });
 

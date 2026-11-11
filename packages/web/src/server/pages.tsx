@@ -74,7 +74,7 @@ const ROLE_LABEL: Record<Role, string> = { requester: 'Requester', approver: 'Ap
 /** "Requester", "Approver, Auditor", ... as shown in the user card and on the sign-in screen. */
 export const roleLabel = (roles: readonly Role[]) => roles.map((r) => ROLE_LABEL[r]).join(', ') || 'No role';
 
-/** "Alice" from "Alice (procurement clerk, requester)". */
+/** "Alice" from "Alice (requester)". */
 const personName = (u: DemoUser) => u.displayName.split(' (')[0]!.trim() || u.id;
 
 const isWorker = (u: DemoUser) => u.roles.includes('approver') || u.roles.includes('requester');
@@ -551,33 +551,21 @@ function DecisionControls(props: { view: ApprovalView; editable: boolean; summar
   const s = props.summary;
   return (
     <div class="decision" data-decision="">
-      {props.editable && s ? (
-        <>
-          <Field
-            id="correct-value"
-            label={`Correct ${s.newLabel} (optional)`}
-            name={`approved.${s.newField}`}
-            value={s.approvedNew}
-            hint={`Agent proposed ${s.proposedNew}. Leave it to approve that value.`}
-            inputmode="decimal"
-            data={{ proposed: s.proposedNew }}
-          />
-          {s.validFromField ? (
-            <Field
-              id="correct-valid-from"
-              label="Correct valid from (optional, YYYY-MM-DD)"
-              name={`approved.${s.validFromField}`}
-              value={s.validFrom ?? ''}
-              hint={`Agent proposed ${s.proposedValidFrom ?? ''}.`}
-              data={{ proposed: s.proposedValidFrom ?? '' }}
-            />
-          ) : (
-            ''
-          )}
-        </>
-      ) : (
-        ''
-      )}
+      {props.editable && s
+        ? [s.primary, ...s.others]
+            .filter((f) => f.correctable)
+            .map((f) => (
+              <Field
+                id={`correct-${f.col}`}
+                label={`Correct ${f.label} (optional${f.kind === 'date' ? ', YYYY-MM-DD' : ''})`}
+                name={`approved.${f.field}`}
+                value={f.approved}
+                hint={`Agent proposed ${f.proposed}. Leave it to approve that value.`}
+                {...(f.kind === 'number' ? { inputmode: 'decimal' as const } : {})}
+                data={{ proposed: f.proposed }}
+              />
+            ))
+        : ''}
       <Field id="reason" label="Reason (required to reject)" name="reason" multiline maxlength={500} />
       <div class="decision-buttons">
         <Button variant="approve" name="verdict" value="approve" icon="check-circle">
@@ -607,7 +595,14 @@ function SummaryTable(props: { view: ApprovalView; summary: SummaryView }) {
           captionHidden
           id="change"
           class="change"
-          columns={['Position', 'Old / New', 'Deviation', 'Valid from', 'Source', 'Checks']}
+          columns={[
+            'Position',
+            'Old / New',
+            ...(s.comparison ? [s.comparison.label] : []),
+            ...s.others.map((f) => f.header),
+            'Source',
+            'Checks',
+          ]}
         >
           <tr class={s.corrected ? 'changed' : ''}>
             <td data-col="position">
@@ -623,34 +618,50 @@ function SummaryTable(props: { view: ApprovalView; summary: SummaryView }) {
               </div>
               <div>
                 <span class="meta">New:</span>{' '}
-                <strong data-new-value={s.approvedNew}>
-                  {s.approvedNew} {s.unit}
+                <strong data-new-value={s.primary.approved}>
+                  {s.primary.approved} {s.primary.unit}
                 </strong>
               </div>
-              {s.corrected ? (
+              {s.primary.corrected ? (
                 <div class="meta">
-                  agent proposed {s.proposedNew}, human set {s.approvedNew}
+                  agent proposed {s.primary.proposed}, human set {s.primary.approved}
                 </div>
               ) : (
                 ''
               )}
             </td>
-            <td data-col="deviation">
-              {s.deviation ? (
-                <span
-                  class={`deviation ${s.deviation.aboveThreshold ? 'deviation-above' : 'deviation-within'}`}
-                  data-deviation-above={String(s.deviation.aboveThreshold)}
-                >
-                  <strong>{s.deviation.text}</strong>{' '}
-                  {s.deviation.aboveThreshold
-                    ? `above the ${(s.deviation.threshold * 100).toFixed(0)} % threshold`
-                    : `within the ${(s.deviation.threshold * 100).toFixed(0)} % threshold`}
-                </span>
-              ) : (
-                '(no current value)'
-              )}
-            </td>
-            <td data-col="valid-from">{s.validFrom ?? ''}</td>
+            {s.comparison ? (
+              <td data-col={s.comparison.col}>
+                {s.comparison.result ? (
+                  <span
+                    class={`comparison ${s.comparison.result.aboveThreshold ? 'comparison-above' : 'comparison-within'}`}
+                    data-comparison-above={String(s.comparison.result.aboveThreshold)}
+                  >
+                    <strong>{s.comparison.result.text}</strong>
+                    {s.comparison.result.threshold !== undefined
+                      ? ` ${s.comparison.result.aboveThreshold ? 'above' : 'within'} the ${(s.comparison.result.threshold * 100).toFixed(0)} % threshold`
+                      : ''}
+                  </span>
+                ) : (
+                  '(no current value)'
+                )}
+              </td>
+            ) : (
+              ''
+            )}
+            {s.others.map((f) => (
+              <td data-col={f.col}>
+                {f.approved}
+                {f.unit ? ` ${f.unit}` : ''}
+                {f.corrected ? (
+                  <div class="meta">
+                    agent proposed {f.proposed}, human set {f.approved}
+                  </div>
+                ) : (
+                  ''
+                )}
+              </td>
+            ))}
             <td data-col="source">
               <span class="meta">Source text (untrusted data):</span>
               {s.sources.map((q) => (
@@ -669,7 +680,7 @@ function SummaryTable(props: { view: ApprovalView; summary: SummaryView }) {
   );
 }
 
-/** One row per position of a batch (e.g. one per employee). Values are masked text; the parameters stay the record. */
+/** One row per position of a batch. Values are masked text; the parameters stay the record. */
 function RowsTable(props: { rows: RowsSummary }) {
   const r = props.rows;
   return (

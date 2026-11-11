@@ -43,10 +43,10 @@ export const TableDefSchema = z.object({
 
 export const FunctionModuleSchema = z.object({
   functionModule: abapName,
-  /** Tool name without the system prefix, `<verb>_<object>`, e.g. "create_purchase_order". Derived if omitted. */
+  /** Tool name without the system prefix, `<verb>_<object>`, e.g. "create_po". Derived if omitted. */
   tool: z
     .string()
-    .regex(/^[a-z][a-z0-9_]*$/, 'tool is snake_case, e.g. create_purchase_order')
+    .regex(/^[a-z][a-z0-9_]*$/, 'tool is snake_case, e.g. create_po')
     .optional(),
   title: z.string().optional(),
   description: z.string().optional(),

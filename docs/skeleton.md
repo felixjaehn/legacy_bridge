@@ -154,9 +154,14 @@ with `bridge enrich field`. `buildDataMap(irs, { probe })` (CLI `bridge data map
 
 `createApprovalApp({ env, sources?, revealRateLimit? })` serves the approval screen and the auditor view:
 
-- `evidence.summary` renders a write as one row (position, old/new, deviation, valid from, source, checks).
+- `evidence.summary = { position: [{ label, value }], oldValue?, fields: [{ field, label, unit?, correctable?, kind? }],
+comparison?: { label, field, reference?, threshold?, per? } }` renders a write as one row: position, old/new (the
+  first field), the comparison, one column per further field, source and checks. Every label comes from the app.
+  Fields with `correctable: true` get a correction input (`kind` `number`, `date` or `text`); a correction is recorded
+  as "agent proposed X, human set Y". The comparison is `params[field] / params[per] / reference - 1`; a
+  single-approver correction above `threshold` is refused.
 - `evidence.summary = { title?, rows: [{ position, oldValue?, newValue, change?, status? }], total? }` renders a
-  batch as one row per position (e.g. one per employee). Values are text; placeholders in them are masked and
+  batch as one row per position. Values are text; placeholders in them are masked and
   revealable; nothing in it can be corrected on the screen.
 - `evidence.source = { kind, id, title?, from?, receivedAt?, sha256? }` names the document behind a case; a
   `SourceResolver` (`approval => SourceDocument | undefined`) lets the auditor view show the app's stored document as

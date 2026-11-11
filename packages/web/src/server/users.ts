@@ -17,10 +17,10 @@ export interface DemoUser {
 
 /** Invented demo users. alice requests changes through the agent; bob and carol approve; erin audits (read-only). */
 export const SEED_USERS: readonly DemoUser[] = [
-  { id: 'alice', displayName: 'Alice (procurement clerk, requester)', roles: ['requester'] },
-  { id: 'bob', displayName: 'Bob (purchasing lead, approver)', roles: ['approver'] },
-  { id: 'carol', displayName: 'Carol (controller, second approver)', roles: ['approver'] },
-  { id: 'erin', displayName: 'Erin (internal audit, read-only)', roles: ['auditor'] },
+  { id: 'alice', displayName: 'Alice (requester)', roles: ['requester'] },
+  { id: 'bob', displayName: 'Bob (approver)', roles: ['approver'] },
+  { id: 'carol', displayName: 'Carol (second approver)', roles: ['approver'] },
+  { id: 'erin', displayName: 'Erin (auditor, read-only)', roles: ['auditor'] },
 ];
 
 const ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;

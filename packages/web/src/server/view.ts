@@ -71,28 +71,54 @@ export interface ApprovalView {
   hasSensitive: boolean;
 }
 
-/**
- * Optional business summary an app puts into `evidence.summary` (server-computed, e.g. by an app from the
- * target system, never taken from the agent). Values are rendered as text only.
- */
-export interface ChangeSummary {
-  /** e.g. Supplier, Material, Plant, Info record. */
-  position: Array<{ label: string; value: string }>;
-  /** Current value as text, e.g. "12.50 EUR / 100 PC". */
-  oldValue?: string;
-  /** Parameter holding the new value; the approver can correct it. `unit` may reference params as {Name}. */
-  newValue: { field: string; label?: string; unit?: string };
-  /** Deviation of the new value per unit against the current value per unit. */
-  deviation?: { currentPerUnit: number; threshold: number; perUnitField?: string };
-  /** Parameter holding the start date; the approver can correct it. */
-  validFrom?: { field: string };
+/** One parameter shown in the summary. All labels come from the app; the core adds no wording of its own. */
+export interface SummaryField {
+  /** Parameter name in the request. */
+  field: string;
+  /** Lower-case label, e.g. "new value" (used as "Correct new value" and, capitalised, as a column header). */
+  label: string;
+  /** Text after the value; may reference params as {Name}. */
+  unit?: string;
+  /** The approver may correct this parameter on the screen. */
+  correctable?: boolean;
+  /** How the correction field is offered. Default `text`. */
+  kind?: 'text' | 'number' | 'date';
 }
 
 /**
- * Optional multi-row summary an app puts into `evidence.summary` instead of a ChangeSummary, e.g. one row per
- * employee of a batch of salary changes (server-computed, never taken from the agent). Values are rendered as text
- * only; placeholders in them are masked and listed for an audited reveal. Nothing in it can be corrected on the
- * screen: corrections stay with the parameters.
+ * Relative change of a numeric parameter against a reference number the app computed:
+ * `params[field] / params[per] / reference - 1` (`per` optional). Above `threshold` (a ratio, 0.1 = 10 %) a single
+ * approver cannot correct the value.
+ */
+export interface SummaryComparison {
+  /** Column header, e.g. "Change". */
+  label: string;
+  field: string;
+  /** Missing when the target system has no value to compare with. */
+  reference?: number;
+  threshold?: number;
+  per?: string;
+}
+
+/**
+ * Optional business summary of one position an app puts into `evidence.summary` (server-computed by the app from the
+ * target system, never taken from the agent). Values are rendered as text only. The first field is the new value
+ * (shown next to `oldValue`); every further field gets its own column.
+ */
+export interface ChangeSummary {
+  /** Label/value pairs that identify the position. */
+  position: Array<{ label: string; value: string }>;
+  /** Current value as text. */
+  oldValue?: string;
+  fields: SummaryField[];
+  comparison?: SummaryComparison;
+}
+
+/**
+ * Optional multi-row summary an app puts into `evidence.summary` instead of a ChangeSummary, one row per position of
+ * a batch (server-computed, never taken from the agent). Values are rendered as text only; placeholders in them are
+ * masked and listed for an audited reveal. Nothing in it can be corrected on the screen: corrections stay with the
+ * parameters.
  */
 export interface RowsSummary {
   title?: string;
@@ -144,19 +170,35 @@ export interface QuoteItem {
   quote: string;
 }
 
+export interface SummaryFieldView {
+  field: string;
+  label: string;
+  /** Column header: the label with a capital first letter. */
+  header: string;
+  /** `data-col` of the column, derived from the label. */
+  col: string;
+  proposed: string;
+  approved: string;
+  unit: string;
+  corrected: boolean;
+  correctable: boolean;
+  kind: 'text' | 'number' | 'date';
+}
+
 export interface SummaryView {
   position: Array<{ label: string; value: string }>;
   oldValue?: string;
-  newField: string;
-  newLabel: string;
-  proposedNew: string;
-  approvedNew: string;
-  unit: string;
+  /** The new value (first field of the summary). */
+  primary: SummaryFieldView;
+  /** Further fields, one column each. */
+  others: SummaryFieldView[];
   corrected: boolean;
-  deviation?: { ratio: number; text: string; threshold: number; aboveThreshold: boolean };
-  validFromField?: string;
-  proposedValidFrom?: string;
-  validFrom?: string;
+  comparison?: {
+    label: string;
+    col: string;
+    /** Undefined when there is no reference value. */
+    result?: { ratio: number; text: string; threshold?: number; aboveThreshold: boolean };
+  };
   /** Distinct source sentences with every value to highlight. */
   sources: Array<{ quote: string; values: string[] }>;
 }
@@ -166,18 +208,43 @@ export const isQuote = (q: unknown): q is QuoteItem => {
   return !!x && typeof x.field === 'string' && typeof x.value === 'string' && typeof x.quote === 'string';
 };
 
+const isOptional = (v: unknown, check: (x: unknown) => boolean) => v === undefined || check(v);
+const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+
+function isSummaryField(f: unknown): f is SummaryField {
+  const x = f as Partial<SummaryField> | null;
+  return (
+    !!x &&
+    isText(x.field) &&
+    isText(x.label) &&
+    isOptional(x.unit, isText) &&
+    isOptional(x.correctable, (v) => typeof v === 'boolean') &&
+    isOptional(x.kind, (v) => v === 'text' || v === 'number' || v === 'date')
+  );
+}
+
+function isComparison(c: unknown): c is SummaryComparison {
+  const x = c as Partial<SummaryComparison> | null;
+  return (
+    !!x &&
+    isText(x.label) &&
+    isText(x.field) &&
+    isOptional(x.reference, isNumber) &&
+    isOptional(x.threshold, isNumber) &&
+    isOptional(x.per, isText)
+  );
+}
+
 function isSummary(s: unknown): s is ChangeSummary {
   const x = s as Partial<ChangeSummary> | null;
   return (
     !!x &&
-    Array.isArray(x.position) &&
-    x.position.every((p) => p && typeof p.label === 'string' && typeof p.value === 'string') &&
-    !!x.newValue &&
-    typeof x.newValue.field === 'string' &&
-    (x.oldValue === undefined || typeof x.oldValue === 'string') &&
-    (x.deviation === undefined ||
-      (typeof x.deviation.currentPerUnit === 'number' && typeof x.deviation.threshold === 'number')) &&
-    (x.validFrom === undefined || typeof x.validFrom.field === 'string')
+    isPosition(x.position) &&
+    Array.isArray(x.fields) &&
+    x.fields.length > 0 &&
+    x.fields.every(isSummaryField) &&
+    isOptional(x.oldValue, isText) &&
+    isOptional(x.comparison, isComparison)
   );
 }
 
@@ -189,22 +256,49 @@ export function changeSummary(a: Pick<Approval, 'evidence'>): ChangeSummary | un
 
 const pct = (r: number) => `${r >= 0 ? '+' : ''}${(r * 100).toFixed(1)} %`;
 
-/** Deviation of `params` against the summary's current value; undefined when it cannot be computed. */
-export function deviationOf(
+/**
+ * Relative change of `params` against the summary's reference; undefined without a comparison or reference.
+ * A value that cannot be computed counts as above the threshold.
+ */
+export function comparisonOf(
   s: ChangeSummary,
   params: Record<string, unknown>,
 ): { ratio: number; aboveThreshold: boolean } | undefined {
-  if (!s.deviation) return undefined;
-  const value = Number(params[s.newValue.field]);
-  const per = s.deviation.perUnitField ? Number(params[s.deviation.perUnitField]) : 1;
-  if (!Number.isFinite(value) || !Number.isFinite(per) || per <= 0 || s.deviation.currentPerUnit <= 0)
-    return { ratio: Number.POSITIVE_INFINITY, aboveThreshold: true };
-  const ratio = value / per / s.deviation.currentPerUnit - 1;
-  return { ratio, aboveThreshold: !(Math.abs(ratio) <= s.deviation.threshold + 1e-9) };
+  const c = s.comparison;
+  if (!c || c.reference === undefined) return undefined;
+  const value = Number(params[c.field]);
+  const per = c.per ? Number(params[c.per]) : 1;
+  if (!Number.isFinite(value) || !Number.isFinite(per) || per <= 0 || c.reference <= 0)
+    return { ratio: Number.POSITIVE_INFINITY, aboveThreshold: c.threshold !== undefined };
+  const ratio = value / per / c.reference - 1;
+  return { ratio, aboveThreshold: c.threshold !== undefined && !(Math.abs(ratio) <= c.threshold + 1e-9) };
 }
 
 const fill = (template: string, params: Record<string, unknown>) =>
   template.replace(/\{([A-Za-z0-9_]+)\}/g, (_, k: string) => formValue(params[k]));
+
+const slug = (label: string) =>
+  label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'field';
+
+const capitalise = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
+
+function fieldView(f: SummaryField, params: Record<string, unknown>, approved: Record<string, unknown>) {
+  return {
+    field: f.field,
+    label: f.label,
+    header: capitalise(f.label),
+    col: slug(f.label),
+    proposed: formValue(params[f.field]),
+    approved: formValue(approved[f.field]),
+    unit: f.unit ? fill(f.unit, approved) : '',
+    corrected: JSON.stringify(params[f.field]) !== JSON.stringify(approved[f.field]),
+    correctable: f.correctable === true,
+    kind: f.kind ?? 'text',
+  } satisfies SummaryFieldView;
+}
 
 function summaryView(
   s: ChangeSummary,
@@ -212,34 +306,39 @@ function summaryView(
   approved: Record<string, unknown>,
   quotes: QuoteItem[],
 ): SummaryView {
-  const d = deviationOf(s, approved);
+  const d = comparisonOf(s, approved);
   const sentences = new Map<string, string[]>();
   for (const q of quotes) {
     const values = sentences.get(q.quote) ?? [];
     if (q.value && !values.includes(q.value)) values.push(q.value);
     sentences.set(q.quote, values);
   }
-  const vf = s.validFrom?.field;
+  const [primary, ...others] = s.fields.map((f) => fieldView(f, params, approved));
+  const c = s.comparison;
   return {
     position: s.position,
     ...(s.oldValue !== undefined ? { oldValue: s.oldValue } : {}),
-    newField: s.newValue.field,
-    newLabel: s.newValue.label ?? 'new value',
-    proposedNew: formValue(params[s.newValue.field]),
-    approvedNew: formValue(approved[s.newValue.field]),
-    unit: s.newValue.unit ? fill(s.newValue.unit, approved) : '',
-    corrected: JSON.stringify(params[s.newValue.field]) !== JSON.stringify(approved[s.newValue.field]),
-    ...(d && s.deviation
+    primary: primary!,
+    others,
+    corrected: [primary!, ...others].some((f) => f.corrected),
+    ...(c
       ? {
-          deviation: {
-            ratio: d.ratio,
-            text: Number.isFinite(d.ratio) ? pct(d.ratio) : 'cannot be computed',
-            threshold: s.deviation.threshold,
-            aboveThreshold: d.aboveThreshold,
+          comparison: {
+            label: c.label,
+            col: slug(c.label),
+            ...(d
+              ? {
+                  result: {
+                    ratio: d.ratio,
+                    text: Number.isFinite(d.ratio) ? pct(d.ratio) : 'cannot be computed',
+                    ...(c.threshold !== undefined ? { threshold: c.threshold } : {}),
+                    aboveThreshold: d.aboveThreshold,
+                  },
+                }
+              : {}),
           },
         }
       : {}),
-    ...(vf ? { validFromField: vf, proposedValidFrom: formValue(params[vf]), validFrom: formValue(approved[vf]) } : {}),
     sources: [...sentences].map(([quote, values]) => ({ quote, values })),
   };
 }
