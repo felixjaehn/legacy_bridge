@@ -255,8 +255,10 @@ main.landing:focus { outline:none; }
 .lp-brand { display:flex; align-items:center; gap:.5rem; margin:0 0 .75rem; font-weight:var(--weight-semibold); font-size:var(--font-size-sm); letter-spacing:-.01em; }
 .lp-brand .ui-brand-mark { width:1.5rem; height:1.5rem; }
 .lp-nav-heading { display:block; margin:.75rem 0 .25rem; color:var(--color-muted); font-size:var(--font-size-3xs); font-weight:var(--weight-medium); }
-.lp-nav { display:flex; align-items:center; gap:.5rem; padding:.375rem .5rem; border-radius:var(--radius); color:var(--color-muted); }
+.lp-nav { position:relative; display:flex; align-items:center; gap:.5rem; padding:.375rem .5rem; border-radius:var(--radius); color:var(--color-muted); }
 .lp-nav-current { background:var(--color-neutral-bg); color:var(--color-ink); font-weight:var(--weight-medium); }
+.lp-nav-current::before { content:""; position:absolute; left:0; top:.375rem; bottom:.375rem; width:2px;
+  border-radius:var(--radius-full); background:var(--color-ink); }
 .lp-count { margin-left:auto; padding:0 .375rem; border:1px solid var(--color-line); border-radius:var(--radius-sm); background:var(--color-bg);
   color:var(--color-muted); font-size:var(--font-size-3xs); font-variant-numeric:tabular-nums; }
 .lp-main { display:grid; gap:.75rem; min-width:0; }

@@ -325,7 +325,12 @@ colour, so the primary button is ink on white in audit mode and white on ink in 
 | info    | masked value, hint                  | `#2459c9` | 6.27:1  | `#6ea8ff` | 8.21:1  |
 
 Each status colour also has a tint (`okBg`, `warnBg`, `badBg`, `infoBg`) on which its text passes 4.5:1 (audit: ok
-4.97:1, warn 5.84:1, bad 5.27:1, info 5.73:1; dark: ok 8.13:1, warn 9.30:1, bad 6.57:1, info 7.22:1). Badges use the card background (`bg`) with a `line` border and ink text; only the dot carries the tone.
+4.97:1, warn 5.84:1, bad 5.27:1, info 5.73:1; dark: ok 8.13:1, warn 9.30:1, bad 6.57:1, info 7.22:1). Badges use the card background (`bg`) with a `line` border and ink text; only the dot carries the tone. An `accent` badge without an icon gets an ink dot, so it is distinct from a `neutral` badge (muted text, no dot). The plain `.ui-badge-dot` of `StatusBadge` has its own CSS rule, apart from the `:has()` selectors, so a browser without `:has()` still draws it.
+
+Buttons: `default` and `secondary` keep the quiet `line` hairline (about 1.2:1, the label identifies the control),
+`outline` has a `control` border (3.45:1 on `bg`) that turns ink on hover, so the two variants look different
+without hovering. The current navigation item (sidebar and landing preview) has the `neutralBg` fill, ink text and a
+2px ink edge on its left; NON_TEXT_PAIRS checks ink against `neutralBg`, `sidebar` and `canvas` at 3:1.
 
 The background of untrusted legacy text (`untrustedBg`) is `#fafafa` in audit mode and `#111111` in dark mode, a pure
 grey like every other dark surface. A test in `packages/ui-kit/test/dashboard-tokens.test.ts` checks that every dark
@@ -401,8 +406,10 @@ In-between weights such as 650 are not allowed: system fonts render them inconsi
 
 There is one shadow. In dark mode it is `0 8px 24px -8px rgba(0, 0, 0, .8)` with a 6% white ring. Cards, buttons,
 inputs, badges and the landing preview have no shadow; a 1px `line` border separates them. `flatSurfaceFindings()`
-allows only `none`, `var(--shadow-overlay)`, inset hairlines in a colour token and focus rings, and it rejects every
-gradient, `background-clip: text` and glow. Circles use `50%`; no other radius literal is allowed.
+allows only `none`, `var(--shadow-overlay)`, unblurred inset edges of at most 3px in a colour token and focus rings.
+It rejects every gradient, `background-clip: text` and glow: wider or blurred inset shadows (which fill a box with
+colour) and `filter: blur()` or `drop-shadow()` are findings, while `backdrop-filter: blur()` behind the fixed
+navigation stays allowed. Circles use `50%`; no other radius literal is allowed.
 
 ### 4.8 Motion and layers
 

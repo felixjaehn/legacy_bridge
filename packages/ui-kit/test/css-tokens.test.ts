@@ -140,6 +140,11 @@ describe('cssTokenFindings: flat surfaces, no gradients', () => {
     '.a { box-shadow:0 0 24px var(--color-focus); }',
     '.a { text-shadow:0 0 8px var(--color-accent); }',
     '.a { filter:drop-shadow(0 4px 8px rgba(0,0,0,.2)); }',
+    '.a { box-shadow:inset 0 0 0 40px var(--color-accent); }',
+    '.a { box-shadow:inset 0 0 12px var(--color-accent); }',
+    '.a { box-shadow:inset 0 0 0 .5rem var(--color-ok); }',
+    '.a { filter:blur(24px); }',
+    '.a { filter:saturate(1.2) blur(40px); }',
   ])('reports a decorative shadow in %s', (css) => {
     const out = cssTokenFindings(css);
     expect(out).toHaveLength(1);
@@ -152,7 +157,8 @@ describe('cssTokenFindings: flat surfaces, no gradients', () => {
       '.c { box-shadow:inset 3px 0 0 var(--color-bad); } .d { box-shadow:inset 0 0 0 1px var(--color-line); } ' +
       '.e { box-shadow:0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-focus); } ' +
       '.f { box-shadow:0 0 0 3px var(--color-focus); } .g { text-shadow:none; } ' +
-      '.i { background-image:none; } @media (prefers-reduced-motion: no-preference) { ' +
+      '.i { background-image:none; } .j { -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); } ' +
+      '.k { filter:grayscale(1); } @media (prefers-reduced-motion: no-preference) { ' +
       '.h { transition-property:background-color, box-shadow; } }';
     expect(cssTokenFindings(css)).toEqual([]);
   });
@@ -161,6 +167,25 @@ describe('cssTokenFindings: flat surfaces, no gradients', () => {
     expect(findings(/Gradients|decorative shadow/)).toEqual([]);
     expect(UI_CSS.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/gradient\(|background-clip\s*:\s*text/i);
     expect(UI_CSS).not.toMatch(/--shadow-(sm|md|lg)\b/);
+  });
+
+  it('PBT: an inset shadow is allowed only as an unblurred edge of at most 3px', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 64 }),
+        fc.integer({ min: 0, max: 64 }),
+        fc.integer({ min: 0, max: 16 }),
+        fc.constantFrom('line', 'bad', 'accent', 'ink'),
+        (x, spread, blur, color) => {
+          const css = `.a { box-shadow:inset ${x}px 0 ${blur}px ${spread}px var(--color-${color}); }`;
+          const decorative = x > 3 || spread > 3 || blur > 0;
+          expect(
+            cssTokenFindings(css).some((f) => SHADOW.test(f)),
+            css,
+          ).toBe(decorative);
+        },
+      ),
+    );
   });
 
   it('PBT: any gradient function in any property is reported', () => {

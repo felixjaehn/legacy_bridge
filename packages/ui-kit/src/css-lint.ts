@@ -55,7 +55,8 @@ const SHORTHAND_WEIGHT = /(?<![\w.(-])([1-9]\d{2}|bold|bolder|lighter)(?![\w.%-]
  *   `DISPLAY_FONT_SIZES` are allowed only on `DISPLAY_SELECTORS`;
  * - transitions and animations appear only inside `@media (prefers-reduced-motion: no-preference)`;
  * - no gradients (linear, radial, conic, repeating, gradient text) and no decorative shadows: `box-shadow` is `none`,
- *   `var(--shadow-overlay)`, an inset hairline in a colour token or a focus ring from `var(--color-focus)`.
+ *   `var(--shadow-overlay)`, an unblurred inset edge of at most 3px in a colour token or a focus ring from
+ *   `var(--color-focus)`; `filter` has no `blur()` or `drop-shadow()` (`backdrop-filter` is fine).
  * Comments are ignored.
  */
 export function cssTokenFindings(css: string, tokens: string = tokensCss()): string[] {
@@ -124,19 +125,33 @@ const SHADOW_MESSAGE =
 const layers = (value: string) => value.split(/,(?![^(]*\))/).map((p) => p.trim());
 
 /** `inset <2-4 lengths> var(--color-*)`: a hairline or a status edge drawn inside the box. */
-const INSET_HAIRLINE = /^inset(\s+-?\d*\.?\d+(px|rem)?){2,4}\s+var\(--color-[\w-]+\)$/;
+const INSET_HAIRLINE = /^inset((?:\s+-?\d*\.?\d+(?:px|rem)?){2,4})\s+var\(--color-[\w-]+\)$/;
+/** Widest inset edge in px: wider insets, or any blur, fill or glow the box instead of drawing an edge. */
+const MAX_INSET_PX = 3;
 /** `0 0 0 <spread> var(--color-*)`: one ring of a focus indicator (no blur, no offset). */
 const RING = /^0 0 0 \d*\.?\d+(px|rem) var\(--color-[\w-]+\)$/;
+
+const px = (length: string) => Math.abs(parseFloat(length)) * (length.endsWith('rem') ? 16 : 1);
+
+/** An inset hairline or status edge: no blur, and no offset or spread wider than `MAX_INSET_PX`. */
+function insetEdge(layer: string): boolean {
+  const m = INSET_HAIRLINE.exec(layer);
+  if (!m) return false;
+  const lengths = m[1]!.trim().split(/\s+/);
+  if (lengths.length >= 3 && px(lengths[2]!) !== 0) return false;
+  return lengths.every((l) => px(l) <= MAX_INSET_PX);
+}
 
 function allowedBoxShadow(value: string): boolean {
   if (value === 'none' || value === 'var(--shadow-overlay)') return true;
   const parts = layers(value);
-  if (parts.every((p) => INSET_HAIRLINE.test(p))) return true;
+  if (parts.every(insetEdge)) return true;
   return parts.every((p) => RING.test(p)) && parts.some((p) => p.endsWith('var(--color-focus)'));
 }
 
 /**
- * Flat look: no gradient of any kind (also not as gradient text), no decorative shadow (box, text or drop shadow).
+ * Flat look: no gradient of any kind (also not as gradient text), no decorative shadow (box, text or drop shadow),
+ * no inset shadow wider than an edge and no blurred glow (`filter: blur()`; `backdrop-filter` stays allowed).
  * Comments must already be stripped.
  */
 function flatSurfaceFindings(src: string): string[] {
@@ -153,6 +168,6 @@ function flatSurfaceFindings(src: string): string[] {
     if (!allowedBoxShadow(valueOf(d))) out.push(`"${d}" ${SHADOW_MESSAGE}`);
   for (const d of declarations(src, /text-shadow/)) if (valueOf(d) !== 'none') out.push(`"${d}" ${SHADOW_MESSAGE}`);
   for (const d of declarations(src, /filter/))
-    if (/drop-shadow\(/.test(valueOf(d))) out.push(`"${d}" ${SHADOW_MESSAGE}`);
+    if (/drop-shadow\(|blur\(/.test(valueOf(d))) out.push(`"${d}" ${SHADOW_MESSAGE}`);
   return out;
 }

@@ -256,6 +256,7 @@ describe('public design system page at /design-system', () => {
       const lead = all(header!, (e) => (e.attrs.class ?? '').includes('ui-page-description')).map(textContent);
       expect(lead, q).toHaveLength(1);
       expect(lead[0]!.toLowerCase()).toContain('invented example data');
+      expect(lead[0], q).toContain('The page reads no audit log, approval store or session.');
       // The only callouts on the page are the specimens inside the component gallery.
       const ids = all(root, (e) => e.attrs.id !== undefined).map((e) => e.attrs.id!);
       const callouts = all(root, (e) => (e.attrs.class ?? '').split(' ').includes('ui-callout'));

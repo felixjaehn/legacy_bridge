@@ -88,6 +88,10 @@ describe('design tokens', () => {
       ['focus', 'canvas'],
       ['focus', 'sidebar'],
       ['accent', 'canvas'],
+      // The 2px ink edge of the current navigation item, on the item fill and on the sidebar or preview canvas.
+      ['ink', 'neutralBg'],
+      ['ink', 'sidebar'],
+      ['ink', 'canvas'],
     ])
       expect(NON_TEXT_PAIRS).toContainEqual(pair);
   });

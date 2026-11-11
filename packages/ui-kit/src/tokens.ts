@@ -465,6 +465,10 @@ export const NON_TEXT_PAIRS: ReadonlyArray<readonly [fg: keyof ColorTokens, bg: 
   ['focus', 'accentBg'],
   ['accent', 'bg'],
   ['accent', 'canvas'],
+  // 2px ink edge of the current navigation item (sidebar and landing preview), on its fill and next to it.
+  ['ink', 'neutralBg'],
+  ['ink', 'sidebar'],
+  ['ink', 'canvas'],
 ];
 
 export interface ContrastFinding {

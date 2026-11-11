@@ -120,10 +120,13 @@ hr { border:0; border-top:1px solid var(--color-line); margin:1.5rem 0; }
 .ui-nav-section + .ui-nav-section { margin-top:1rem; }
 .ui-nav-heading { margin:0 .625rem .25rem; font-size:var(--font-size-xs); font-weight:var(--weight-medium); color:var(--color-muted); }
 .ui-nav-list { list-style:none; margin:0; padding:0; display:grid; gap:.125rem; }
-.ui-nav-link { display:flex; align-items:center; gap:.625rem; min-height:2rem; padding:.375rem .625rem;
+.ui-nav-link { position:relative; display:flex; align-items:center; gap:.625rem; min-height:2rem; padding:.375rem .625rem;
   border-radius:var(--radius); color:var(--color-muted); text-decoration:none; font-size:var(--font-size-sm); font-weight:var(--weight-medium); }
 .ui-nav-link:hover { background:color-mix(in srgb, var(--color-neutral-bg) 60%, transparent); color:var(--color-ink); text-decoration:none; }
+/* Current page: neutral fill, ink text and a 2px ink edge (3:1 on the fill and the sidebar), so it reads without colour. */
 .ui-nav-link[aria-current="page"] { background:var(--color-neutral-bg); color:var(--color-ink); font-weight:var(--weight-medium); }
+.ui-nav-link[aria-current="page"]::before { content:""; position:absolute; left:0; top:.375rem; bottom:.375rem; width:2px;
+  border-radius:var(--radius-full); background:var(--color-ink); }
 .ui-nav-link .ui-icon { color:var(--color-muted); }
 .ui-nav-link[aria-current="page"] .ui-icon { color:var(--color-ink); }
 .ui-nav-label { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -263,7 +266,8 @@ a.ui-stat-label:hover { color:var(--color-ink); text-decoration:underline; }
 .ui-button-primary:hover { background:color-mix(in srgb, var(--color-accent) 84%, var(--color-bg));
   border-color:color-mix(in srgb, var(--color-accent) 84%, var(--color-bg)); }
 .ui-button-secondary { background:var(--color-panel); border-color:var(--color-line); color:var(--color-ink); }
-.ui-button-outline { background:transparent; }
+.ui-button-outline { background:transparent; border-color:var(--color-control); }
+.ui-button-outline:hover { border-color:var(--color-ink); }
 .ui-button-ghost { background:transparent; border-color:transparent; box-shadow:none; color:var(--color-ink); }
 .ui-button-ghost:hover { background:var(--color-neutral-bg); }
 .ui-button-approve { background:var(--color-ok); border-color:var(--color-ok); color:var(--color-on-ok); }
@@ -281,19 +285,23 @@ a.ui-stat-label:hover { color:var(--color-ink); text-decoration:underline; }
 
 /* 6. Badges, status badges, traffic lights -------------------------------------------------------------------- */
 /* A badge is a neutral label: ink word on the page colour, hairline border, small radius. The tone is a 6px dot
-   (StatusBadge renders it as a decorative span; other toned badges get it from ::before) or a tinted icon. */
+   (StatusBadge renders it as a decorative span; other toned badges get it from ::before, accent as an ink dot) or a
+   tinted icon. The plain dot keeps its own rule so a browser without :has() still draws it. */
 .ui-badge { display:inline-flex; align-items:center; gap:.375rem; padding:.0625rem .4375rem; border-radius:var(--radius-sm);
   border:1px solid var(--color-line); background:var(--color-bg); color:var(--color-ink);
   font-size:var(--font-size-xs); font-weight:var(--weight-medium); line-height:1.4; white-space:nowrap; vertical-align:middle;
   font-variant-numeric:tabular-nums; }
 .ui-badge-neutral { color:var(--color-muted); }
-.ui-badge-dot, .ui-badge-ok:not(:has(svg, .ui-badge-dot))::before, .ui-badge-warn:not(:has(svg, .ui-badge-dot))::before,
-.ui-badge-bad:not(:has(svg, .ui-badge-dot))::before, .ui-badge-info:not(:has(svg, .ui-badge-dot))::before {
+.ui-badge-dot { flex:none; width:6px; height:6px; border-radius:var(--radius-full); background:var(--color-muted); }
+.ui-badge-ok:not(:has(svg, .ui-badge-dot))::before, .ui-badge-warn:not(:has(svg, .ui-badge-dot))::before,
+.ui-badge-bad:not(:has(svg, .ui-badge-dot))::before, .ui-badge-info:not(:has(svg, .ui-badge-dot))::before,
+.ui-badge-accent:not(:has(svg, .ui-badge-dot))::before {
   content:""; flex:none; width:6px; height:6px; border-radius:var(--radius-full); background:var(--color-muted); }
 .ui-badge-ok .ui-badge-dot, .ui-badge-ok::before { background:var(--color-ok); }
 .ui-badge-warn .ui-badge-dot, .ui-badge-warn::before { background:var(--color-amber-dot); }
 .ui-badge-bad .ui-badge-dot, .ui-badge-bad::before { background:var(--color-bad); }
 .ui-badge-info .ui-badge-dot, .ui-badge-info::before { background:var(--color-info); }
+.ui-badge-accent .ui-badge-dot, .ui-badge-accent::before { background:var(--color-ink); }
 .ui-badge-ok > svg { color:var(--color-ok); } .ui-badge-warn > svg { color:var(--color-warn); }
 .ui-badge-bad > svg { color:var(--color-bad); } .ui-badge-info > svg { color:var(--color-info); }
 .ui-badge-neutral > svg, .ui-badge-accent > svg { color:var(--color-muted); }

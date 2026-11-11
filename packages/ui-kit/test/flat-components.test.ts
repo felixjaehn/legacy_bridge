@@ -38,7 +38,7 @@ describe('flat, Profound-style components', () => {
     },
   );
 
-  it('nav headings are sentence case and the current nav item has no accent bar and no tint', () => {
+  it('nav headings are sentence case and the current nav item has a neutral fill plus a 2px ink edge', () => {
     const heading = declarationsOf(UI_CSS, '.ui-nav-heading');
     expect(value(heading, 'text-transform')).toEqual([]);
     expect(value(heading, 'letter-spacing')).toEqual([]);
@@ -46,6 +46,32 @@ describe('flat, Profound-style components', () => {
     expect(value(current, 'box-shadow')).toEqual([]);
     expect(value(current, 'background')).toEqual(['var(--color-neutral-bg)']);
     expect(value(current, 'color')).toEqual(['var(--color-ink)']);
+    expect(value(declarationsOf(UI_CSS, '.ui-nav-link'), 'position')).toEqual(['relative']);
+    const edge = declarationsOf(UI_CSS, '.ui-nav-link[aria-current="page"]::before');
+    expect(value(edge, 'content')).toEqual(['""']);
+    expect(value(edge, 'width')).toEqual(['2px']);
+    expect(value(edge, 'background')).toEqual(['var(--color-ink)']);
+  });
+
+  it('the plain badge dot has its own rule, so a browser without :has() still draws it', () => {
+    const src = UI_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+    const lists = [...src.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1]!.split(',').map((s) => s.trim()));
+    expect(lists.some((l) => l.length === 1 && l[0] === '.ui-badge-dot')).toBe(true);
+    for (const l of lists)
+      if (l.includes('.ui-badge-dot')) expect(l.join(','), 'mixed with :has()').not.toMatch(/:has\(/);
+  });
+
+  it('an accent badge without an icon shows an ink dot, so it differs from a neutral badge', () => {
+    const src = UI_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(src).toMatch(/\.ui-badge-accent:not\(:has\(svg, \.ui-badge-dot\)\)::before/);
+    expect(value(declarationsOf(UI_CSS, '.ui-badge-accent::before'), 'background')).toEqual(['var(--color-ink)']);
+    expect(value(declarationsOf(UI_CSS, '.ui-badge-neutral::before'), 'background')).toEqual([]);
+  });
+
+  it('outline buttons have a control border (3:1 on bg), default buttons keep the hairline', () => {
+    expect(value(declarationsOf(UI_CSS, '.ui-button'), 'border')[0]).toBe('1px solid var(--color-line)');
+    expect(value(declarationsOf(UI_CSS, '.ui-button-outline'), 'border-color')).toEqual(['var(--color-control)']);
+    expect(value(declarationsOf(UI_CSS, '.ui-button-default'), 'border-color')).toEqual([]);
   });
 
   it('no uppercase labels anywhere', () => {

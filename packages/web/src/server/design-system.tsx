@@ -1060,7 +1060,7 @@ export function DesignSystemPage(props: { query: DesignSystemQuery }) {
         >
           <PageHeader
             title="Design system"
-            description="One flat, monochrome design system for the console, the approval screen, the auditor view and the apps; every number, name and event on this page is invented example data, and personal values appear only as placeholders such as [[IBAN_20c2]]."
+            description="One flat, monochrome design system for the console, the approval screen, the auditor view and the apps. Every number, name and event on this page is invented example data, and personal values appear only as placeholders such as [[IBAN_20c2]]. The page reads no audit log, approval store or session."
           />
           <Principles />
           <ExampleDashboard q={q} />
