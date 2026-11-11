@@ -22,7 +22,8 @@ console, sign-in, approvals), `2617a27` (audit log views, assistant, landing pag
   "Sign in" and "Sign up" buttons on the right.
 - A mobile menu that opens and closes through React state (`useState`) and a hamburger button.
 - An announcement pill above the headline ("New ... Read more").
-- A large headline with a gradient text line, a short sub-text and a gradient call-to-action button.
+- A large headline with a gradient text line, a short sub-text and a gradient call-to-action button. The port
+  drops both gradients: the headline is flat with a muted second line and the call to action is the primary button.
 - A dashboard preview made of two images loaded from a CDN (Unsplash style URLs).
 - The Poppins font loaded from Google Fonts.
 - Keyframe animations defined in an inline `<style>` element.
@@ -82,7 +83,7 @@ Why a `components/ui` folder matters:
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Fixed blurred navigation                           | `SiteNav` (`marketing.tsx`)                                                                                                                                    | Landing page `/` (`packages/web/src/server/landing.tsx`)                                                   |
 | React-state mobile menu                            | `<details>` menu in `SiteNav` and `AppShell`                                                                                                                   | Landing page; every signed-in page below 64rem                                                             |
-| Announcement pill, gradient headline, gradient CTA | `Hero`, `ButtonLink` variant `gradient`                                                                                                                        | Landing page                                                                                               |
+| Announcement pill, gradient headline, gradient CTA | `Hero` with a quiet bordered announcement label, a flat headline whose second line is muted (`ui-hero-accent`) and a `primary` CTA; no gradients, no glow      | Landing page                                                                                               |
 | CDN dashboard images                               | Server-rendered product preview (approval card, masked `[[IBAN_20c2]]`, three audit lines)                                                                     | Landing page                                                                                               |
 | Feature list and steps                             | `FeatureGrid`, `Steps`                                                                                                                                         | Landing page sections "How it works" and "Security"                                                        |
 | Settings64 card table                              | `DataTable` (`table.tsx`) with header, badge, actions, footer and empty state                                                                                  | Approvals list, projects, issued tokens, pending writes, data map, audit cases, reveals, generated systems |

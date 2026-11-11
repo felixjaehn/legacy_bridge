@@ -50,7 +50,7 @@ export function Field(props: {
   );
 }
 
-/** A group of checkboxes shown as a wrap of pill chips. Each chip is a <label> around its checkbox and text. */
+/** A group of checkboxes shown as a wrap of bordered chips. Each chip is a <label> around its checkbox and text. */
 export function CheckboxGroup(props: {
   legend: string;
   name: string;

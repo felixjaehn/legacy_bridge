@@ -5,9 +5,9 @@ import { BrandLink, type Brand } from './app-shell.tsx';
 import { ButtonLink } from './button.tsx';
 
 /**
- * Landing page building blocks, ported from the dark SaaS template: a fixed, blurred top bar, an announcement pill,
- * a gradient headline, a gradient call to action and a product preview. The template's React state for the mobile
- * menu is a native <details> element here, and the CDN screenshots are replaced by a preview slot that the page
+ * Landing page building blocks in the flat, monochrome look: a fixed top bar, a quiet announcement label, a plain
+ * headline whose second line is muted, a primary call to action and a product preview framed by a hairline. No
+ * gradients, no glow. The mobile menu is a native <details> element, and the product preview is a slot that the page
  * fills with real markup (no remote images under the CSP).
  */
 
@@ -82,7 +82,7 @@ export function SiteNav(props: { brand: Brand; links: LinkSpec[]; signIn?: LinkS
 
 export function Hero(props: {
   title: Child;
-  /** Second line of the headline, drawn with the gradient text effect. */
+  /** Second line of the headline, printed in the muted colour. */
   titleAccent?: Child;
   text?: Child;
   announcement?: { label: string; href: string; linkLabel?: string };
@@ -95,7 +95,6 @@ export function Hero(props: {
   const id = props.id ?? 'hero';
   return (
     <section class="ui-hero" aria-labelledby={`${id}-title`}>
-      <div class="ui-hero-glow" aria-hidden="true"></div>
       <div class="ui-hero-inner">
         {props.announcement ? (
           <p class="ui-hero-announce">
@@ -117,13 +116,13 @@ export function Hero(props: {
         )}
         <h1 class="ui-hero-title" id={`${id}-title`}>
           <span class="ui-hero-line">{props.title}</span>{' '}
-          {props.titleAccent ? <span class="ui-gradient-text">{props.titleAccent}</span> : ''}
+          {props.titleAccent ? <span class="ui-hero-accent">{props.titleAccent}</span> : ''}
         </h1>
         {props.text ? <p class="ui-hero-text">{props.text}</p> : ''}
         {props.cta || props.secondary ? (
           <div class="ui-hero-actions">
             {props.cta ? (
-              <ButtonLink href={props.cta.href} variant="gradient" size="lg" iconRight="arrow-right">
+              <ButtonLink href={props.cta.href} variant="primary" size="lg" iconRight="arrow-right">
                 {props.cta.label}
               </ButtonLink>
             ) : (

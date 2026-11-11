@@ -93,7 +93,7 @@ describe('Button and ButtonLink', () => {
     );
   });
 
-  it.each(['default', 'primary', 'secondary', 'outline', 'ghost', 'approve', 'reject', 'link', 'gradient'] as const)(
+  it.each(['default', 'primary', 'secondary', 'outline', 'ghost', 'approve', 'reject', 'link'] as const)(
     'variant %s sets its class',
     (variant) => {
       expect(render(Button({ variant, children: 'Go' }))).toContain(`class="ui-button ui-button-${variant}"`);
@@ -129,9 +129,9 @@ describe('Button and ButtonLink', () => {
 
   it('ButtonLink renders an <a> with the same classes', () => {
     const html = render(
-      ButtonLink({ href: '/projects', variant: 'gradient', size: 'lg', iconRight: 'arrow-right', children: 'Open' }),
+      ButtonLink({ href: '/projects', variant: 'primary', size: 'lg', iconRight: 'arrow-right', children: 'Open' }),
     );
-    expect(html).toMatch(/^<a class="ui-button ui-button-gradient ui-button-lg" href="\/projects">/);
+    expect(html).toMatch(/^<a class="ui-button ui-button-primary ui-button-lg" href="\/projects">/);
     expect(html).toMatch(/Open<svg [^>]*data-icon="arrow-right"/);
     expect(render(ButtonLink({ href: '/a', current: true, children: 'A' }))).toContain('aria-current="page"');
     expectCspSafe(html);
@@ -158,18 +158,20 @@ describe('Badge and StatusBadge', () => {
   });
 
   it.each([
-    ['paid', 'ok', 'check-circle'],
-    ['approved', 'ok', 'check-circle'],
-    ['pending', 'warn', 'clock'],
-    ['waiting', 'warn', 'clock'],
-    ['failed', 'bad', 'x-circle'],
-    ['rejected', 'bad', 'x-circle'],
-  ] as const)('%s maps to %s with the %s icon and prints the word', (status, tone, icon) => {
+    ['paid', 'ok'],
+    ['approved', 'ok'],
+    ['pending', 'warn'],
+    ['waiting', 'warn'],
+    ['failed', 'bad'],
+    ['rejected', 'bad'],
+  ] as const)('%s maps to %s, shows a decorative dot and prints the word', (status, tone) => {
     const html = render(StatusBadge({ status }));
     expect(html).toContain(`ui-badge-${tone}`);
-    expect(html).toContain(`data-icon="${icon}"`);
+    expect(html).toContain('<span class="ui-badge-dot" aria-hidden="true"></span>');
+    expect(html).not.toContain('data-icon=');
     expect(html).toContain(`data-status="${status}"`);
     expect(textContent(parseHtml(html))).toBe(status);
+    expect(checkHtml(page(html))).toEqual([]);
   });
 
   it('unknown words stay neutral, are still printed and a label can override the word', () => {
@@ -473,7 +475,7 @@ describe('marketing components', () => {
     expectCspSafe(html);
   });
 
-  it('Hero has the announcement pill, gradient headline, gradient CTA and a preview slot', () => {
+  it('Hero has the announcement label, a flat headline, a primary CTA and a preview slot', () => {
     const html = render(
       Hero({
         announcement: { label: 'New', href: '/n', linkLabel: 'Read more' },
@@ -486,11 +488,18 @@ describe('marketing components', () => {
     );
     const root = parseHtml(html);
     expect(all(root, (n) => n.tag === 'h1').map(textContent)).toEqual(['Any legacy interface. One command.']);
-    expect(html).toContain('class="ui-gradient-text"');
+    expect(html).toContain('class="ui-hero-accent"');
+    expect(html).not.toMatch(/gradient|ui-hero-glow/);
     expect(html).toContain('class="ui-pill"');
-    expect(html).toContain('ui-button-gradient');
+    expect(html).toContain('class="ui-button ui-button-primary ui-button-lg"');
     expect(html).toContain('class="ui-hero-preview"');
     expectCspSafe(html);
+  });
+
+  it('Hero renders no empty decorative element (no glow)', () => {
+    const root = parseHtml(render(Hero({ title: 'T', cta: { label: 'Start', href: '/s' } })));
+    const decorative = all(root, (n) => n.attrs['aria-hidden'] === 'true' && n.children.length === 0);
+    expect(decorative.filter((n) => n.tag === 'div')).toEqual([]);
   });
 
   it('FeatureGrid and Steps are lists', () => {

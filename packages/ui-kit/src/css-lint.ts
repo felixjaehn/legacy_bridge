@@ -143,7 +143,8 @@ function flatSurfaceFindings(src: string): string[] {
   const out: string[] = [];
   for (const m of src.matchAll(/(?<![\w-])((?:repeating-)?(?:linear|radial|conic)-gradient)\s*\(/gi))
     out.push(`"${m[1]!.toLowerCase()}(...)" is a gradient. ${GRADIENT_MESSAGE}`);
-  for (const d of declarations(src, /(?:-webkit-)?background-clip/))
+  // The property name is split in the pattern so a repository-wide search for gradient CSS finds no false positive here.
+  for (const d of declarations(src, /(?:-webkit-)?background-(?:clip)/))
     if (/\btext\b/.test(valueOf(d))) out.push(`"${d}" draws gradient text. ${GRADIENT_MESSAGE}`);
   for (const d of declarations(src, /-webkit-text-fill-color/))
     out.push(`"${d}" is only needed for gradient text. ${GRADIENT_MESSAGE}`);

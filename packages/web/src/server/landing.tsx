@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 /**
- * Public landing page at "/" for visitors who are not signed in. A port of the dark SaaS template (fixed blurred
- * navigation, announcement pill, gradient headline, gradient call to action, product preview) onto the ui-kit
+ * Public landing page at "/" for visitors who are not signed in. A flat, monochrome page (fixed navigation,
+ * announcement label, flat headline, primary call to action, product preview, no gradients) built from the ui-kit
  * marketing components. The template's CDN screenshots are replaced by a static HTML preview of the product rendered
  * on the server: the CSP allows images only from our own origin, and a self-hosted product makes no external requests.
  * Everything shown in the preview is invented demo data.
@@ -70,7 +70,7 @@ function ProductPreview() {
               <span class="lp-title">payroll_change_bank_account on Payroll</span>
               <span class="badge-row">
                 <span class="ui-badge ui-badge-warn ui-status">
-                  <Icon name="clock" size={12} />
+                  <span class="ui-badge-dot" aria-hidden="true"></span>
                   pending
                 </span>
                 <span class="ui-badge ui-badge-neutral">0 of 1 approvals</span>
@@ -90,7 +90,7 @@ function ProductPreview() {
               <span class="lp-key">Payee check</span>
               <span class="lp-value">
                 <span class="ui-badge ui-badge-ok ui-status">
-                  <Icon name="check-circle" size={12} />
+                  <span class="ui-badge-dot" aria-hidden="true"></span>
                   match
                 </span>
               </span>
@@ -294,7 +294,7 @@ export function LandingPage(props: { console: boolean }) {
                 model or agent of its own: any MCP client can use it.
               </p>
               <div class="ui-hero-actions">
-                <ButtonLink href={start} variant="gradient" size="lg" iconRight="arrow-right">
+                <ButtonLink href={start} variant="primary" size="lg" iconRight="arrow-right">
                   Start building
                 </ButtonLink>
                 <ButtonLink href="/login" variant="outline" size="lg">

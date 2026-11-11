@@ -4,7 +4,10 @@ import { Icon, type IconName } from '../../icons.tsx';
 
 export type Tone = 'neutral' | 'ok' | 'warn' | 'bad' | 'info' | 'accent';
 
-/** Small rounded label on a tinted background. The text carries the meaning; the colour only repeats it. */
+/**
+ * Small neutral label with a hairline border. A toned badge without an icon shows a small dot in its tone colour
+ * (drawn by CSS); with an icon, the icon takes the tone colour. The text carries the meaning; colour only repeats it.
+ */
 export function Badge(props: { tone?: Tone; icon?: IconName; class?: string; children?: Child }) {
   return (
     <span class={`ui-badge ui-badge-${props.tone ?? 'neutral'}${props.class ? ` ${props.class}` : ''}`}>
@@ -75,23 +78,15 @@ export function statusTone(status: string): Tone {
   return TONE_OF.get(status.trim().toLowerCase()) ?? 'neutral';
 }
 
-const STATUS_ICON: Partial<Record<Tone, IconName>> = {
-  ok: 'check-circle',
-  warn: 'clock',
-  bad: 'x-circle',
-  info: 'info',
-};
-
 /**
- * Status badge as in the Settings64 billing table (paid / pending / failed): a tone, an icon and the status word,
- * which is always printed (colour is never the only signal, WCAG 1.4.1).
+ * Status badge (paid / pending / failed): a neutral label with a small decorative dot in the tone colour before the
+ * status word. The word is always printed (colour is never the only signal, WCAG 1.4.1).
  */
 export function StatusBadge(props: { status: string; label?: string; tone?: Tone }) {
   const tone = props.tone ?? statusTone(props.status);
-  const icon = STATUS_ICON[tone];
   return (
     <span class={`ui-badge ui-badge-${tone} ui-status`} data-status={props.status}>
-      {icon ? <Icon name={icon} size={12} /> : ''}
+      <span class="ui-badge-dot" aria-hidden="true"></span>
       {props.label ?? props.status}
     </span>
   );

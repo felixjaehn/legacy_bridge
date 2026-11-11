@@ -161,10 +161,10 @@ export const FONT_SIZE: Readonly<Record<FontSizeName, string>> = {
  */
 export const FONT_SIZE_USE: Readonly<Record<FontSizeName, string>> = {
   '3xs': 'labels in the miniature product preview only',
-  '2xs': 'navigation headings, user roles, swatch values',
-  xs: 'badges, table headers, hints, meta text',
-  sm: 'secondary text, descriptions, small buttons',
-  md: 'buttons, inputs, navigation, table cells',
+  '2xs': 'navigation counts, user roles, swatch values',
+  xs: 'badges, table headers, navigation headings, stat labels, hints, meta text',
+  sm: 'buttons, navigation, tabs, secondary text, descriptions',
+  md: 'inputs, table cells, large buttons',
   base: 'body text, card titles',
   lg: 'lead text, h2',
   xl: 'dashboard section titles, sign-in title',
@@ -179,9 +179,9 @@ export const WEIGHT: Readonly<Record<WeightName, number>> = { regular: 400, medi
 /** What each weight is for, as used by the stylesheets (shown on the design system page and in the docs). */
 export const WEIGHT_USE: Readonly<Record<WeightName, string>> = {
   regular: 'body text, table cells',
-  medium: 'buttons, labels, navigation, badges, small headings',
-  semibold: 'headings, card titles, metric values',
-  bold: 'display titles, step numbers, avatars',
+  medium: 'buttons, labels, navigation, badges, small headings, metric values',
+  semibold: 'headings, card titles, display titles',
+  bold: 'step numbers, avatars',
 };
 
 export interface MotionTokens {

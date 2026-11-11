@@ -8,10 +8,8 @@ import { Icon, type IconName } from '../../icons.tsx';
  * - default, secondary, outline, ghost, link: neutral actions
  * - primary: the one main action of a page
  * - approve, reject: the two verdicts on the approval screen (always with their word, never colour alone)
- * - gradient: the call to action of the landing page
  */
-export type ButtonVariant =
-  'default' | 'primary' | 'secondary' | 'outline' | 'ghost' | 'approve' | 'reject' | 'link' | 'gradient';
+export type ButtonVariant = 'default' | 'primary' | 'secondary' | 'outline' | 'ghost' | 'approve' | 'reject' | 'link';
 
 export type ButtonSize = 'sm' | 'default' | 'lg' | 'icon';
 

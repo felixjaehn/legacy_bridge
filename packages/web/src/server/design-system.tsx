@@ -548,7 +548,7 @@ function foundationBlocks(mode: Mode): Block[] {
     { cls: 'ui-radius-sample', name: 'radius', value: t.radius, note: 'controls, swatches' },
     { cls: 'ui-radius-sample-lg', name: 'radius-lg', value: t.radiusLg, note: 'cards, tables, callouts' },
     { cls: 'ui-radius-sample-xl', name: 'radius-xl', value: t.radiusXl, note: 'large framed previews' },
-    { cls: 'ui-radius-sample-full', name: 'radius-full', value: t.radiusFull, note: 'pills, badges, meters' },
+    { cls: 'ui-radius-sample-full', name: 'radius-full', value: t.radiusFull, note: 'dots, meters, avatars' },
   ];
   return [
     {
@@ -812,7 +812,6 @@ const BUTTON_VARIANTS: ButtonVariant[] = [
   'link',
   'approve',
   'reject',
-  'gradient',
 ];
 
 /** A component specimen: title, usage note and the rendered component; its id comes from the title. */
@@ -827,7 +826,7 @@ const specimen = (title: string, description: string, body: Child, span?: Block[
 const COMPONENT_BLOCKS: Block[] = [
   specimen(
     'Button',
-    'One primary action per page. Approve and reject only on the approval screen, gradient only on the landing page.',
+    'One primary action per page. Approve and reject only on the approval screen.',
     <div class="badge-row">
       {BUTTON_VARIANTS.map((v) => (
         <Button type="button" variant={v}>
@@ -838,7 +837,7 @@ const COMPONENT_BLOCKS: Block[] = [
   ),
   specimen(
     'Badge and StatusBadge',
-    'The word carries the meaning; tone and icon only repeat it.',
+    'Neutral label with a hairline border. The word carries the meaning; the tone dot or icon only repeats it.',
     <div class="badge-row">
       <Badge>neutral</Badge>
       <Badge tone="accent">Hash chained</Badge>
