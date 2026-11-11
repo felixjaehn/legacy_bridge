@@ -1,0 +1,4 @@
+{
+  "$comment": "Offline advisory deny-list for `pnpm security`: installed package versions that must not be used. Entry format: {\"id\": \"...\", \"package\": \"name\", \"versions\": [\"1.2.3\"], \"summary\": \"...\"}. The online registry audit (`pnpm audit`) runs in CI only.",
+  "advisories": []
+}

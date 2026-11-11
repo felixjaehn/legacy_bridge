@@ -57,6 +57,19 @@ public showcase page `/design-system`: [docs/design-system.md](docs/design-syste
 Detailed judge instructions follow once the demo apps are complete (see [KIRO_LOG.md](KIRO_LOG.md)). What works end to
 end today, with the exact commands that were run, is in [docs/mvp-status.md](docs/mvp-status.md).
 
+Checks (all run in CI on every push to main and every pull request, see `.github/workflows/ci.yml`):
+
+| Check             | Command                                                                      |
+| ----------------- | ---------------------------------------------------------------------------- |
+| Type check        | `pnpm typecheck`                                                             |
+| Lint              | `pnpm lint`                                                                  |
+| Format            | `pnpm format:check`                                                          |
+| Tests             | `pnpm test` (includes the no-bypass architecture test)                       |
+| MCP conformance   | `pnpm test:conformance` ([docs/mcp-conformance.md](docs/mcp-conformance.md)) |
+| Submission guard  | `pnpm guard`                                                                 |
+| Security scan     | `pnpm security` (offline); `pnpm audit --prod --audit-level high` in CI only |
+| Reproducible apps | `pnpm bridge new app --check procurement` and `--check payroll`              |
+
 ## Repository layout
 
 - `packages/` – the skeleton (IR, Audit log, Gatekeeper, PII Guard, runtime, generator, adapters, CLI, UI);

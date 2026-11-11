@@ -312,6 +312,24 @@ hold for every declared tool without app code touching an adapter, Cedar, the au
 Residual risk: rules are app code. They get no adapter, environment, Gatekeeper or vault, but they can compute wrong
 checks or facts; review them like policies (`unusedRules` lists rules no tool uses).
 
+## Checks in CI (acceptance 10, TEST-06, TEST-09, TEST-12)
+
+Every push to main and every pull request runs typecheck, lint, format check, tests, the MCP conformance suite, the
+submission guard, the security scan, the registry audit and the reproducibility check of both example apps
+(`.github/workflows/ci.yml`; `scripts/test/ci.test.ts` fails if one of them is removed).
+
+| Threat                                                                       | Control                                                                                                                                                                                                                                                                                                 | Test                                                      |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| New code calls an adapter directly and skips the Gatekeeper (rule 1, 2)      | Architecture test over every TypeScript file in `packages/`, `apps/`, `mocks/`, `scripts/` and `generated/`: no `.invoke(`/`.dryRun(` call and no `{ invoke, dryRun }` target object outside a documented allow-list; runtime hits only inside `makeTarget()`, whose one caller is `gatekeeper.execute` | `packages/runtime/test/no-bypass.test.ts` incl. a fixture |
+| Dangerous code patterns slip in (eval, shell commands, disabled TLS)         | `pnpm security` (offline): no `eval`/`new Function`, no `exec`/`execSync`/`shell: true`, no MCP SDK v1 import, no plain `http://` to non-local hosts in non-test sources, no disabled TLS checks, no `Math.random` in package sources                                                                   | `scripts/test/security.test.ts`                           |
+| A dependency is swapped for a git, tarball or local copy                     | `pnpm security` checks `pnpm-lock.yaml`: every package has an integrity hash, comes from the registry, workspace links stay inside the repository, and installed versions are matched against `scripts/security-advisories.json`                                                                        | `scripts/test/security.test.ts`                           |
+| A dependency has a known advisory                                            | `pnpm audit --prod --audit-level high` in CI (online only, needs the npm registry; not part of the offline local checks)                                                                                                                                                                                | CI job `security`                                         |
+| A protocol change breaks clients or the HTTP endpoint accepts foreign tokens | MCP conformance suite against a generated target and both apps: version negotiation, tool declarations, error handling, Host/Origin and audience checks (rule 3)                                                                                                                                        | `packages/runtime/test/conformance.test.ts`               |
+
+Residual risk: the security scan and the no-bypass test are textual. They find the usual forms of each problem, not
+every spelling (for example a renamed import or code built at run time). Code review and the Auditor agent stay
+necessary. The offline advisory list is maintained by hand; only the online audit in CI knows current advisories.
+
 ## Design system showcase (`packages/web` `/design-system`, `packages/ui-kit` dashboard components)
 
 | Threat                                                                                                                                     | Control                                                                                                                                                                       | Test                                                                                                                                                              |
