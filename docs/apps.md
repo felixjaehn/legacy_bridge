@@ -10,6 +10,10 @@ Legacy Bridge ships two example apps. Both are built on the same base and use on
 Both apps run on test data only. Every supplier, material, price, employee, salary, IBAN and bank is invented. The
 Procurement app works with a mock for SAP systems and is not affiliated with SAP SE.
 
+Both apps are built on exactly the same template and nothing else: each is an `app.json` (targets, settings,
+policies and tools as steps, conditions and actions), a rules module `src/rules.ts` for the computations, Cedar
+policies and two files the template renders. [Build your own app](#build-your-own-app) shows how to make a third one.
+
 This guide explains the apps in business terms. The technical reference (tool parameters, ports, configuration
 keys) is in [apps/procurement/README.md](../apps/procurement/README.md) and
 [apps/payroll/README.md](../apps/payroll/README.md).
@@ -245,6 +249,7 @@ and `settings` in `apps/payroll/app.json`:
 | `generated/purchasing` from the RFC/BAPI signatures: purchase order create, read, commit                      | Pricing from validity and scale, checks for org/plant, supplier, dates and currencies                                                                                                                                    |
 | Gatekeeper, audit log, PII Guard, approval screen (base)                                                      | Combined tools: `procurement_compare_prices`, `procurement_propose_validity`, `procurement_apply_validity`, `procurement_propose_purchase_order`, `procurement_commit_purchase_order`, `procurement_read_purchase_order` |
 |                                                                                                               | Facts for the automatic approval rule (order value, currency, supplier)                                                                                                                                                  |
+|                                                                                                               | (tools declared in `apps/procurement/app.json`; the computations behind them in `apps/procurement/src/rules.ts`, `pricing.ts` and `checks.ts`)                                                                           |
 
 ### Payroll app
 
@@ -254,6 +259,58 @@ and `settings` in `apps/payroll/app.json`:
 | `generated/payee-check` from the SOAP WSDL: verification of payee                                                       | Checks: IBAN check digits, verification of payee outcomes, salary limits, recent master changes                                  |
 | Gatekeeper, audit log, PII Guard, approval screen (base)                                                                | Combined tools: `payroll_find_employee`, `payroll_propose_bank_change`, `payroll_propose_salary_changes`, `payroll_apply_change` |
 |                                                                                                                         | (declared in `apps/payroll/app.json`; the computations behind them in `apps/payroll/src/rules.ts`)                               |
+
+## Build your own app
+
+A third app needs no change to the template. It follows the same steps as the two example apps. The template lives
+in `packages/`; the app gets its own folder `apps/<name>/`. Every command below was run once on this repository; the
+outcome is shown next to it.
+
+1. **Generate the targets.** Each legacy system the app talks to is a generated server:
+   `pnpm bridge generate legacy/<file> --system <id>` writes `generated/<id>/` (see the
+   [README quickstart](../README.md#quickstart)).
+2. **Write the spec.** Copy [.kiro/specs/app-template/requirements.md](../.kiro/specs/app-template/requirements.md) to
+   `.kiro/specs/<name>/requirements.md` and answer its ten sections (purpose, users and groups, targets, tools,
+   approval rules, auto-approval facts, personal data, profile, settings, demo data). Then write
+   `.kiro/specs/<name>/app.json`; [the example app.json](../.kiro/specs/app-template/app.json) (the Parcel desk on
+   `generated/parcel-tracking`) shows every tool kind. The format is in [docs/skeleton.md](skeleton.md#7-app-kit-legacy-bridgeruntime-packagesruntimesrcapp).
+3. **Create the app.**
+
+   ```sh
+   pnpm bridge new app <name> --spec .kiro/specs/<name>/app.json
+   ```
+
+   Outcome: `✔ apps/<name>: app.json, package.json, README.md, src/rules.ts, test/app.test.ts, policies/<name>.cedar,
+src/index.ts, test/package.test.ts` and exit code 0. The spec's `app.id` must equal `<name>`, otherwise the command
+   refuses with exit code 1 and says which name the spec describes. Without `--spec` the command starts from the
+   example. Add `--profile read-only` for an app that must never write: the command reports the left-out write tools
+   (`read-only profile: left out the write tools …`) and the template adds a Cedar forbid that no permit or approval
+   can lift. Then run `pnpm install` once to link the workspace packages.
+
+4. **Write the rules.** `src/rules.ts` has one stub per rule the spec names; each refuses with
+   `Rule <name> is not implemented yet.` until you implement it. A rule gets reads through the Gatekeeper, the
+   settings, today's date and placeholder helpers, and never an adapter, the audit log or Cedar.
+5. **Add permits.** `policies/<name>.cedar` starts with comments only, so everything is refused (default deny). Add
+   a `read` permit on the app system for every role that uses the app's tools, `read` permits on the targets and
+   `write` permits for the writes your proposals open. Approvals by a second person and the base forbids apply
+   anyway.
+6. **Test.** `pnpm vitest run apps/<name>` runs the starter test (the spec loads, default deny) and the
+   template-owned architecture test. Outcome in a scratch copy: 2 test files, 3 tests passed. Add end-to-end tests
+   against the mock like `apps/procurement/test/procurement.test.ts`.
+7. **Check that the template-owned files are unchanged.**
+
+   ```sh
+   pnpm bridge new app --check <name>
+   ```
+
+   Outcome: `✔ apps/<name>: template-owned files match app.json (src/index.ts, test/package.test.ts)`, exit code 0.
+   After an edit of `src/index.ts`: exit code 1 with
+   `src/index.ts: move your change into app.json or src/rules.ts, then run bridge new app --update <name>`.
+   `pnpm bridge new app --update <name>` re-renders both files (exit code 0) and adds missing starter files; it never
+   overwrites your files. CI runs `--check` for both example apps.
+
+`pnpm bridge new app --help` lists every option and the exit codes (0 done, 1 refused or files differ, 2 usage error,
+for example `--profile nope`).
 
 ## Try it
 

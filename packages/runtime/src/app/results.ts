@@ -59,7 +59,7 @@ export function gateProblem(r: GateResult): string {
         : '';
 }
 
-/** One check as a text line, e.g. `[AMBER] Price deviation: 12 % above the current price`. */
+/** One check as a text line, e.g. `[AMBER] Change: 12 % above the reference value`. */
 export function checkLine(c: Check): string {
   return `[${c.status.toUpperCase()}] ${c.label}: ${c.reason}`;
 }

@@ -27,6 +27,23 @@ pnpm bridge generate legacy/inforecord.edmx --system inforecord        # descrip
 BRIDGE_PRINCIPAL=alice BRIDGE_GROUPS=inforecord-readers pnpm bridge serve generated/inforecord   # MCP over stdio
 ```
 
+## Build an app on the template
+
+An app is an `app.json` (targets, settings, policies, tools as steps, conditions and actions) plus a rules module.
+The template registers the tools and runs every step through the Gatekeeper, the PII Guard and the audit log. Both
+example apps are built this way and only this way.
+
+```bash
+pnpm bridge new app parcel-desk --spec .kiro/specs/app-template/app.json   # apps/parcel-desk/ from the example spec
+pnpm install                                                               # link the workspace packages
+pnpm vitest run apps/parcel-desk                                           # starter test + architecture test
+pnpm bridge new app --check parcel-desk                                    # template-owned files unchanged? exit 0/1
+```
+
+Add `--profile read-only` for an app that can never write. Step-by-step guide: [docs/apps.md](docs/apps.md#build-your-own-app);
+spec template: [.kiro/specs/app-template/requirements.md](.kiro/specs/app-template/requirements.md); format and
+extension points: [docs/skeleton.md](docs/skeleton.md).
+
 ## Console: generate and host from the browser
 
 ```bash
@@ -57,7 +74,9 @@ public showcase page `/design-system`: [docs/design-system.md](docs/design-syste
 Detailed judge instructions follow once the demo apps are complete (see [KIRO_LOG.md](KIRO_LOG.md)). What works end to
 end today, with the exact commands that were run, is in [docs/mvp-status.md](docs/mvp-status.md).
 
-Checks (all run in CI on every push to main and every pull request, see `.github/workflows/ci.yml`):
+Checks (all run in CI on every push to main and every pull request, see `.github/workflows/ci.yml`; the repository
+has no git remote yet, so the workflow has not run on GitHub, and every check except the online registry audit was
+run locally):
 
 | Check             | Command                                                                      |
 | ----------------- | ---------------------------------------------------------------------------- |

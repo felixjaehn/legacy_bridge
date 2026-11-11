@@ -121,8 +121,9 @@ when {
 | `knownValues`                        | personal values per data subject, in addition to `Adapter.knownValues()`                                                               |
 | `maxResults`                         | cap for list results (default 200)                                                                                                     |
 
-Apps that add their own tools (a composite "propose change" tool, for example) run IR operations through
-`createOperationRunner({ ir, adapter, env })`. Each call still gets the policy check, the approval, the PII Guard and
+Composite tools (a "propose change" tool, for example) run IR operations through
+`createOperationRunner({ ir, adapter, env })`. Apps built on the app kit (section 7) never call it themselves: the
+template's workflow engine does, for every step, action and apply. Each call still gets the policy check, the approval, the PII Guard and
 both audit entries. A write call can set `requireValidDryRun: true`: then no approval is opened when the dry run
 fails, so nobody approves a change that cannot be written (the Payroll app does this for its batch-input records).
 A write call can also pass `facts` for `autoApprove` rules; the Procurement app computes the order value from the
@@ -170,6 +171,55 @@ comparison?: { label, field, reference?, threshold?, per? } }` renders a write a
 - `console: { root, adapterOverrides?, hosts? }` adds the console (`/projects`) and hosted endpoints (`/mcp/<id>`)
   through `HostRegistry` and `prepareTarget` from `@legacy-bridge/runtime` ([docs/hosted-console.md](hosted-console.md)).
 
+### 7. App kit (`@legacy-bridge/runtime`, `packages/runtime/src/app/`)
+
+An app is configuration plus a small rules module. The template registers every tool, runs every step through the
+Gatekeeper and serves the app over MCP. Reference: [.kiro/specs/app-kit/design.md](../.kiro/specs/app-kit/design.md);
+JSON Schema of the spec: `packages/runtime/app.schema.json`.
+
+**`app.json`** (validated by `AppSpecSchema`; errors name the JSON path and what to fix):
+
+| Key           | Contents                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app`         | `id` (package `@legacy-bridge/<id>`), `version` (recorded in every approval as `evidence.app`), `title`, `profile` (`read-write`/`read-only`), `system` |
+| `targets`     | generated servers (`dir` of `bridge generate` output), optional `kind`, adapter settings merged over the generated ones, `expose` of raw tools          |
+| `policies`    | the app's Cedar files (base forbids always apply on top)                                                                                                |
+| `settings`    | thresholds and limits; tool descriptions and input bounds can use `{$settings.x}` / `"$settings.x"`                                                     |
+| `knownValues` | targets whose `Adapter.knownValues()` are registered before any tool runs (fail-closed)                                                                 |
+| `tools`       | declared tools, one of four kinds (below)                                                                                                               |
+
+| Tool kind   | What the template does                                                                                                                   |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `operation` | one IR operation through the runner, input mapped by `params`, optional `after` steps                                                    |
+| `query`     | `steps` inside one Gatekeeper read of the app system; the answer is built from the pseudonymised result (`respond`)                      |
+| `propose`   | `steps`, then the write of `action` opens an approval (or runs under an `autoApprove` permit after a passed dry run); never writes alone |
+| `apply`     | runs an approved write by approval id; `accepts` refuses approvals whose evidence kind no proposal tool of this app set                  |
+
+Steps are `read` (an IR read through the runner), `rule` (a function of the rules module), `require` (reject with a
+plain-English text) and `check` (a traffic light for the approver). Conditions (`eq`, `lt`, `in`, `exists`, `all`,
+`any`, `not`, `anyCheck`, ...) and value expressions (`$input.x`, `$steps.name.field`, `$settings.x`, `$today`,
+`$checks`, `$count`, `$concat`, `$merge`, ...) are pure and total: unknown references are `undefined`, nothing throws.
+The `action` of a proposal declares the parameters, the evidence for the approval screen, the `facts` for
+`autoApprove` rules, `requiresSecondApproval`, `requireValidDryRun`, the dry-run texts and the agent's view.
+
+**Rules** (`src/rules.ts`): `export default defineRules({ name: (ctx, input, steps) => value })`. A rule gets a
+`RuleContext`: `read`/`tryRead` (through the Gatekeeper), `settings`, `today()`, `reject(message)`, `maxItems`, and
+`pii` (`isPlaceholder`, `clearOf`, `resolve`, `protect`, `pseudonymise`). It never gets an adapter, the environment,
+the Gatekeeper, Cedar or the vault. A thrown `ProposalRejected` rejects the request with its message.
+
+**Read-only profile.** With `"profile": "read-only"` the spec refuses `propose`/`apply` tools, the engine refuses
+exposed and `operation` writes when the app is created, and `createAppFromSpec` adds the template-owned policy
+`@id("app-read-only-<id>") forbid (principal, action in [Action::"write", Action::"critical", Action::"autoApprove"], resource);`.
+A forbid wins over every permit and approval, so even a write permit plus an approval by another person is refused
+(`packages/runtime/test/app-read-only.test.ts`, `packages/cli/test/new-app-run.test.ts`).
+
+**Assembly and shared helpers.** `createAppFromSpec({ specFile, rules, home?, approvalBaseUrl?, today?, adapters?,
+settingsSchema? })` returns `{ factory, env, spec, targets }`; `adapters` overrides adapter settings (an injected
+`fetch`, an RFC transport) or passes a ready adapter in tests. `startAppHttp({ app, principals, port? })` serves the
+app on 127.0.0.1 with one audience-bound token per principal (audience `bridge:<app system>`), and `listen(fetch,
+port)` serves a mock or the approval screen. Rules use `Check`, `checkLine`, `ProposalRejected`, `toolOk`/`toolFail`
+and the input schemas from the same package instead of their own copies.
+
 ## A new app from a spec
 
 An app is one declarative file (`app.json`: targets, policies, settings, profile and tools as steps, conditions and
@@ -207,14 +257,30 @@ adapter, and when `src/index.ts` differs from the rendered file. The render func
 
 ## The two apps
 
-| App                | Systems                                                                                                                | Extension points used                                                                                                                                                                                                                                      |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/procurement` | SAP mock OData (price validities, scales) and RFC (purchase order BAPI with `TESTRUN`, then `BAPI_TRANSACTION_COMMIT`) | own tools via `createOperationRunner` on two targets, `requiresSecondApproval` (price deviation), `evidence.summary`, `evidence.checks`, dry run (`TESTRUN`), `facts` + `autoApprove` (small orders)                                                       |
-| `apps/payroll`     | COBOL copybook payroll master (changes as fixed-length batch-input records), SOAP verification of payee                | own tools via `createOperationRunner` on two targets, adapter `knownValues` (employee names, account holders), `revealSensitive`, `requiresSecondApproval` (payee check, salary limits), `evidence.summary.rows`, `evidence.checks`, dry run (batch input) |
+Both example apps are built only from `app.json`, `src/rules.ts` (with pure helper files), Cedar policies and the
+template-rendered `src/index.ts` and `test/package.test.ts`. Neither registers a tool, builds an MCP server, calls the
+Gatekeeper or constructs an adapter; `bridge new app --check procurement` and `--check payroll` exit 0, and CI runs
+both checks.
 
-Both apps are built on this skeleton and only on its public package APIs. The Procurement app does direct MCP
-purchasing over OData and RFC ([apps/procurement](../apps/procurement/README.md)); the Payroll app changes bank
-details and salaries in a COBOL payroll master over batch-input records, checks new IBANs with a SOAP verification
-of payee and shows the agent only placeholders ([apps/payroll](../apps/payroll/README.md)). Both hide the raw
-write tools of their targets and expose proposal and apply tools instead. The packages contain no app-specific code
-or wording.
+| App                | Systems                                                                                                                | Template features used                                                                                                                                                                                                                                                   |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/procurement` | SAP mock OData (price validities, scales) and RFC (purchase order BAPI with `TESTRUN`, then `BAPI_TRANSACTION_COMMIT`) | two targets (OData reads exposed, RFC hidden), `query` (price comparison), two `propose`/`apply` pairs, `operation` with an `after` rule, `requiresSecondApproval` (price deviation), `evidence.summary` with a comparison, dry run (`TESTRUN`), `facts` + `autoApprove` |
+| `apps/payroll`     | COBOL copybook payroll master (changes as fixed-length batch-input records), SOAP verification of payee                | two targets (copybook reads exposed, SOAP hidden), `knownValues` (employee names, account holders), `query` with `personal` input, two proposals with `requireValidDryRun`, one `apply` accepting both evidence kinds, `evidence.summary.rows`, `revealSensitive`        |
+
+Lines per app at the commit of this guide (counted with `wc -l`; there is no script for it yet, see DOC-07 in
+[status.md](../.kiro/specs/template-requirements/status.md)):
+
+| App         | Hand-written TypeScript (`src/`, without `index.ts`)                 | Configuration (`app.json`, policies) | Template-rendered (`src/index.ts`, `test/package.test.ts`) | Generated targets (`generated/<id>/`, without human-owned files) |
+| ----------- | -------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------- |
+| Procurement | 736: rules 452, pricing 81, checks 65; demo wiring 116, `main.ts` 22 | 385 + 87                             | 35 + 19                                                    | 2038 (`inforecord`) + 1790 (`purchasing`)                        |
+| Payroll     | 898: rules 498, checks 248; demo wiring 127, `main.ts` 25            | 221 + 66                             | 35 + 19                                                    | 1157 (`payroll`) + 265 (`payee-check`)                           |
+
+Before the rebuild each app had a hand-written server of more than 900 lines (`server.ts`, 971 and 915 lines) that
+registered its tools and wired the Gatekeeper itself.
+
+The Procurement app does direct MCP purchasing over OData and RFC
+([apps/procurement](../apps/procurement/README.md)); the Payroll app changes bank details and salaries in a COBOL
+payroll master over batch-input records, checks new IBANs with a SOAP verification of payee and shows the agent only
+placeholders ([apps/payroll](../apps/payroll/README.md)). Both hide the raw write tools of their targets and expose
+proposal and apply tools instead. The packages contain no app-specific code or wording
+(`packages/runtime/test/no-app-terms.test.ts`).
