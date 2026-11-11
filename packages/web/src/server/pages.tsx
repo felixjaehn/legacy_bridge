@@ -237,7 +237,7 @@ export function LoginPage(props: { users: DemoUser[]; devLogin: boolean; next: s
               Sign in
             </h1>
             <p class="auth-intro">
-              Sign in to review changes, run endpoints or audit what happened.
+              Review changes, run endpoints or audit what happened.
               {props.devLogin
                 ? ' Each demo person sees only what their role allows.'
                 : ' Use your user id and password.'}
@@ -283,7 +283,7 @@ export function LoginPage(props: { users: DemoUser[]; devLogin: boolean; next: s
               </Button>
             </form>
             {props.devLogin ? (
-              <p class="auth-note">Dev login is on: demo users without a password can sign in by name.</p>
+              <p class="auth-note">Dev login is on: demo users without a password need only their name.</p>
             ) : (
               ''
             )}

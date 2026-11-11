@@ -30,7 +30,7 @@ describe('bridge web', () => {
     stops.push(w.close);
     const res = await fetch(`http://127.0.0.1:${w.port}/login`);
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain('Sign in to review changes');
+    expect(await res.text()).toContain('Review changes, run endpoints or audit what happened.');
   });
 
   it('serves the console and the hosted MCP route with --console, still on 127.0.0.1 only', async () => {

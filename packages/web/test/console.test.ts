@@ -289,14 +289,19 @@ describe('console: projects start page', () => {
     expect(checkHtml(html)).toEqual([]);
   });
 
-  it('with projects it shows three stat cards without icons and the "New project" button in the header', async () => {
+  it('with projects it shows two state-carrying stat cards without icons and the "New project" button in the header', async () => {
     const { app } = consoleApp();
     const bob = await login(app, 'bob');
     await upload(app, bob, 'inforecord.edmx', INFORECORD);
     const { html } = await getPage(app, bob, '/projects');
     const root = parseHtml(html);
     const stats = all(root, (e) => cls(e).includes('ui-stat'));
-    expect(stats).toHaveLength(3);
+    // The table already shows the project count, so there is no "Projects" card with a static hint.
+    expect(stats.map((s) => textContent(s))).toEqual([
+      expect.stringMatching(/^Running endpoints/),
+      expect.stringMatching(/^Open confirmations/),
+    ]);
+    expect(html).not.toContain('one per legacy system');
     for (const s of stats) {
       expect(all(s, (e) => cls(e).includes('ui-stat-icon') || e.attrs['data-icon'] !== undefined)).toEqual([]);
       expect(all(s, (e) => cls(e).includes('ui-stat-value'))).toHaveLength(1);

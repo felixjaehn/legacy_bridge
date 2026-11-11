@@ -144,13 +144,30 @@ describe('flat, Profound-style components', () => {
     const step = declarationsOf(UI_CSS, '.ui-step');
     for (const prop of ['background', 'border', 'border-radius']) expect(value(step, prop), prop).toEqual([]);
     expect(value(declarationsOf(UI_CSS, '.ui-steps'), 'border-top')).toEqual(['1px solid var(--color-line)']);
-    expect(value(declarationsOf(UI_CSS, '.ui-step + .ui-step'), 'border-left')).toEqual([
+    expect(value(declarationsOf(UI_CSS, '.ui-step:not(:nth-child(3n+1))'), 'border-left')).toEqual([
       '1px solid var(--color-line)',
     ]);
     const n = declarationsOf(UI_CSS, '.ui-step-number');
     expect(value(n, 'font-family')).toEqual(['var(--font-mono)']);
     expect(value(n, 'color')).toEqual(['var(--color-muted)']);
     for (const prop of ['background', 'border', 'border-radius']) expect(value(n, prop), prop).toEqual([]);
+  });
+
+  it('four or more steps wrap cleanly on wide screens: dividers and padding are keyed to the row, not the list', () => {
+    const src = UI_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+    const wide = src.slice(src.indexOf('@media (min-width: 64rem) {\n  .ui-section'));
+    const block = wide.slice(0, wide.indexOf('\n}\n'));
+    expect(block).toContain('.ui-steps');
+    const at = (sel: string, prop: string) => value(declarationsOf(block, sel), prop);
+    // Step 4 starts row 2 at column 1: no left hairline, no left indent, and a hairline above it.
+    expect(at('.ui-step:nth-child(3n+1)', 'padding-left')).toEqual(['0']);
+    expect(at('.ui-step:not(:nth-child(3n+1))', 'border-left')).toEqual(['1px solid var(--color-line)']);
+    expect(at('.ui-step:nth-child(n+4)', 'border-top')).toEqual(['1px solid var(--color-line)']);
+    expect(at('.ui-step + .ui-step', 'border-top')).toEqual(['0']);
+    expect(at('.ui-step + .ui-step', 'border-left')).toEqual([]);
+    expect(at('.ui-step:first-child', 'padding-left')).toEqual([]);
+    // Rows need bottom padding, or a second row's hairline touches the first row's text.
+    expect(at('.ui-step', 'padding')).toEqual(['1.75rem 1.5rem']);
   });
 
   it('features are hairline-divided without filling empty cells: lines sit on the items, the grid has no fill', () => {

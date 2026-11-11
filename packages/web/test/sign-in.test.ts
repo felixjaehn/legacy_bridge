@@ -38,7 +38,13 @@ describe('sign-in screen markup', () => {
     const next = all(form, (e) => e.tag === 'input' && e.attrs.type === 'hidden' && e.attrs.name === 'next');
     expect(next.map((n) => n.attrs.value)).toEqual(['/approvals']);
     expect(all(form, (e) => e.tag === 'button')).toHaveLength(1);
-    expect(html).toContain('Sign in to review changes');
+    expect(html).toContain('Review changes, run endpoints or audit what happened.');
+  });
+
+  it('says "Sign in" only on the heading and the button', async () => {
+    const { html } = await signInPage();
+    const main = all(parseHtml(html), (e) => e.tag === 'main')[0]!;
+    expect(textContent(main).match(/sign in/gi) ?? []).toHaveLength(2);
   });
 
   it('puts the form first, the product promise in a side panel, and no card around the form', async () => {

@@ -492,9 +492,11 @@ mark { background:var(--color-mark-bg); color:inherit; font-weight:var(--weight-
 @media (min-width: 64rem) {
   .ui-section { padding:6rem 1.5rem; }
   .ui-features, .ui-steps { grid-template-columns:repeat(3, minmax(0, 1fr)); }
-  .ui-step { padding:1.75rem 1.5rem 0; }
-  .ui-step:first-child { padding-left:0; }
-  .ui-step + .ui-step { border-top:0; border-left:1px solid var(--color-line); }
+  .ui-step { padding:1.75rem 1.5rem; }
+  .ui-step:nth-child(3n+1) { padding-left:0; }
+  .ui-step + .ui-step { border-top:0; }
+  .ui-step:not(:nth-child(3n+1)) { border-left:1px solid var(--color-line); }
+  .ui-step:nth-child(n+4) { border-top:1px solid var(--color-line); }
 }
 
 /* 12. Legacy page frame (header.site, footer.site), kept until every page uses the app shell -------------------- */

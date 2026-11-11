@@ -324,10 +324,10 @@ export function ProjectsPage(props: { user: DemoUser; csrf: string; projects: Pr
         description="Upload an interface description. Get a guarded, audited MCP endpoint."
         actions={xs.length ? newButton : ''}
       />
-      {/* No zero-value figures above an empty state: the stat cards appear with the first project. */}
+      {/* No zero-value figures above an empty state: the stat cards appear with the first project. The table shows
+          the project count, so only figures that carry state get a card. */}
       {xs.length ? (
         <StatGrid label="Project figures">
-          <StatCard label="Projects" value={String(xs.length)} hint="one per legacy system" />
           <StatCard
             label="Running endpoints"
             value={String(running)}
