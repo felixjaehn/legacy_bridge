@@ -211,6 +211,26 @@ export function clientOf(server: McpServer, ctx: ServerContext): { info: string;
 
 /** Builds a fresh McpServer for one identity. Use with `serveStdio` or `createMcpHandler`. */
 export function createBridgeServerFactory(o: ServerOptions): (identity: Identity) => McpServer {
+  const { ir, env } = o;
+  const registerTools = createOperationTools(o);
+
+  return (identity: Identity) => {
+    const server = new McpServer(
+      { name: o.serverName ?? `bridge-${ir.system.id}`, version: '0.1.0' },
+      { requestState: { verify: env.stateCodec.verify } },
+    );
+
+    registerTools(server, identity);
+    registerHelperTools(server, identity, o);
+    return server;
+  };
+}
+
+/**
+ * Registers one MCP tool per IR operation of a target on an existing server (all wrapped by the Gatekeeper). Used by
+ * createBridgeServerFactory and by apps that serve the generated tools of several targets on one server.
+ */
+export function createOperationTools(o: ServerOptions): (server: McpServer, identity: Identity) => void {
   const { ir, adapter, env } = o;
   const maxResults = o.maxResults ?? 200;
   const run = createOperationRunner({ ir, adapter, env });
@@ -221,12 +241,7 @@ export function createBridgeServerFactory(o: ServerOptions): (identity: Identity
   })();
   knownValuesReady.catch((e: unknown) => log(`bridge: known values could not be registered: ${(e as Error).message}`));
 
-  return (identity: Identity) => {
-    const server = new McpServer(
-      { name: o.serverName ?? `bridge-${ir.system.id}`, version: '0.1.0' },
-      { requestState: { verify: env.stateCodec.verify } },
-    );
-
+  return (server: McpServer, identity: Identity) => {
     for (const op of ir.operations) {
       const classification = effectiveClassification(op);
       const isWrite = classification !== 'read';
@@ -358,70 +373,72 @@ export function createBridgeServerFactory(o: ServerOptions): (identity: Identity
         },
       );
     }
-
-    server.registerTool(
-      'bridge_whoami',
-      {
-        title: 'Who am I',
-        description: 'Shows the principal and groups this Bridge server acts for.',
-        inputSchema: z.object({}),
-        annotations: { readOnlyHint: true },
-      },
-      async (_args, ctx) => {
-        const client = clientOf(server, ctx);
-        return ok(
-          JSON.stringify(
-            {
-              principal: identity.principal.id,
-              groups: identity.principal.groups,
-              client: client.info,
-              system: ir.system.id,
-            },
-            null,
-            2,
-          ),
-        );
-      },
-    );
-
-    server.registerTool(
-      'bridge_approval_status',
-      {
-        title: 'Approval status',
-        description: 'Shows whether a pending write was approved, rejected or is still waiting.',
-        inputSchema: z.object({ approval_id: z.string().describe('The approval id returned by a write tool') }),
-        annotations: { readOnlyHint: true },
-      },
-      async ({ approval_id }) => {
-        const a = env.approvals.get(approval_id);
-        if (!a || a.principal !== identity.principal.id)
-          return fail(`No approval ${approval_id} for ${identity.principal.id}.`);
-        // Corrections a human typed are clear values: the agent only ever sees them as placeholders.
-        const pii = env.piiGuard.session(identity.principal.id);
-        const corrections = a.corrections.map((c) => {
-          const info = {
-            sensitivity: { proposed: a.sensitivity[c.field], approved: a.sensitivity[c.field] },
-          };
-          return { field: c.field, ...pii.pseudonymise({ proposed: c.proposed, approved: c.approved }, info).data };
-        });
-        return ok(
-          JSON.stringify(
-            {
-              status: env.approvals.isExpired(a) && a.status === 'pending' ? 'expired' : a.status,
-              tool: a.tool,
-              approver: a.approver,
-              secondApprover: a.secondApprover,
-              corrections,
-              reason: a.reason === undefined ? undefined : pii.pseudonymiseText(a.reason).text,
-              expiresAt: a.expiresAt,
-            },
-            null,
-            2,
-          ),
-        );
-      },
-    );
-
-    return server;
   };
+}
+
+/** bridge_whoami and bridge_approval_status. */
+function registerHelperTools(server: McpServer, identity: Identity, o: ServerOptions): void {
+  const { ir, env } = o;
+  server.registerTool(
+    'bridge_whoami',
+    {
+      title: 'Who am I',
+      description: 'Shows the principal and groups this Bridge server acts for.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true },
+    },
+    async (_args, ctx) => {
+      const client = clientOf(server, ctx);
+      return ok(
+        JSON.stringify(
+          {
+            principal: identity.principal.id,
+            groups: identity.principal.groups,
+            client: client.info,
+            system: ir.system.id,
+          },
+          null,
+          2,
+        ),
+      );
+    },
+  );
+
+  server.registerTool(
+    'bridge_approval_status',
+    {
+      title: 'Approval status',
+      description: 'Shows whether a pending write was approved, rejected or is still waiting.',
+      inputSchema: z.object({ approval_id: z.string().describe('The approval id returned by a write tool') }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ approval_id }) => {
+      const a = env.approvals.get(approval_id);
+      if (!a || a.principal !== identity.principal.id)
+        return fail(`No approval ${approval_id} for ${identity.principal.id}.`);
+      // Corrections a human typed are clear values: the agent only ever sees them as placeholders.
+      const pii = env.piiGuard.session(identity.principal.id);
+      const corrections = a.corrections.map((c) => {
+        const info = {
+          sensitivity: { proposed: a.sensitivity[c.field], approved: a.sensitivity[c.field] },
+        };
+        return { field: c.field, ...pii.pseudonymise({ proposed: c.proposed, approved: c.approved }, info).data };
+      });
+      return ok(
+        JSON.stringify(
+          {
+            status: env.approvals.isExpired(a) && a.status === 'pending' ? 'expired' : a.status,
+            tool: a.tool,
+            approver: a.approver,
+            secondApprover: a.secondApprover,
+            corrections,
+            reason: a.reason === undefined ? undefined : pii.pseudonymiseText(a.reason).text,
+            expiresAt: a.expiresAt,
+          },
+          null,
+          2,
+        ),
+      );
+    },
+  );
 }

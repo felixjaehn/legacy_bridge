@@ -6,3 +6,4 @@ export * from './host.ts';
 export * from './load.ts';
 export * from './stopwatch.ts';
 export * from './secrets.ts';
+export * from './app/index.ts';

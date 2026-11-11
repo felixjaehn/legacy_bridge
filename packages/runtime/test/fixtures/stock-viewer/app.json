@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../app.schema.json",
+  "specVersion": 1,
+  "app": {
+    "id": "stock-viewer",
+    "version": "1.0.0",
+    "title": "Stock viewer",
+    "description": "Read-only test app of the app kit: it may look at stock items and never change them.",
+    "profile": "read-only"
+  },
+  "targets": {
+    "stock": { "dir": "../generated/stock", "kind": "echo", "expose": "reads" }
+  },
+  "policies": ["policies/stock-viewer.cedar"],
+  "tools": [
+    {
+      "kind": "operation",
+      "name": "stock_viewer_read_item",
+      "title": "Read one stock item",
+      "description": "One stock item by SKU. Read only.",
+      "input": [{ "name": "sku", "type": "string", "pattern": "^[A-Z]{2}-\\d{3}$" }],
+      "target": "stock",
+      "operation": "stock_get_item"
+    }
+  ]
+}

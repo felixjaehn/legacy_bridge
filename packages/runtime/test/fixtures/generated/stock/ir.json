@@ -1,0 +1,123 @@
+{
+  "irVersion": "1",
+  "system": {
+    "id": "stock",
+    "kind": "echo",
+    "name": "Stock test system",
+    "description": "In-memory stock list used to test the app kit (invented data).",
+    "sourceHash": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "types": {
+    "Item": {
+      "kind": "object",
+      "fields": [
+        {
+          "name": "sku",
+          "type": { "kind": "string", "maxLength": 6 },
+          "sensitivity": "internal",
+          "sensitivitySource": "confirmed"
+        },
+        {
+          "name": "name",
+          "type": { "kind": "string", "maxLength": 40 },
+          "sensitivity": "internal",
+          "sensitivitySource": "confirmed"
+        },
+        {
+          "name": "price",
+          "type": { "kind": "number" },
+          "sensitivity": "internal",
+          "sensitivitySource": "confirmed"
+        },
+        {
+          "name": "discontinued",
+          "type": { "kind": "boolean" },
+          "sensitivity": "internal",
+          "sensitivitySource": "confirmed"
+        },
+        {
+          "name": "contact",
+          "type": { "kind": "string", "maxLength": 40 },
+          "category": "person-name",
+          "sensitivity": "personal",
+          "sensitivitySource": "confirmed"
+        }
+      ]
+    }
+  },
+  "operations": [
+    {
+      "id": "stock.list",
+      "toolName": "stock_list_items",
+      "title": "List stock items",
+      "description": "All stock items. Read-only.",
+      "classification": "read",
+      "classificationSource": "confirmed",
+      "input": [],
+      "output": { "kind": "array", "items": { "kind": "ref", "name": "Item" } },
+      "supportsDryRun": false
+    },
+    {
+      "id": "stock.get",
+      "toolName": "stock_get_item",
+      "title": "Read one stock item",
+      "description": "One stock item by SKU. Read-only.",
+      "classification": "read",
+      "classificationSource": "confirmed",
+      "input": [
+        {
+          "name": "sku",
+          "type": { "kind": "string", "maxLength": 6 },
+          "required": true,
+          "sensitivity": "internal",
+          "sensitivitySource": "confirmed"
+        }
+      ],
+      "output": { "kind": "ref", "name": "Item" },
+      "supportsDryRun": false
+    },
+    {
+      "id": "stock.setPrice",
+      "toolName": "stock_set_price",
+      "title": "Set the price of a stock item",
+      "description": "Sets a new price. Needs an approval by a second person.",
+      "classification": "write",
+      "classificationSource": "confirmed",
+      "input": [
+        {
+          "name": "sku",
+          "type": { "kind": "string", "maxLength": 6 },
+          "required": true,
+          "sensitivity": "internal",
+          "sensitivitySource": "confirmed"
+        },
+        {
+          "name": "price",
+          "type": { "kind": "number" },
+          "required": true,
+          "sensitivity": "internal",
+          "sensitivitySource": "confirmed"
+        },
+        {
+          "name": "note",
+          "type": { "kind": "string", "maxLength": 10 },
+          "required": false,
+          "sensitivity": "internal",
+          "sensitivitySource": "confirmed"
+        }
+      ],
+      "output": {
+        "kind": "object",
+        "fields": [
+          {
+            "name": "sku",
+            "type": { "kind": "string" },
+            "sensitivity": "internal",
+            "sensitivitySource": "confirmed"
+          }
+        ]
+      },
+      "supportsDryRun": true
+    }
+  ]
+}

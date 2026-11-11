@@ -1,0 +1,116 @@
+{
+  "$schema": "../../../app.schema.json",
+  "specVersion": 1,
+  "app": {
+    "id": "stock-desk",
+    "version": "1.2.0",
+    "title": "Stock desk",
+    "description": "Test app of the app kit: find stock items and change their prices with a second person's approval."
+  },
+  "targets": {
+    "stock": { "dir": "../generated/stock", "kind": "echo", "expose": "reads" }
+  },
+  "policies": ["policies/stock-desk.cedar"],
+  "settings": { "maxChange": 0.2, "maxMatches": 5 },
+  "knownValues": ["stock"],
+  "tools": [
+    {
+      "kind": "query",
+      "name": "stock_desk_find_item",
+      "title": "Find stock items",
+      "description": "Finds stock items by part of the name (at most {$settings.maxMatches}). Read only.",
+      "placeholderNote": true,
+      "input": [
+        { "name": "query", "type": "string", "min": 1, "max": 40, "optional": true, "sensitivity": "personal" }
+      ],
+      "steps": [
+        { "read": { "target": "stock", "operation": "stock_list_items", "params": {}, "as": "all" } },
+        { "rule": "matchItems", "as": "hits" }
+      ],
+      "output": "$steps.hits",
+      "respond": {
+        "text": "{$result.count} item(s) found.",
+        "lines": {
+          "each": "$result.items",
+          "line": "  {$item.sku} {$item.name} at {$item.price} (contact {$item.contact})",
+          "empty": "  nothing matches"
+        }
+      }
+    },
+    {
+      "kind": "propose",
+      "name": "stock_desk_propose_price",
+      "title": "Propose a new price",
+      "description": "Checks a new price for one stock item and opens an approval request for a different person. A change above {$settings.maxChange} needs two approvers. It never writes by itself.",
+      "input": [
+        { "name": "sku", "type": "string", "pattern": "^[A-Z]{2}-\\d{3}$", "description": "Stock item, e.g. AB-100" },
+        { "name": "newPrice", "type": "number", "min": 0.01, "max": 100000 },
+        { "name": "reason", "type": "enum", "enum": ["COST", "PROMO"], "default": "COST" }
+      ],
+      "steps": [
+        {
+          "read": { "target": "stock", "operation": "stock_get_item", "params": { "sku": "$input.sku" }, "as": "item" }
+        },
+        {
+          "require": {
+            "that": { "ne": ["$input.newPrice", "$steps.item.price"] },
+            "otherwise": "The price of {$input.sku} is already {$input.newPrice}. Nothing to change."
+          }
+        },
+        { "rule": "priceChange", "as": "change" },
+        {
+          "check": {
+            "id": "change",
+            "label": "Price change",
+            "when": { "gt": ["$steps.change.ratio", "$settings.maxChange"] },
+            "status": "amber",
+            "reason": "{$steps.change.percent} % is above the limit, so a second approver is required",
+            "otherwise": { "status": "green", "reason": "{$steps.change.percent} % is within the limit" }
+          }
+        }
+      ],
+      "action": {
+        "target": "stock",
+        "operation": "stock_set_price",
+        "kind": "stock-price-change",
+        "params": { "sku": "$input.sku", "price": "$input.newPrice", "note": "$input.reason" },
+        "evidence": { "checks": "$checks", "summary": { "oldValue": "$steps.item.price" } },
+        "facts": "$steps.change.facts",
+        "requiresSecondApproval": { "anyCheck": "amber" },
+        "requireValidDryRun": true,
+        "next": "stock_desk_apply_price",
+        "agent": { "view": { "sku": "$input.sku", "percent": "$steps.change.percent" } },
+        "dryRun": { "passed": "Dry run of the price change: passed (nothing written)" },
+        "texts": {
+          "pending": "Not changed yet: a different person must approve this price.",
+          "autoApproved": "Changed automatically under policy {$gate.policies} (a small price for {$view.sku})."
+        }
+      }
+    },
+    {
+      "kind": "apply",
+      "name": "stock_desk_apply_price",
+      "title": "Apply an approved price",
+      "description": "Sets the approved price. Only works after a different person approved it; the approved values are used.",
+      "target": "stock",
+      "operation": "stock_set_price",
+      "accepts": ["stock-price-change"],
+      "done": "Price changed. Document number: {$gate.documentNumber}",
+      "structured": { "sku": "$data.sku" }
+    },
+    {
+      "kind": "operation",
+      "name": "stock_desk_read_item",
+      "title": "Read one stock item",
+      "description": "One stock item by SKU, refused for discontinued items. Read only.",
+      "input": [{ "name": "sku", "type": "string", "pattern": "^[A-Z]{2}-\\d{3}$" }],
+      "target": "stock",
+      "operation": "stock_get_item",
+      "params": { "sku": "$input.sku" },
+      "after": [
+        { "rule": "discontinuedProblem", "as": "problem" },
+        { "require": { "that": { "not": { "exists": "$steps.problem" } }, "otherwise": "{$steps.problem}" } }
+      ]
+    }
+  ]
+}

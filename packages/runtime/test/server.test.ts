@@ -237,7 +237,8 @@ describe('runtime – operation runner for app tools', () => {
 describe('architecture', () => {
   it('only makeTarget() touches adapter.invoke / adapter.dryRun', () => {
     const src = join(here, '../src');
-    for (const f of readdirSync(src)) {
+    // The app kit (src/app/) builds on the runner and never touches an adapter either.
+    for (const f of readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((x) => x.endsWith('.ts'))) {
       const code = readFileSync(join(src, f), 'utf8');
       const hits = [...code.matchAll(/adapter\.(invoke|dryRun)\b/g)];
       if (f !== 'server.ts') expect(hits, f).toHaveLength(0);

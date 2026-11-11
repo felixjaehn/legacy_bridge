@@ -295,6 +295,23 @@ Residual risk: an `autoApprove` permit is as strong as its conditions. Review ev
 permits for a whole system or without conditions). Splitting a large order into many small ones is not detected
 across requests; each part is on the record with its own facts.
 
+## Declarative app kit (`packages/runtime/src/app`, app-kit spec)
+
+Apps are built from `app.json` plus a rules module; the runtime registers every app tool. Rules 1, 2, 4, 7, 10 and 11
+hold for every declared tool without app code touching an adapter, Cedar, the audit log or the vault.
+
+| Threat                                                          | Control                                                                                                                                                                                                                                    | Test                                                                                     |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| An app tool bypasses the Gatekeeper                             | `query`/`propose` steps run inside one Gatekeeper read of the app system; every IR call of steps, rules, actions and applies uses the operation runner; `src/app/` never calls `adapter.invoke`/`dryRun`                                   | `packages/runtime/test/app-engine.test.ts`; `server.test.ts` "only makeTarget() touches" |
+| A read-only app writes after all (rule 1, 2)                    | Spec refuses `propose`/`apply`; the engine refuses exposed or `operation` writes and an environment without `app-read-only-<app id>`, a template-owned forbid on `write`, `critical` and `autoApprove` that no permit or approval can lift | `packages/runtime/test/app-read-only.test.ts` incl. a PBT that `invoke` is never reached |
+| An apply tool executes an approval opened elsewhere             | `accepts` refuses approvals of the caller whose `evidence.kind` was not set by a proposal tool, before the runner runs; the runner executes only approved parameters                                                                       | `app-engine.test.ts` "apply refuses an approval of another kind"                         |
+| Rule output leaks a clear personal value to the agent (rule 11) | Agent text and structured results come from the Gatekeeper's pseudonymised result and pass the caller's PII session again (known values, detector hits, every value the session minted) before secrets are scrubbed                        | `app-engine.test.ts` "a query runs as a local read … placeholders only"                  |
+| Known values are missing, so names reach the agent              | Every app tool waits for the registration of the `knownValues` targets and is blocked while it failed (fail-closed)                                                                                                                        | `app-engine.test.ts` "known values that cannot be registered"                            |
+| A spec condition crashes or misbehaves on odd data              | The condition language is pure and total (unknown references are `undefined`, nothing throws, only own properties are followed)                                                                                                            | `packages/runtime/test/app-conditions.test.ts` (PBTs)                                    |
+
+Residual risk: rules are app code. They get no adapter, environment, Gatekeeper or vault, but they can compute wrong
+checks or facts; review them like policies (`unusedRules` lists rules no tool uses).
+
 ## Design system showcase (`packages/web` `/design-system`, `packages/ui-kit` dashboard components)
 
 | Threat                                                                                                                                     | Control                                                                                                                                                                       | Test                                                                                                                                                              |

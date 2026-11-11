@@ -1,0 +1,1252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "specVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "app": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "profile": {
+          "default": "read-write",
+          "type": "string",
+          "enum": ["read-write", "read-only"]
+        },
+        "system": {
+          "description": "Cedar and audit system of the app's own tools (default: the app id)",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,62}$"
+        }
+      },
+      "required": ["id", "version", "title", "description"],
+      "additionalProperties": false
+    },
+    "targets": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,62}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Generated server directory (bridge generate), relative to app.json"
+          },
+          "kind": {
+            "description": "Expected system kind (odata, soap, rfc, copybook)",
+            "type": "string",
+            "minLength": 1
+          },
+          "adapter": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "adapterBaseDir": {
+            "description": "Directory the adapter resolves relative paths and modules from, relative to app.json",
+            "type": "string",
+            "minLength": 1
+          },
+          "expose": {
+            "default": "none",
+            "description": "Generated tools served as they are",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["reads", "none"]
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ]
+          }
+        },
+        "required": ["dir"],
+        "additionalProperties": false
+      }
+    },
+    "policies": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "settings": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "knownValues": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tools": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{2,63}$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "placeholderNote": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
+                "const": "operation"
+              },
+              "input": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              "target": {
+                "type": "string",
+                "minLength": 1
+              },
+              "operation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "params": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                }
+              },
+              "after": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "read": {
+                          "type": "object",
+                          "properties": {
+                            "target": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Target id from \"targets\""
+                            },
+                            "operation": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Tool name of a read operation in the target IR"
+                            },
+                            "params": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                              }
+                            },
+                            "as": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": ["target", "operation", "as"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["read"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "rule": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Name of a function in the rules module"
+                        },
+                        "as": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": ["rule"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "require": {
+                          "type": "object",
+                          "properties": {
+                            "that": {
+                              "$ref": "#/$defs/__schema2"
+                            },
+                            "otherwise": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Plain-English rejection; {$input.x} references are filled in"
+                            }
+                          },
+                          "required": ["that", "otherwise"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["require"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "check": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "when": {
+                              "$ref": "#/$defs/__schema2"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": ["green", "amber", "red"]
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "otherwise": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["green", "amber", "red"]
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "required": ["status", "reason"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": ["id", "label", "status", "reason"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["check"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "respond": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "lines": {
+                    "type": "object",
+                    "properties": {
+                      "each": {
+                        "description": "A list, e.g. \"$result.rows\""
+                      },
+                      "line": {
+                        "type": "string",
+                        "description": "Text per item; {$item.x} references the item"
+                      },
+                      "empty": {
+                        "description": "Text when the list is empty",
+                        "type": "string"
+                      }
+                    },
+                    "required": ["each", "line"],
+                    "additionalProperties": false
+                  },
+                  "rule": {
+                    "description": "Rule that returns { text, structured? } from the result",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "structured": {
+                    "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": ["name", "title", "description", "kind", "target", "operation"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{2,63}$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "placeholderNote": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
+                "const": "query"
+              },
+              "input": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              "steps": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "read": {
+                          "type": "object",
+                          "properties": {
+                            "target": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Target id from \"targets\""
+                            },
+                            "operation": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Tool name of a read operation in the target IR"
+                            },
+                            "params": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                              }
+                            },
+                            "as": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": ["target", "operation", "as"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["read"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "rule": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Name of a function in the rules module"
+                        },
+                        "as": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": ["rule"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "require": {
+                          "type": "object",
+                          "properties": {
+                            "that": {
+                              "$ref": "#/$defs/__schema2"
+                            },
+                            "otherwise": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Plain-English rejection; {$input.x} references are filled in"
+                            }
+                          },
+                          "required": ["that", "otherwise"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["require"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "check": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "when": {
+                              "$ref": "#/$defs/__schema2"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": ["green", "amber", "red"]
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "otherwise": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["green", "amber", "red"]
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "required": ["status", "reason"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": ["id", "label", "status", "reason"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["check"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "output": {
+                "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+              },
+              "respond": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "lines": {
+                    "type": "object",
+                    "properties": {
+                      "each": {
+                        "description": "A list, e.g. \"$result.rows\""
+                      },
+                      "line": {
+                        "type": "string",
+                        "description": "Text per item; {$item.x} references the item"
+                      },
+                      "empty": {
+                        "description": "Text when the list is empty",
+                        "type": "string"
+                      }
+                    },
+                    "required": ["each", "line"],
+                    "additionalProperties": false
+                  },
+                  "rule": {
+                    "description": "Rule that returns { text, structured? } from the result",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "structured": {
+                    "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": ["name", "title", "description", "kind", "steps"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{2,63}$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "placeholderNote": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
+                "const": "propose"
+              },
+              "input": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              "steps": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "read": {
+                          "type": "object",
+                          "properties": {
+                            "target": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Target id from \"targets\""
+                            },
+                            "operation": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Tool name of a read operation in the target IR"
+                            },
+                            "params": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                              }
+                            },
+                            "as": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": ["target", "operation", "as"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["read"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "rule": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Name of a function in the rules module"
+                        },
+                        "as": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": ["rule"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "require": {
+                          "type": "object",
+                          "properties": {
+                            "that": {
+                              "$ref": "#/$defs/__schema2"
+                            },
+                            "otherwise": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Plain-English rejection; {$input.x} references are filled in"
+                            }
+                          },
+                          "required": ["that", "otherwise"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["require"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "check": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "when": {
+                              "$ref": "#/$defs/__schema2"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": ["green", "amber", "red"]
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "otherwise": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["green", "amber", "red"]
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "required": ["status", "reason"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": ["id", "label", "status", "reason"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["check"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "action": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "operation": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Tool name of the write operation in the target IR"
+                  },
+                  "kind": {
+                    "description": "Evidence kind recorded on the approval; apply tools accept by kind",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "params": {
+                    "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                  },
+                  "evidence": {
+                    "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                  },
+                  "facts": {
+                    "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                  },
+                  "requiresSecondApproval": {
+                    "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                  },
+                  "requireValidDryRun": {
+                    "type": "boolean"
+                  },
+                  "checks": {
+                    "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                  },
+                  "next": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{2,63}$"
+                  },
+                  "agent": {
+                    "type": "object",
+                    "properties": {
+                      "checks": {
+                        "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                      },
+                      "lines": {
+                        "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                      },
+                      "view": {
+                        "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                      },
+                      "withholdApproverCount": {
+                        "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                      },
+                      "checksDetail": {
+                        "type": "string",
+                        "enum": ["full", "summary"]
+                      },
+                      "hideChecks": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "dryRun": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "passedWhen": {
+                        "$ref": "#/$defs/__schema2"
+                      },
+                      "passed": {
+                        "type": "string"
+                      },
+                      "failed": {
+                        "type": "string"
+                      },
+                      "messages": {
+                        "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                      },
+                      "messagesField": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "messageLine": {
+                        "type": "string"
+                      },
+                      "failedHint": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "texts": {
+                    "type": "object",
+                    "properties": {
+                      "pending": {
+                        "type": "string"
+                      },
+                      "secondApprover": {
+                        "type": "string"
+                      },
+                      "withheldApprover": {
+                        "type": "string"
+                      },
+                      "checksHeading": {
+                        "type": "string"
+                      },
+                      "autoApproved": {
+                        "type": "string"
+                      },
+                      "rejected": {
+                        "type": "string"
+                      },
+                      "notOpened": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["target", "operation", "params"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["name", "title", "description", "kind", "action"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{2,63}$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "placeholderNote": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
+                "const": "apply"
+              },
+              "target": {
+                "type": "string",
+                "minLength": 1
+              },
+              "operation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "accepts": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "done": {
+                "type": "string"
+              },
+              "showData": {
+                "type": "boolean"
+              },
+              "structured": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                }
+              }
+            },
+            "required": ["name", "title", "description", "kind", "target", "operation"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": ["specVersion", "app", "targets"],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["string", "number", "integer", "boolean", "date", "enum", "array", "object"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\$settings(\\.[A-Za-z0-9_-]+)+$"
+            }
+          ]
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\$settings(\\.[A-Za-z0-9_-]+)+$"
+            }
+          ]
+        },
+        "enum": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        "sensitivity": {
+          "type": "string",
+          "enum": ["public", "internal", "personal", "secret"]
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "default": {}
+      },
+      "required": ["name", "type"],
+      "additionalProperties": false
+    },
+    "__schema1": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["string", "number", "integer", "boolean", "date", "enum", "array", "object"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\$settings(\\.[A-Za-z0-9_-]+)+$"
+            }
+          ]
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\$settings(\\.[A-Za-z0-9_-]+)+$"
+            }
+          ]
+        },
+        "enum": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "$ref": "#/$defs/__schema1"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        "sensitivity": {
+          "type": "string",
+          "enum": ["public", "internal", "personal", "secret"]
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "__schema2": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eq": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                },
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": ["eq"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ne": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                },
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": ["ne"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lt": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                },
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": ["lt"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lte": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                },
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": ["lte"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "gt": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                },
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": ["gt"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "gte": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                },
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": ["gte"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "in": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                },
+                {
+                  "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": ["in"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "exists": {
+              "description": "A literal, a $ reference such as \"$steps.prepared.params\" or an expression"
+            }
+          },
+          "required": ["exists"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema2"
+              }
+            }
+          },
+          "required": ["all"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema2"
+              }
+            }
+          },
+          "required": ["any"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/__schema2"
+            }
+          },
+          "required": ["not"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "anyCheck": {
+              "type": "string",
+              "enum": ["green", "amber", "red"]
+            }
+          },
+          "required": ["anyCheck"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}
