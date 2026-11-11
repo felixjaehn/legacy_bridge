@@ -77,9 +77,6 @@ export const roleLabel = (roles: readonly Role[]) => roles.map((r) => ROLE_LABEL
 /** "Alice" from "Alice (procurement clerk, requester)". */
 const personName = (u: DemoUser) => u.displayName.split(' (')[0]!.trim() || u.id;
 
-/** The part in brackets of the display name, e.g. "procurement clerk, requester". */
-const personJob = (u: DemoUser) => /\(([^)]*)\)/.exec(u.displayName)?.[1] ?? '';
-
 const isWorker = (u: DemoUser) => u.roles.includes('approver') || u.roles.includes('requester');
 
 /**
@@ -246,50 +243,29 @@ export function LoginPage(props: { users: DemoUser[]; devLogin: boolean; next: s
   return (
     <Layout title="Sign in">
       <div class="auth-grid">
-        <section class="auth-intro" aria-labelledby="auth-promise">
-          <p class="auth-brand">
-            <span class="ui-brand-mark" aria-hidden="true">
-              <Icon name="shield-check" size={18} />
-            </span>
-            Legacy Bridge
-          </p>
-          <p class="auth-promise" id="auth-promise">
-            Any legacy interface. One command. Every call on the record.
-          </p>
-          <p class="auth-lead">
-            Guarded, audited MCP access to OData, SOAP, RFC/BAPI and COBOL systems. Sign in to review changes, run
-            endpoints or audit what happened.
-          </p>
-          <ul class="auth-points">
-            {PROMISES.map((p) => (
-              <li>
-                <span class="auth-point-icon">
-                  <Icon name={p.icon} size={18} />
-                </span>
-                <span>
-                  <strong>{p.title}</strong>
-                  <span class="auth-point-text">{p.text}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section class="auth-card ui-card" aria-labelledby="sign-in-title">
-          <CardBody>
+        <section class="auth-form" aria-labelledby="sign-in-title">
+          <div class="auth-form-inner">
+            <p class="auth-brand">
+              <span class="ui-brand-mark" aria-hidden="true">
+                <Icon name="shield-check" size={16} />
+              </span>
+              Legacy Bridge
+            </p>
             <h1 id="sign-in-title" class="auth-title">
-              Sign in to review changes
+              Sign in
             </h1>
-            <p class="meta">
+            <p class="auth-intro">
+              Sign in to review changes, run endpoints or audit what happened.
               {props.devLogin
-                ? 'Pick a demo person. Each one sees only what their role allows.'
-                : 'Use your user id and password.'}
+                ? ' Each demo person sees only what their role allows.'
+                : ' Use your user id and password.'}
             </p>
             <ErrorCallout error={props.error} title="Sign-in failed" />
             <form method="post" action="/login">
               <input type="hidden" name="next" value={props.next} />
               {props.devLogin ? (
                 <fieldset class="auth-people">
-                  <legend>Demo person</legend>
+                  <legend>Choose a demo person</legend>
                   <div class="auth-people-list">
                     {props.users.map((u, i) => (
                       <label class="auth-person" for={`user-${u.id}`}>
@@ -305,14 +281,9 @@ export function LoginPage(props: { users: DemoUser[]; devLogin: boolean; next: s
                         </span>
                         <span class="auth-person-text">
                           <span class="auth-person-name">
-                            {personName(u)} <Badge tone="neutral">{roleLabel(u.roles)}</Badge>
+                            {personName(u)} <span class="auth-person-role">· {roleLabel(u.roles)}</span>
                           </span>
-                          <span class="auth-person-job">
-                            {personJob(u) || u.id} · <code>{u.id}</code>
-                          </span>
-                          <span class="auth-person-can">
-                            {u.roles.map((r) => ROLE_CAN[r]).join(' ') || 'No role: sees nothing.'}
-                          </span>
+                          <code class="auth-person-id">{u.id}</code>
                         </span>
                       </label>
                     ))}
@@ -328,18 +299,46 @@ export function LoginPage(props: { users: DemoUser[]; devLogin: boolean; next: s
                 <label for="password">Password{props.devLogin ? ' (only for users that have one)' : ''}</label>
                 <input id="password" type="password" name="password" autocomplete="current-password" />
               </div>
-              <Button variant="primary" size="lg" class="auth-submit" iconRight="arrow-right">
+              <Button variant="primary" size="lg" class="auth-submit">
                 Sign in
               </Button>
             </form>
             {props.devLogin ? (
-              <p class="auth-note">
-                <Icon name="info" /> Dev login is on: demo users without a password can sign in by name.
-              </p>
+              <p class="auth-note">Dev login is on: demo users without a password can sign in by name.</p>
             ) : (
               ''
             )}
-          </CardBody>
+          </div>
+        </section>
+        <section class="auth-side" aria-labelledby="auth-promise">
+          <div class="auth-side-inner">
+            <p class="auth-promise" id="auth-promise">
+              Any legacy interface. One command. Every call on the record.
+            </p>
+            <p class="auth-lead">Guarded, audited MCP access to OData, SOAP, RFC/BAPI and COBOL systems.</p>
+            <ul class="auth-points">
+              {PROMISES.map((p) => (
+                <li>
+                  <span class="auth-point-icon" aria-hidden="true">
+                    <Icon name={p.icon} size={16} />
+                  </span>
+                  <span>
+                    <strong>{p.title}</strong>
+                    <span class="auth-point-text">{p.text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <h2 class="auth-roles-title">What each role can do</h2>
+            <dl class="auth-roles">
+              {(Object.keys(ROLE_CAN) as Role[]).map((r) => (
+                <>
+                  <dt>{ROLE_LABEL[r]}</dt>
+                  <dd>{ROLE_CAN[r]}</dd>
+                </>
+              ))}
+            </dl>
+          </div>
         </section>
       </div>
     </Layout>

@@ -371,7 +371,7 @@ root size. The display sizes (2.25rem to 4.5rem) are allowed only on `.ui-hero-t
 | font-size-md    | .9375rem (15px) | inputs, table cells, large buttons                                        |
 | font-size-base  | 1rem (16px)     | body text, card titles                                                    |
 | font-size-lg    | 1.125rem (18px) | lead text, h2                                                             |
-| font-size-xl    | 1.25rem (20px)  | dashboard section titles, sign-in title                                   |
+| font-size-xl    | 1.25rem (20px)  | dashboard section titles                                                  |
 | font-size-2xl   | 1.5rem (24px)   | h1 and page titles                                                        |
 | font-size-3xl   | 1.75rem (28px)  | landing section titles, stat values                                       |
 | font-size-4xl   | 2rem (32px)     | metric values                                                             |

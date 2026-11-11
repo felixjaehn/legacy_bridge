@@ -39,7 +39,7 @@ pnpm demo:stack                          # fresh state folder under .bridge/tmp/
 6. An editor with `$STATE/payroll/PAYMAST.DAT` open for scene 1.
 7. Your video editor with the title card (scene 0) and end card (scene 6).
 
-Sign in on each tab before recording: dev login, pick the person card (`alice`, `bob`, `carol`, `erin`) and press
+Sign in on each tab before recording: dev login, pick the person (`alice`, `bob`, `carol`, `erin`) and press
 Sign in. For an optional opening shot of the landing page, keep one signed-out tab on http://localhost:4749/ (signed-in
 people are redirected to their start page).
 

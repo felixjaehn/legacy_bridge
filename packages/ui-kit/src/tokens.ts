@@ -167,7 +167,7 @@ export const FONT_SIZE_USE: Readonly<Record<FontSizeName, string>> = {
   md: 'inputs, table cells, large buttons',
   base: 'body text, card titles',
   lg: 'lead text, h2',
-  xl: 'dashboard section titles, sign-in title',
+  xl: 'dashboard section titles',
   '2xl': 'h1 and page titles',
   '3xl': 'landing section titles, stat values',
   '4xl': 'metric values',
