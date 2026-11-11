@@ -132,6 +132,70 @@ export interface TypeStyle {
   mono?: boolean;
 }
 
+/** Steps of the font-size scale, smallest first. */
+export const FONT_SIZE_NAMES = ['3xs', '2xs', 'xs', 'sm', 'md', 'base', 'lg', 'xl', '2xl', '3xl', '4xl'] as const;
+export type FontSizeName = (typeof FONT_SIZE_NAMES)[number];
+
+/**
+ * Font-size scale in rem (follows the user's font size setting). Emitted as `--font-size-<name>`.
+ * 3xs: labels inside the miniature product preview only; 2xs: eyebrows, badges, counts; xs: hints, table headers,
+ * meta text; sm: secondary text, small buttons; md: controls, navigation, table cells; base: body text, card titles;
+ * lg: lead text, h2; xl: section titles in cards; 2xl: h1 and page titles; 3xl: large page titles, KPI values;
+ * 4xl: metric values. Hero display sizes (2.25rem to 4.5rem) stay literal, see `DISPLAY_FONT_SIZES` in css-lint.ts.
+ */
+export const FONT_SIZE: Readonly<Record<FontSizeName, string>> = {
+  '3xs': '.6875rem',
+  '2xs': '.75rem',
+  xs: '.8125rem',
+  sm: '.875rem',
+  md: '.9375rem',
+  base: '1rem',
+  lg: '1.125rem',
+  xl: '1.25rem',
+  '2xl': '1.5rem',
+  '3xl': '1.75rem',
+  '4xl': '2rem',
+};
+
+export type WeightName = 'regular' | 'medium' | 'semibold' | 'bold';
+/** Four standard weights. System fonts render them consistently; in-between values such as 650 do not. */
+export const WEIGHT: Readonly<Record<WeightName, number>> = { regular: 400, medium: 500, semibold: 600, bold: 700 };
+
+export interface MotionTokens {
+  /** Hover and colour changes. */
+  fast: string;
+  /** Menus and panels opening. */
+  base: string;
+  /** Larger elements appearing (build flow stages). */
+  slow: string;
+  /** One-time entrance of the landing hero. */
+  entrance: string;
+  /** Delay between staggered entrance items. */
+  stagger: string;
+  /** Standard easing (decelerating). */
+  easing: string;
+}
+/** Durations and easing. Only used inside `prefers-reduced-motion: no-preference`. */
+export const MOTION: Readonly<MotionTokens> = {
+  fast: '120ms',
+  base: '180ms',
+  slow: '280ms',
+  entrance: '600ms',
+  stagger: '80ms',
+  easing: 'cubic-bezier(.2,0,0,1)',
+};
+
+export interface LayerTokens {
+  /** Sticky top bar of the app shell. */
+  sticky: number;
+  /** Fixed landing navigation and its menu panel. */
+  overlay: number;
+  /** Skip link, above everything. */
+  skip: number;
+}
+/** Stacking order (z-index). Emitted as `--layer-<name>`. */
+export const LAYER: Readonly<LayerTokens> = { sticky: 30, overlay: 50, skip: 100 };
+
 export interface Tokens {
   mode: Mode;
   color: ColorTokens;
@@ -139,10 +203,24 @@ export interface Tokens {
   chart: ChartTokens;
   type: Record<TypeStyleName, TypeStyle>;
   font: { body: string; mono: string; size: string };
+  fontSize: Record<FontSizeName, string>;
+  weight: Record<WeightName, number>;
   space: { xs: string; sm: string; md: string; lg: string; xl: string };
+  /** Controls, chips, swatches (`--radius`). */
   radius: string;
+  /** Cards, tables, callouts (`--radius-lg`). */
   radiusLg: string;
+  /** Highlights, legend dots, tiny samples (`--radius-xs`). */
+  radiusXs: string;
+  /** Inline code chips (`--radius-sm`). */
+  radiusSm: string;
+  /** Large framed previews (`--radius-xl`). */
+  radiusXl: string;
+  /** Pills, badges, meters (`--radius-full`). Circles use 50%. */
+  radiusFull: string;
   shadow: { sm: string; md: string; lg: string };
+  motion: MotionTokens;
+  layer: LayerTokens;
 }
 
 /** System fonts only: no web font download, nothing for the CSP to allow. */
@@ -152,22 +230,44 @@ const FONT = {
   size: '16px',
 };
 const SPACE = { xs: '.25rem', sm: '.5rem', md: '1rem', lg: '1.75rem', xl: '2.5rem' };
+const RADII = {
+  radius: '8px',
+  radiusLg: '12px',
+  radiusXs: '2px',
+  radiusSm: '4px',
+  radiusXl: '16px',
+  radiusFull: '999px',
+};
+const S = FONT_SIZE;
+const W = WEIGHT;
 
-/** Text styles (same in both modes). Sizes in rem so they follow the user's font size setting. */
+/** Text styles (same in both modes), built from the font-size scale and the weights so they cannot drift. */
 const TYPE: Record<TypeStyleName, TypeStyle> = {
-  'heading-32': { size: '2rem', lineHeight: '2.5rem', weight: 600, tracking: '-0.04em' },
-  'heading-24': { size: '1.5rem', lineHeight: '2rem', weight: 600, tracking: '-0.03em' },
-  'heading-20': { size: '1.25rem', lineHeight: '1.625rem', weight: 600, tracking: '-0.02em' },
-  'heading-16': { size: '1rem', lineHeight: '1.5rem', weight: 600, tracking: '-0.01em' },
-  'heading-14': { size: '.875rem', lineHeight: '1.25rem', weight: 600, tracking: '-0.005em' },
-  'label-14': { size: '.875rem', lineHeight: '1.25rem', weight: 400, tracking: '0' },
-  'label-13': { size: '.8125rem', lineHeight: '1rem', weight: 400, tracking: '0' },
-  'label-12': { size: '.75rem', lineHeight: '1rem', weight: 400, tracking: '0' },
-  'copy-16': { size: '1rem', lineHeight: '1.5rem', weight: 400, tracking: '0' },
-  'copy-14': { size: '.875rem', lineHeight: '1.25rem', weight: 400, tracking: '0' },
-  'copy-13': { size: '.8125rem', lineHeight: '1.125rem', weight: 400, tracking: '0' },
-  'mono-13': { size: '.8125rem', lineHeight: '1.25rem', weight: 400, tracking: '0', mono: true },
-  'mono-12': { size: '.75rem', lineHeight: '1rem', weight: 400, tracking: '0', mono: true },
+  'heading-32': { size: S['4xl'], lineHeight: '2.5rem', weight: W.semibold, tracking: '-0.04em' },
+  'heading-24': { size: S['2xl'], lineHeight: '2rem', weight: W.semibold, tracking: '-0.03em' },
+  'heading-20': { size: S.xl, lineHeight: '1.625rem', weight: W.semibold, tracking: '-0.02em' },
+  'heading-16': { size: S.base, lineHeight: '1.5rem', weight: W.semibold, tracking: '-0.01em' },
+  'heading-14': { size: S.sm, lineHeight: '1.25rem', weight: W.semibold, tracking: '-0.005em' },
+  'label-14': { size: S.sm, lineHeight: '1.25rem', weight: W.regular, tracking: '0' },
+  'label-13': { size: S.xs, lineHeight: '1rem', weight: W.regular, tracking: '0' },
+  'label-12': { size: S['2xs'], lineHeight: '1rem', weight: W.regular, tracking: '0' },
+  'copy-16': { size: S.base, lineHeight: '1.5rem', weight: W.regular, tracking: '0' },
+  'copy-14': { size: S.sm, lineHeight: '1.25rem', weight: W.regular, tracking: '0' },
+  'copy-13': { size: S.xs, lineHeight: '1.125rem', weight: W.regular, tracking: '0' },
+  'mono-13': { size: S.xs, lineHeight: '1.25rem', weight: W.regular, tracking: '0', mono: true },
+  'mono-12': { size: S['2xs'], lineHeight: '1rem', weight: W.regular, tracking: '0', mono: true },
+};
+
+/** Tokens that are the same in both modes. */
+const SHARED = {
+  type: TYPE,
+  font: FONT,
+  fontSize: { ...FONT_SIZE },
+  weight: { ...WEIGHT },
+  space: SPACE,
+  ...RADII,
+  motion: { ...MOTION },
+  layer: { ...LAYER },
 };
 
 export const TOKENS: Record<Mode, Tokens> = {
@@ -227,11 +327,7 @@ export const TOKENS: Record<Mode, Tokens> = {
       // Carbon Purple 20, 40, 60, 70, 90: darker means more.
       sequential: ['#e8daff', '#be95ff', '#8a3ffc', '#6929c4', '#31135e'],
     },
-    type: TYPE,
-    font: FONT,
-    space: SPACE,
-    radius: '8px',
-    radiusLg: '12px',
+    ...SHARED,
     shadow: {
       sm: '0 1px 2px rgba(15, 23, 42, .06)',
       md: '0 1px 3px rgba(15, 23, 42, .08), 0 1px 2px rgba(15, 23, 42, .04)',
@@ -272,9 +368,9 @@ export const TOKENS: Record<Mode, Tokens> = {
       errorBg: '#2d0a14',
       changedBg: '#2a2610',
       markBg: '#4a3f12',
-      untrustedBg: '#0f0f12',
+      untrustedBg: '#111111',
     },
-    // Pure greys, no tint (Profound-style near-black).
+    // Pure greys, no tint (Profound-style near-black). Surfaces above follow the same rule (tested).
     neutral: [
       '#0a0a0a',
       '#171717',
@@ -295,11 +391,7 @@ export const TOKENS: Record<Mode, Tokens> = {
       // Carbon Purple 90, 70, 60, 40, 20: lighter means more.
       sequential: ['#31135e', '#6929c4', '#8a3ffc', '#be95ff', '#e8daff'],
     },
-    type: TYPE,
-    font: FONT,
-    space: SPACE,
-    radius: '8px',
-    radiusLg: '12px',
+    ...SHARED,
     shadow: {
       sm: '0 1px 2px rgba(0, 0, 0, .5)',
       md: '0 1px 3px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .04)',
@@ -432,10 +524,18 @@ export function tokenVariables(t: Tokens): string {
     `--font-body:${t.font.body}`,
     `--font-mono:${t.font.mono}`,
     `--font-size:${t.font.size}`,
+    ...Object.entries(t.fontSize).map(([k, v]) => `--font-size-${k}:${v}`),
+    ...Object.entries(t.weight).map(([k, v]) => `--weight-${k}:${v}`),
     ...Object.entries(t.space).map(([k, v]) => `--space-${k}:${v}`),
     `--radius:${t.radius}`,
     `--radius-lg:${t.radiusLg}`,
+    `--radius-xs:${t.radiusXs}`,
+    `--radius-sm:${t.radiusSm}`,
+    `--radius-xl:${t.radiusXl}`,
+    `--radius-full:${t.radiusFull}`,
     ...Object.entries(t.shadow).map(([k, v]) => `--shadow-${k}:${v}`),
+    ...Object.entries(t.motion).map(([k, v]) => `--motion-${k}:${v}`),
+    ...Object.entries(t.layer).map(([k, v]) => `--layer-${k}:${v}`),
     ...t.neutral.map((v, i) => `--neutral-${i + 1}:${v}`),
     ...t.chart.categorical.map((v, i) => `--chart-${i + 1}:${v}`),
     ...t.chart.sequential.map((v, i) => `--seq-${i + 1}:${v}`),

@@ -150,6 +150,18 @@ describe('dashboard tokens', () => {
     expect(UI_CSS).toContain('.ui-text-heading-32');
   });
 
+  it('dark mode surfaces and every neutral step are pure greys (equal R, G and B, no tint)', () => {
+    const t = TOKENS.dark;
+    const surfaces = (['bg', 'panel', 'canvas', 'sidebar', 'line', 'control', 'neutralBg', 'untrustedBg'] as const).map(
+      (k) => [k, t.color[k]] as const,
+    );
+    const steps = t.neutral.map((v, i) => [`neutral-${i + 1}`, v] as const);
+    for (const [name, hex] of [...surfaces, ...steps]) {
+      const [r, g, b] = parseHex(hex);
+      expect([g, b], `${name} ${hex}`).toEqual([r, r]);
+    }
+  });
+
   it('keeps the audit mode colours unchanged', () => {
     expect(TOKENS.audit.color).toMatchObject({
       bg: '#ffffff',
