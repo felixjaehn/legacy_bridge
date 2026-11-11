@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 /**
  * Public landing page at "/" for visitors who are not signed in. A flat, monochrome page (fixed navigation,
- * announcement label, flat headline, primary call to action, product preview, no gradients) built from the ui-kit
+ * left-aligned flat headline, primary call to action, product preview, no gradients) built from the ui-kit
  * marketing components. The template's CDN screenshots are replaced by a static HTML preview of the product rendered
  * on the server: the CSP allows images only from our own origin, and a self-hosted product makes no external requests.
  * Everything shown in the preview is invented demo data.
@@ -177,18 +177,12 @@ export function LandingPage(props: { console: boolean }) {
         />
         <main id="content" class="landing" tabindex={-1}>
           <Hero
-            announcement={{
-              label: 'Open source, Apache-2.0, runs on your own servers',
-              href: '#how',
-              linkLabel: 'How it works',
-            }}
             title={PROMISE_START}
             titleAccent={PROMISE_END}
             text={
               <>
                 Turn OData <code>$metadata</code>, SOAP WSDL, RFC/BAPI signatures and COBOL copybooks into a guarded MCP
-                server. Reads pass, every write waits for a second person, and personal data reaches the model only as
-                placeholders.
+                server. Every write waits for a second person, and personal data reaches the model only as placeholders.
               </>
             }
             cta={{ label: 'Start building', href: start }}
@@ -225,32 +219,26 @@ export function LandingPage(props: { console: boolean }) {
             intro="The agent never talks to the legacy system directly. Every call passes the same checks, in the same order."
             items={[
               {
-                icon: 'shield-check',
                 title: 'Gatekeeper with Cedar',
                 text: 'Default deny. An agent may only do what a Cedar policy explicitly permits, per tool and per group.',
               },
               {
-                icon: 'user-check',
                 title: 'Four-eyes approval',
                 text: 'Every write waits for a different person, who sees the concrete parameters and the dry-run result.',
               },
               {
-                icon: 'eye-off',
                 title: 'PII Guard',
                 text: 'IBANs, names and salaries reach the model as session-bound placeholders like [[IBAN_20c2]]. Reveals are recorded.',
               },
               {
-                icon: 'scroll-text',
                 title: 'Hash-chained audit log',
                 text: 'Append-only, SHA-256 chained, with an Ed25519-signed daily anchor. A changed line is found and named.',
               },
               {
-                icon: 'database',
                 title: 'Data map',
                 text: 'Which tool touches which data category, which fields are sensitive and which policy may show them in clear.',
               },
               {
-                icon: 'ban',
                 title: 'Kill switch',
                 text: 'Block one tool, or all writes at once, while reads keep working. One command, effective immediately.',
               },

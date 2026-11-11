@@ -55,7 +55,6 @@ main.auth:focus { outline:none; }
 .auth-person:has(input:checked)::before { content:""; position:absolute; top:0; bottom:0; left:0; width:2px; background:var(--color-ink); }
 .auth-person:has(input:focus-visible) { outline:2px solid var(--color-focus); outline-offset:-2px; }
 .auth-person input[type=radio] { flex:none; margin:0; accent-color:var(--color-ink); }
-.auth-person .ui-avatar { width:1.75rem; height:1.75rem; font-weight:var(--weight-medium); }
 .auth-person-text { display:flex; flex-direction:column; min-width:0; line-height:1.35; }
 .auth-person-name { font-size:var(--font-size-sm); font-weight:var(--weight-medium); color:var(--color-ink); }
 .auth-person-role { font-weight:var(--weight-regular); color:var(--color-muted); }
@@ -69,16 +68,12 @@ main.auth:focus { outline:none; }
 .auth-side { display:flex; align-items:center; justify-content:center; padding:3rem 1.25rem; background:var(--color-panel);
   border-top:1px solid var(--color-line); }
 .auth-side-inner { width:100%; max-width:30rem; }
-.auth-promise { margin:0; max-width:20ch; font-size:var(--font-size-3xl); line-height:1.1; font-weight:var(--weight-semibold);
-  letter-spacing:-.04em; }
-.auth-lead { margin:1rem 0 2rem; color:var(--color-muted); }
-.auth-points { list-style:none; margin:0; padding:0; border-top:1px solid var(--color-line); }
-.auth-points li { display:flex; align-items:flex-start; gap:.75rem; padding:1rem 0; border-bottom:1px solid var(--color-line); }
-.auth-point-icon { display:inline-flex; flex:none; padding-top:.125rem; color:var(--color-muted); }
-.auth-point-icon .ui-icon { width:1rem; height:1rem; }
-.auth-points strong { display:block; font-size:var(--font-size-sm); font-weight:var(--weight-medium); }
-.auth-point-text { display:block; margin-top:.125rem; color:var(--color-muted); font-size:var(--font-size-sm); }
-.auth-roles-title { margin:2rem 0 .75rem; font-size:var(--font-size-sm); font-weight:var(--weight-medium); letter-spacing:0; }
+/* The promise stays below the "Sign in" h1 (2xl) in size, so the task leads at every width. */
+.auth-promise { margin:0; max-width:24ch; font-size:var(--font-size-xl); line-height:1.3; font-weight:var(--weight-semibold);
+  letter-spacing:-.02em; }
+.auth-lead { margin:.5rem 0 0; color:var(--color-muted); font-size:var(--font-size-sm); }
+.auth-roles-title { margin:2rem 0 .75rem; padding-top:1.5rem; border-top:1px solid var(--color-line);
+  font-size:var(--font-size-sm); font-weight:var(--weight-medium); letter-spacing:0; }
 .auth-roles { display:grid; grid-template-columns:max-content minmax(0, 1fr); gap:.5rem 1.25rem; margin:0;
   font-size:var(--font-size-sm); }
 .auth-roles dt { font-weight:var(--weight-medium); }
@@ -89,7 +84,6 @@ main.auth:focus { outline:none; }
 @media (min-width: 64rem) {
   .auth-grid { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); }
   .auth-side { padding:4rem; border-top:0; border-left:1px solid var(--color-line); }
-  .auth-promise { font-size:2.5rem; }
 }
 
 /* 3. Approval review: main column with the record, sticky decision column on wide screens -------------------- */

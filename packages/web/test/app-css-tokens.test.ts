@@ -34,8 +34,6 @@ describe('APP_CSS is driven by tokens', () => {
         .filter((m) => m[1]!.split(',').some((s) => s.trim() === sel))
         .map((m) => m[2]!)
         .join(';');
-    expect(rule('.auth-point-icon')).not.toMatch(/background/);
-    expect(rule('.auth-point-icon')).toMatch(/color:var\(--color-muted\)/);
     expect(rule('.auth-person:has(input:checked)')).not.toMatch(/box-shadow/);
     expect(rule('.auth-person:has(input:checked)')).toMatch(/background:var\(--color-neutral-bg\)/);
     expect(rule('.lp-nav-current')).toMatch(/background:var\(--color-neutral-bg\)/);

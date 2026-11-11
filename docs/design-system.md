@@ -380,26 +380,26 @@ The text styles above are built from one font-size scale and four weights (`FONT
 they cannot drift. Use `var(--font-size-<name>)` and `var(--weight-<name>)` in CSS; never a literal size or weight,
 also not inside the `font` shorthand. The "Use" column comes from `FONT_SIZE_USE` and `WEIGHT_USE` in `tokens.ts`; a
 test checks it against this table and against the selectors that use each step. Pixel values assume the default 16px
-root size. The display sizes (2.25rem to 4.5rem) are allowed only on `.ui-hero-title`, `.ui-section-title` and
-`.auth-promise` (`DISPLAY_SELECTORS`).
+root size. The display sizes (2.25rem to 4.5rem) are allowed only on `.ui-hero-title` and `.ui-section-title`
+(`DISPLAY_SELECTORS`).
 
-| Token           | Value           | Use                                                                       |
-| --------------- | --------------- | ------------------------------------------------------------------------- |
-| font-size-3xs   | .6875rem (11px) | labels in the miniature product preview only                              |
-| font-size-2xs   | .75rem (12px)   | navigation counts, user roles, swatch values                              |
-| font-size-xs    | .8125rem (13px) | badges, table headers, navigation headings, stat labels, hints, meta text |
-| font-size-sm    | .875rem (14px)  | buttons, navigation, tabs, secondary text, descriptions                   |
-| font-size-md    | .9375rem (15px) | inputs, table cells, large buttons                                        |
-| font-size-base  | 1rem (16px)     | body text, card titles                                                    |
-| font-size-lg    | 1.125rem (18px) | lead text, h2                                                             |
-| font-size-xl    | 1.25rem (20px)  | dashboard section titles                                                  |
-| font-size-2xl   | 1.5rem (24px)   | h1 and page titles                                                        |
-| font-size-3xl   | 1.75rem (28px)  | landing section titles, stat values                                       |
-| font-size-4xl   | 2rem (32px)     | metric values                                                             |
-| weight-regular  | 400             | body text, table cells                                                    |
-| weight-medium   | 500             | buttons, labels, navigation, badges, small headings, metric values        |
-| weight-semibold | 600             | headings, card titles, display titles                                     |
-| weight-bold     | 700             | step numbers, avatars                                                     |
+| Token           | Value           | Use                                                                              |
+| --------------- | --------------- | -------------------------------------------------------------------------------- |
+| font-size-3xs   | .6875rem (11px) | labels in the miniature product preview only                                     |
+| font-size-2xs   | .75rem (12px)   | navigation counts, user roles, swatch values                                     |
+| font-size-xs    | .8125rem (13px) | badges, table headers, navigation headings, stat labels, hints, meta text        |
+| font-size-sm    | .875rem (14px)  | buttons, navigation, tabs, secondary text, descriptions                          |
+| font-size-md    | .9375rem (15px) | inputs, table cells, large buttons                                               |
+| font-size-base  | 1rem (16px)     | body text, card titles                                                           |
+| font-size-lg    | 1.125rem (18px) | lead text, h2                                                                    |
+| font-size-xl    | 1.25rem (20px)  | dashboard section titles, sign-in promise                                        |
+| font-size-2xl   | 1.5rem (24px)   | h1 and page titles                                                               |
+| font-size-3xl   | 1.75rem (28px)  | landing section titles, stat values                                              |
+| font-size-4xl   | 2rem (32px)     | metric values                                                                    |
+| weight-regular  | 400             | body text, table cells                                                           |
+| weight-medium   | 500             | buttons, labels, navigation, badges, small headings, step numbers, metric values |
+| weight-semibold | 600             | headings, card titles, display titles                                            |
+| weight-bold     | 700             | avatar initials in the sidebar                                                   |
 
 In-between weights such as 650 are not allowed: system fonts render them inconsistently.
 

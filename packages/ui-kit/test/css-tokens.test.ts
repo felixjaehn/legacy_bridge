@@ -79,10 +79,10 @@ describe('cssTokenFindings', () => {
   });
 
   it('allows display sizes only on the display selectors', () => {
-    expect(DISPLAY_SELECTORS).toEqual(['.ui-hero-title', '.ui-section-title', '.auth-promise']);
+    expect(DISPLAY_SELECTORS).toEqual(['.ui-hero-title', '.ui-section-title']);
     expect(cssTokenFindings('@media (min-width: 64rem) { .ui-hero-title { font-size:4.5rem; } }')).toEqual([]);
     expect(cssTokenFindings('.ui-card-title { font-size:2.5rem; }')).toEqual([
-      '".ui-card-title" uses the display size 2.5rem. Display sizes are only for .ui-hero-title, .ui-section-title, .auth-promise; use a var(--font-size-*) token.',
+      '".ui-card-title" uses the display size 2.5rem. Display sizes are only for .ui-hero-title, .ui-section-title; use a var(--font-size-*) token.',
     ]);
   });
 

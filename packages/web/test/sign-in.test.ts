@@ -55,7 +55,7 @@ describe('sign-in screen markup', () => {
     expect(byClass(root, 'auth-card')).toEqual([]);
   });
 
-  it('shows the demo people as one list: avatar, name, role and user id, no badges and no long role text', async () => {
+  it('shows the demo people as one list: radio, name, role and user id; no avatar, badge or long role text', async () => {
     const { html } = await signInPage();
     const root = parseHtml(html);
     expect(byClass(root, 'auth-people-list')).toHaveLength(1);
@@ -64,18 +64,20 @@ describe('sign-in screen markup', () => {
     for (const [i, row] of rows.entries()) {
       const u = SEED_USERS[i]!;
       expect(byClass(row, 'ui-badge')).toEqual([]);
-      expect(byClass(row, 'ui-avatar')).toHaveLength(1);
+      expect(byClass(row, 'ui-avatar')).toEqual([]);
       expect(textContent(byClass(row, 'auth-person-id')[0]!)).toBe(u.id);
       expect(textContent(row)).not.toMatch(/Cannot approve own requests|Read-only\./);
     }
     expect(textContent(byClass(rows[0]!, 'auth-person-name')[0]!)).toMatch(/^Alice · Requester$/);
   });
 
-  it('explains each role once in the side panel', async () => {
+  it('keeps the side panel short: promise, one lead line and the roles; no point list, no icons', async () => {
     const { html } = await signInPage();
     const side = byClass(parseHtml(html), 'auth-side')[0]!;
     const roles = byClass(side, 'auth-roles')[0]!;
     expect(all(roles, (e) => e.tag === 'dt').map(textContent)).toEqual(['Requester', 'Approver', 'Auditor']);
+    expect(byClass(side, 'auth-points')).toEqual([]);
+    expect(all(side, (e) => e.tag === 'svg' || e.tag === 'ul')).toEqual([]);
   });
 
   it('has no accessibility findings with dev login, without it and with an error, in audit and dark mode', async () => {
@@ -107,6 +109,14 @@ describe('sign-in screen CSS', () => {
     expect(row).not.toMatch(/border(-radius)?\s*:/);
     expect(row).not.toMatch(/background\s*:/);
     expect(rule('.auth-person + .auth-person')).toMatch(/border-top:1px solid var\(--color-line\)/);
+  });
+
+  it('keeps "Sign in" the largest text: the side-panel promise is smaller than the h1 at every width', () => {
+    const size = (sel: string) => [...rule(sel).matchAll(/font-size:([^;]+)/g)].map((m) => m[1]!.trim());
+    expect(size('.auth-title')).toEqual(['var(--font-size-2xl)']);
+    expect(size('.auth-promise')).toEqual(['var(--font-size-xl)']);
+    expect(CSS).not.toMatch(/\.auth-point/);
+    expect(CSS).not.toMatch(/\.auth-person \.ui-avatar/);
   });
 
   it('marks the chosen person with an ink edge and a neutral background, never with a shadow', () => {

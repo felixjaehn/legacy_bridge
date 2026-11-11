@@ -270,28 +270,42 @@ describe('console: generate, review and confirm', () => {
 describe('console: projects start page', () => {
   const cls = (e: { attrs: Record<string, string | undefined> }) => (e.attrs.class ?? '').split(/\s+/);
 
-  it('has one description, three stat cards without icons and a flat empty state with one primary action', async () => {
+  it('an empty start page has one description, no zero stat cards and exactly one "New project" button', async () => {
     const { app } = consoleApp();
     const bob = await login(app, 'bob');
     const { html } = await getPage(app, bob, '/projects');
     const root = parseHtml(html);
     expect(all(root, (e) => e.tag === 'p' && cls(e).includes('lead'))).toEqual([]);
     const description = all(root, (e) => cls(e).includes('ui-page-description')).map(textContent);
-    expect(description).toHaveLength(1);
-    expect(description[0]).toContain('Upload an interface description. Get a guarded, audited MCP endpoint.');
-    expect(description[0]).toContain('Every call passes the Gatekeeper, the PII guard and the audit log.');
-    const stats = all(root, (e) => cls(e).includes('ui-stat'));
-    expect(stats).toHaveLength(3);
-    for (const s of stats) {
-      expect(all(s, (e) => cls(e).includes('ui-stat-icon') || e.attrs['data-icon'] !== undefined)).toEqual([]);
-      expect(all(s, (e) => cls(e).includes('ui-stat-value'))).toHaveLength(1);
-    }
+    expect(description).toEqual(['Upload an interface description. Get a guarded, audited MCP endpoint.']);
+    expect(all(root, (e) => cls(e).includes('ui-stat'))).toEqual([]);
+    const newProject = all(root, (e) => e.tag === 'a' && textContent(e).trim() === 'New project');
+    expect(newProject).toHaveLength(1);
     const empty = all(root, (e) => cls(e).includes('ui-empty'));
     expect(empty).toHaveLength(1);
     const actions = all(empty[0]!, (e) => e.tag === 'a' || e.tag === 'button');
     expect(actions).toHaveLength(1);
     expect(cls(actions[0]!)).toContain('ui-button-primary');
     expect(checkHtml(html)).toEqual([]);
+  });
+
+  it('with projects it shows three stat cards without icons and the "New project" button in the header', async () => {
+    const { app } = consoleApp();
+    const bob = await login(app, 'bob');
+    await upload(app, bob, 'inforecord.edmx', INFORECORD);
+    const { html } = await getPage(app, bob, '/projects');
+    const root = parseHtml(html);
+    const stats = all(root, (e) => cls(e).includes('ui-stat'));
+    expect(stats).toHaveLength(3);
+    for (const s of stats) {
+      expect(all(s, (e) => cls(e).includes('ui-stat-icon') || e.attrs['data-icon'] !== undefined)).toEqual([]);
+      expect(all(s, (e) => cls(e).includes('ui-stat-value'))).toHaveLength(1);
+    }
+    expect(all(root, (e) => e.tag === 'a' && textContent(e).trim() === 'New project')).toHaveLength(1);
+    // A dropped description without a first call is "no call yet", never "running" next to a stopped endpoint.
+    const row = all(root, (e) => e.tag === 'tr' && e.attrs['data-project'] === 'inforecord')[0]!;
+    const last = all(row, (e) => e.tag === 'td').at(-1)!;
+    expect(textContent(last)).toBe('no call yet');
   });
 
   it('a project row shows source and open confirmations as plain text, a warn dot only when something waits', async () => {

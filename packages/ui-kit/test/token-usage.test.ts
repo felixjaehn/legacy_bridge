@@ -71,6 +71,8 @@ describe('usage notes describe the stylesheet', () => {
     ['.ui-card-title', 'card titles'],
     ['.ui-metric-value', 'metric values'],
     ['.ui-hero-title', 'display titles'],
+    ['.ui-step-number', 'step numbers'],
+    ['.ui-avatar', 'avatar initials'],
   ])('%s uses the weight described as "%s"', (selector, use) => {
     expect(WEIGHT_USE[weightStep(selector)]).toContain(use);
   });

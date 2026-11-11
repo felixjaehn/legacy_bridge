@@ -153,14 +153,25 @@ describe('flat, Profound-style components', () => {
     for (const prop of ['background', 'border', 'border-radius']) expect(value(n, prop), prop).toEqual([]);
   });
 
-  it('features are one hairline-divided grid: cells share 1px line borders, no separate cards', () => {
+  it('features are hairline-divided without filling empty cells: lines sit on the items, the grid has no fill', () => {
     const grid = declarationsOf(UI_CSS, '.ui-features');
-    expect(value(grid, 'gap')).toEqual(['1px']);
-    expect(value(grid, 'background')).toEqual(['var(--color-line)']);
-    expect(value(grid, 'border')).toEqual(['1px solid var(--color-line)']);
+    // A grey grid background behind a 1px gap shows through every cell a partial last row leaves empty.
+    expect(value(grid, 'background')).not.toContain('var(--color-line)');
+    expect(value(grid, 'gap')).not.toContain('1px');
+    expect(value(grid, 'border-top')).toEqual(['1px solid var(--color-line)']);
+    expect(value(grid, 'border-left')).toEqual(['1px solid var(--color-line)']);
     const cell = declarationsOf(UI_CSS, '.ui-feature');
-    expect(value(cell, 'border')).toEqual([]);
+    expect(value(cell, 'border-right')).toEqual(['1px solid var(--color-line)']);
+    expect(value(cell, 'border-bottom')).toEqual(['1px solid var(--color-line)']);
     expect(value(cell, 'border-radius')).toEqual([]);
-    expect(value(cell, 'background')).toEqual(['var(--color-canvas)']);
+    expect(value(cell, 'background')).toEqual([]);
+  });
+
+  it('features read as a heading and one line: no space reserved above the title for an icon', () => {
+    expect(value(declarationsOf(UI_CSS, '.ui-feature-title'), 'margin')[0]).toMatch(/^0 /);
+  });
+
+  it('the hero preview has no fake window chrome', () => {
+    expect(UI_CSS).not.toMatch(/\.ui-hero-preview-bar/);
   });
 });

@@ -457,9 +457,6 @@ mark { background:var(--color-mark-bg); color:inherit; font-weight:var(--weight-
 .ui-hero-actions { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:.75rem; margin-top:2rem; }
 .ui-hero-preview { margin:4rem 0 0; text-align:left; background:var(--color-bg);
   border:1px solid var(--color-line); border-radius:var(--radius-xl); overflow:hidden; }
-.ui-hero-preview-bar { display:flex; gap:.375rem; padding:.625rem .875rem; border-bottom:1px solid var(--color-line);
-  background:var(--color-panel); }
-.ui-hero-preview-bar span { width:.5rem; height:.5rem; border-radius:50%; border:1px solid var(--color-control); }
 .ui-hero-preview-body { padding:1rem; }
 @media (min-width: 40rem) { .ui-hero { padding:9rem 1.5rem 5rem; } .ui-hero-title { font-size:3.5rem; } }
 @media (min-width: 64rem) { .ui-hero-title { font-size:4.5rem; } }
@@ -470,15 +467,18 @@ mark { background:var(--color-mark-bg); color:inherit; font-weight:var(--weight-
 .ui-section-title { margin:0; font-size:var(--font-size-3xl); line-height:1.15; font-weight:var(--weight-semibold); letter-spacing:-.035em; }
 .ui-section-intro { margin:.75rem 0 0; color:var(--color-muted); font-size:var(--font-size-lg); }
 .ui-features, .ui-steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:1fr; }
-.ui-features { gap:1px; background:var(--color-line); border:1px solid var(--color-line); border-radius:var(--radius-lg);
-  overflow:hidden; }
-.ui-feature { padding:1.75rem 1.5rem; background:var(--color-canvas); }
-.ui-feature-icon { display:inline-flex; color:var(--color-muted); }
+/* Feature hairlines sit on the items (right and bottom) plus the grid's top and left edge, so a last row that is not
+   full leaves blank canvas, never a grey block. */
+.ui-features { border-top:1px solid var(--color-line); border-left:1px solid var(--color-line); }
+.ui-feature { padding:1.75rem 1.5rem; border-right:1px solid var(--color-line); border-bottom:1px solid var(--color-line); }
+.ui-feature-icon { display:flex; margin:0 0 1rem; color:var(--color-muted); }
 .ui-feature-icon .ui-icon { width:1.125rem; height:1.125rem; }
 .ui-steps { border-top:1px solid var(--color-line); }
 .ui-step { padding:1.5rem 0; }
 .ui-step + .ui-step { border-top:1px solid var(--color-line); }
-.ui-feature-title, .ui-step-title { margin:1rem 0 .375rem; font-size:var(--font-size-base); font-weight:var(--weight-medium);
+.ui-feature-title { margin:0 0 .375rem; font-size:var(--font-size-base); font-weight:var(--weight-medium);
+  letter-spacing:-.01em; }
+.ui-step-title { margin:1rem 0 .375rem; font-size:var(--font-size-base); font-weight:var(--weight-medium);
   letter-spacing:-.01em; }
 .ui-feature-text, .ui-step-text { margin:0; color:var(--color-muted); font-size:var(--font-size-md); }
 .ui-step-number { display:block; color:var(--color-muted); font-family:var(--font-mono); font-size:var(--font-size-xs);

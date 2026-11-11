@@ -221,24 +221,6 @@ const ROLE_CAN: Record<Role, string> = {
   auditor: 'Reads the audit log, follows cases and exports reports. Read-only.',
 };
 
-const PROMISES: Array<{ icon: IconName; title: string; text: string }> = [
-  {
-    icon: 'user-check',
-    title: 'Four-eyes approval',
-    text: 'Every write waits for a second person. The requester can never approve their own change.',
-  },
-  {
-    icon: 'eye-off',
-    title: 'Personal data only as placeholders',
-    text: 'IBANs, names and salaries reach the agent as [[IBAN_20c2]]-style placeholders. Reveals are recorded.',
-  },
-  {
-    icon: 'scroll-text',
-    title: 'Hash-chained audit log',
-    text: 'Who, on whose behalf, what, why and the result. A broken link is found and named by line.',
-  },
-];
-
 export function LoginPage(props: { users: DemoUser[]; devLogin: boolean; next: string; error?: string }) {
   return (
     <Layout title="Sign in">
@@ -276,9 +258,6 @@ export function LoginPage(props: { users: DemoUser[]; devLogin: boolean; next: s
                           value={u.id}
                           {...(i === 0 ? { required: true } : {})}
                         />
-                        <span class="ui-avatar" aria-hidden="true">
-                          {personName(u).slice(0, 1).toUpperCase()}
-                        </span>
                         <span class="auth-person-text">
                           <span class="auth-person-name">
                             {personName(u)} <span class="auth-person-role">· {roleLabel(u.roles)}</span>
@@ -316,19 +295,6 @@ export function LoginPage(props: { users: DemoUser[]; devLogin: boolean; next: s
               Any legacy interface. One command. Every call on the record.
             </p>
             <p class="auth-lead">Guarded, audited MCP access to OData, SOAP, RFC/BAPI and COBOL systems.</p>
-            <ul class="auth-points">
-              {PROMISES.map((p) => (
-                <li>
-                  <span class="auth-point-icon" aria-hidden="true">
-                    <Icon name={p.icon} size={16} />
-                  </span>
-                  <span>
-                    <strong>{p.title}</strong>
-                    <span class="auth-point-text">{p.text}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
             <h2 class="auth-roles-title">What each role can do</h2>
             <dl class="auth-roles">
               {(Object.keys(ROLE_CAN) as Role[]).map((r) => (

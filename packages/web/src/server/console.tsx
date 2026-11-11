@@ -283,7 +283,7 @@ function TableCard(props: {
 }
 
 const timeToMcp = (sw: Stopwatch) =>
-  sw.seconds !== undefined ? `${sw.seconds.toFixed(1)} s` : sw.droppedAt ? 'running' : '-';
+  sw.seconds !== undefined ? `${sw.seconds.toFixed(1)} s` : sw.droppedAt ? 'no call yet' : '-';
 
 export interface ProjectSummary {
   project: ProjectRecord;
@@ -321,22 +321,27 @@ export function ProjectsPage(props: { user: DemoUser; csrf: string; projects: Pr
     <Layout title="Projects" user={props.user} csrf={props.csrf}>
       <PageHeader
         title="Projects"
-        description="Upload an interface description. Get a guarded, audited MCP endpoint. Every call passes the Gatekeeper, the PII guard and the audit log."
-        actions={newButton}
+        description="Upload an interface description. Get a guarded, audited MCP endpoint."
+        actions={xs.length ? newButton : ''}
       />
-      <StatGrid label="Project figures">
-        <StatCard label="Projects" value={String(xs.length)} hint="one per legacy system" />
-        <StatCard
-          label="Running endpoints"
-          value={String(running)}
-          hint={running ? 'accepting calls with personal tokens' : 'no endpoint accepts calls'}
-        />
-        <StatCard
-          label="Open confirmations"
-          value={String(open)}
-          hint={open ? 'operations and fields waiting for a person' : 'nothing waits for a person'}
-        />
-      </StatGrid>
+      {/* No zero-value figures above an empty state: the stat cards appear with the first project. */}
+      {xs.length ? (
+        <StatGrid label="Project figures">
+          <StatCard label="Projects" value={String(xs.length)} hint="one per legacy system" />
+          <StatCard
+            label="Running endpoints"
+            value={String(running)}
+            hint={running ? 'accepting calls with personal tokens' : 'no endpoint accepts calls'}
+          />
+          <StatCard
+            label="Open confirmations"
+            value={String(open)}
+            hint={open ? 'operations and fields waiting for a person' : 'nothing waits for a person'}
+          />
+        </StatGrid>
+      ) : (
+        ''
+      )}
       {xs.length ? (
         <DataTable
           title="All projects"
@@ -1244,7 +1249,7 @@ export function FlowPage(props: { user: DemoUser; csrf: string; flow: FlowState;
         />
         <StatCard
           label="time-to-MCP"
-          value={sw.seconds !== undefined ? `${sw.seconds.toFixed(1)} s` : sw.droppedAt ? 'running' : '-'}
+          value={sw.seconds !== undefined ? `${sw.seconds.toFixed(1)} s` : sw.droppedAt ? 'no call yet' : '-'}
           hint="from upload to the first audited call"
           icon="clock"
           tone={sw.seconds !== undefined ? 'ok' : 'neutral'}

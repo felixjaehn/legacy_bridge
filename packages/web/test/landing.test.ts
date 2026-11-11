@@ -60,6 +60,12 @@ describe('public landing page at /', () => {
     expect(all(root, (e) => cls(e).includes('ui-step'))).toHaveLength(3);
     expect(all(root, (e) => cls(e).includes('ui-feature'))).toHaveLength(6);
     expect(all(root, (e) => cls(e).includes('ui-card'))).toEqual([]);
+    // No template leftovers: no announcement pill, no icon tiles in the feature grid, no fake window dots.
+    for (const c of ['ui-pill', 'ui-hero-announce', 'ui-feature-icon', 'ui-hero-preview-bar'])
+      expect(
+        all(root, (e) => cls(e).includes(c)),
+        c,
+      ).toEqual([]);
     expect(html).not.toMatch(/gradient|glow|shadow/i);
     const css = await (await app.request(`${BASE}/assets/app.css`)).text();
     const rule = (sel: string) =>

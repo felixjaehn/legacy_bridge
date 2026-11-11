@@ -141,11 +141,6 @@ export function Hero(props: {
         )}
         {props.preview ? (
           <div class="ui-hero-preview">
-            <div class="ui-hero-preview-bar" aria-hidden="true">
-              <span></span>
-              <span></span>
-              <span></span>
-            </div>
             <div class="ui-hero-preview-body">{props.preview}</div>
           </div>
         ) : (
@@ -175,7 +170,8 @@ function SectionHead(props: { id: string; title?: string; intro?: Child }) {
 export function FeatureGrid(props: {
   title?: string;
   intro?: Child;
-  items: Array<{ icon: IconName; title: string; text: Child }>;
+  /** `icon` is optional: text-led sections (heading and one line) read calmer than icon tiles. */
+  items: Array<{ icon?: IconName; title: string; text: Child }>;
   id?: string;
 }) {
   const id = props.id ?? 'features';
@@ -185,9 +181,13 @@ export function FeatureGrid(props: {
       <ul class="ui-features">
         {props.items.map((f) => (
           <li class="ui-feature">
-            <span class="ui-feature-icon">
-              <Icon name={f.icon} size={20} />
-            </span>
+            {f.icon ? (
+              <span class="ui-feature-icon">
+                <Icon name={f.icon} size={20} />
+              </span>
+            ) : (
+              ''
+            )}
             <h3 class="ui-feature-title">{f.title}</h3>
             <p class="ui-feature-text">{f.text}</p>
           </li>

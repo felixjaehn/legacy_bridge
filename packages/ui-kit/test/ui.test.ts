@@ -493,6 +493,7 @@ describe('marketing components', () => {
     expect(html).toContain('class="ui-pill"');
     expect(html).toContain('class="ui-button ui-button-primary ui-button-lg"');
     expect(html).toContain('class="ui-hero-preview"');
+    expect(html).not.toContain('ui-hero-preview-bar');
     expectCspSafe(html);
   });
 
@@ -507,6 +508,21 @@ describe('marketing components', () => {
     expect(all(f, (n) => n.tag === 'ul' && n.attrs.class === 'ui-features')).toHaveLength(1);
     const s = parseHtml(render(Steps({ title: 'S', items: [{ title: 'One', text: '1' }] })));
     expect(all(s, (n) => n.tag === 'ol' && n.attrs.class === 'ui-steps')).toHaveLength(1);
+  });
+
+  it('FeatureGrid prints an icon only when the item has one', () => {
+    const f = parseHtml(
+      render(
+        FeatureGrid({
+          items: [
+            { icon: 'lock', title: 'A', text: 'a' },
+            { title: 'B', text: 'b' },
+          ],
+        }),
+      ),
+    );
+    const items = all(f, (n) => n.attrs.class === 'ui-feature');
+    expect(items.map((i) => all(i, (n) => n.attrs.class === 'ui-feature-icon').length)).toEqual([1, 0]);
   });
 
   it('Steps number their items as two-digit mono labels', () => {

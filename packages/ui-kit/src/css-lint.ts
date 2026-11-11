@@ -1,14 +1,14 @@
 import { tokensCss } from './tokens.ts';
 
 /**
- * Display sizes of the landing hero and the sign-in promise. They are one-off headline sizes outside the font-size
+ * Display sizes of the landing hero and section titles. They are one-off headline sizes outside the font-size
  * scale, so they stay literal, but only on the selectors in `DISPLAY_SELECTORS`; every other font size in rem or px
  * must come from a `--font-size-*` or `--type-*` token.
  */
 export const DISPLAY_FONT_SIZES: readonly string[] = ['2.25rem', '2.5rem', '3.5rem', '4.5rem'];
 
 /** The only selectors that may use a size from `DISPLAY_FONT_SIZES`. */
-export const DISPLAY_SELECTORS: readonly string[] = ['.ui-hero-title', '.ui-section-title', '.auth-promise'];
+export const DISPLAY_SELECTORS: readonly string[] = ['.ui-hero-title', '.ui-section-title'];
 
 const NO_MOTION_PREFERENCE = '@media (prefers-reduced-motion: no-preference)';
 
