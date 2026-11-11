@@ -160,7 +160,8 @@ comparison?: { label, field, reference?, threshold?, per? } }` renders a write a
   first field), the comparison, one column per further field, source and checks. Every label comes from the app.
   Fields with `correctable: true` get a correction input (`kind` `number`, `date` or `text`); a correction is recorded
   as "agent proposed X, human set Y". The comparison is `params[field] / params[per] / reference - 1`; a
-  single-approver correction above `threshold` is refused.
+  single-approver correction above `threshold` is refused, and without a `reference` a single approver cannot correct
+  `field` or `per` at all (set `requiresSecondApproval` when the app has no reference value and corrections matter).
 - `evidence.summary = { title?, rows: [{ position, oldValue?, newValue, change?, status? }], total? }` renders a
   batch as one row per position. Values are text; placeholders in them are masked and
   revealable; nothing in it can be corrected on the screen.
@@ -257,8 +258,9 @@ adapter, and when `src/index.ts` differs from the rendered file. The render func
 
 ## The two apps
 
-Both example apps are built only from `app.json`, `src/rules.ts` (with pure helper files), Cedar policies and the
-template-rendered `src/index.ts` and `test/package.test.ts`. Neither registers a tool, builds an MCP server, calls the
+Both example apps are built from `app.json`, `src/rules.ts` (with pure helper files), Cedar policies, the
+template-rendered `src/index.ts`, `src/main.ts` and `test/package.test.ts`, and a hand-written `src/demo.ts` that
+starts the mocks and the approval screen for the demo. Neither registers a tool, builds an MCP server, calls the
 Gatekeeper or constructs an adapter; `bridge new app --check procurement` and `--check payroll` exit 0, and CI runs
 both checks.
 
@@ -270,10 +272,10 @@ both checks.
 Lines per app at the commit of this guide (counted with `wc -l`; there is no script for it yet, see DOC-07 in
 [status.md](../.kiro/specs/template-requirements/status.md)):
 
-| App         | Hand-written TypeScript (`src/`, without `index.ts`)                 | Configuration (`app.json`, policies) | Template-rendered (`src/index.ts`, `test/package.test.ts`) | Generated targets (`generated/<id>/`, without human-owned files) |
-| ----------- | -------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------- |
-| Procurement | 736: rules 452, pricing 81, checks 65; demo wiring 116, `main.ts` 22 | 385 + 87                             | 35 + 19                                                    | 2038 (`inforecord`) + 1790 (`purchasing`)                        |
-| Payroll     | 898: rules 498, checks 248; demo wiring 127, `main.ts` 25            | 221 + 66                             | 35 + 19                                                    | 1157 (`payroll`) + 265 (`payee-check`)                           |
+| App         | Hand-written TypeScript (`src/`, without the rendered files) | Configuration (`app.json`, policies) | Template-rendered (`src/index.ts`, `src/main.ts`, `test/package.test.ts`) | Generated targets (`generated/<id>/`, without human-owned files) |
+| ----------- | ------------------------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Procurement | 711: rules 459, pricing 81, checks 55; demo wiring 116       | 423 + 87                             | 35 + 23 + 19                                                              | 2038 (`inforecord`) + 1790 (`purchasing`)                        |
+| Payroll     | 869: rules 504, checks 238; demo wiring 127                  | 232 + 66                             | 35 + 23 + 19                                                              | 1157 (`payroll`) + 265 (`payee-check`)                           |
 
 Before the rebuild each app had a hand-written server of more than 900 lines (`server.ts`, 971 and 915 lines) that
 registered its tools and wired the Gatekeeper itself.

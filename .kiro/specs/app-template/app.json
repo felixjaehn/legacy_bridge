@@ -32,7 +32,8 @@
           "name": "trackingNumber",
           "type": "string",
           "pattern": "^PT\\d{10}$",
-          "description": "Tracking number, e.g. PT0000000001"
+          "description": "Tracking number, e.g. PT0000000001",
+          "sensitivity": "internal"
         }
       ],
       "target": "parcels",
@@ -49,13 +50,15 @@
           "name": "customerId",
           "type": "string",
           "pattern": "^\\d{1,10}$",
-          "description": "Customer number, e.g. 1000"
+          "description": "Customer number, e.g. 1000",
+          "sensitivity": "personal"
         },
         {
           "name": "status",
           "type": "enum",
           "enum": ["CREATED", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "RETURNED"],
-          "optional": true
+          "optional": true,
+          "sensitivity": "internal"
         }
       ],
       "steps": [
@@ -91,18 +94,21 @@
         {
           "name": "trackingNumber",
           "type": "string",
-          "pattern": "^PT\\d{10}$"
+          "pattern": "^PT\\d{10}$",
+          "sensitivity": "internal"
         },
         {
           "name": "preferredDate",
           "type": "date",
-          "description": "Redelivery date, YYYY-MM-DD, after today"
+          "description": "Redelivery date, YYYY-MM-DD, after today",
+          "sensitivity": "internal"
         },
         {
           "name": "note",
           "type": "string",
           "max": 200,
-          "optional": true
+          "optional": true,
+          "sensitivity": "personal"
         }
       ],
       "steps": [

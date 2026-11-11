@@ -1,12 +1,12 @@
 /** Input field lists of app tools -> zod/v4 schemas: unit cases and property-based tests. */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { fieldSensitivity, fieldsToZod, type FieldSpec } from '../src/index.ts';
+import { fieldSensitivity, fieldsToZod, isIsoDate, signedPercent, type FieldSpec } from '../src/index.ts';
 
 describe('field list -> zod', () => {
   const fields: FieldSpec[] = [
-    { name: 'sku', type: 'string', pattern: '^[A-Z]{2}-\\d{3}$' },
-    { name: 'qty', type: 'integer', min: 1, max: '$settings.maxQty' },
+    { name: 'sku', type: 'string', pattern: '^[A-Z]{2}-\\d{3}$', sensitivity: 'internal' },
+    { name: 'qty', type: 'integer', min: 1, max: '$settings.maxQty', sensitivity: 'public' },
     { name: 'when', type: 'date', optional: true },
     { name: 'reason', type: 'enum', enum: ['A', 'B'], default: 'A' },
     {
@@ -35,14 +35,52 @@ describe('field list -> zod', () => {
       { sku: 'AB-100', qty: 11 },
       { sku: 'AB-100', qty: 1.5 },
       { sku: 'AB-100', qty: 1, when: '6.11.2026' },
+      { sku: 'AB-100', qty: 1, when: '2026-02-30' },
+      { sku: 'AB-100', qty: 1, when: '2026-13-01' },
       { sku: 'AB-100', qty: 1, reason: 'C' },
       { sku: 'AB-100', qty: 1, lines: [{ who: 'a' }, { who: 'b' }, { who: 'c' }] },
     ])
       expect(schema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
   });
 
-  it('reports the strictest sensitivity per top-level field', () => {
-    expect(fieldSensitivity(fields)).toEqual({ lines: 'personal' });
+  it('reports the strictest sensitivity per top-level field; an undeclared field counts as personal', () => {
+    expect(fieldSensitivity(fields)).toEqual({
+      sku: 'internal',
+      qty: 'public',
+      when: 'personal',
+      reason: 'personal',
+      lines: 'personal',
+    });
+    // A sensitivity declared on a container covers what is nested in it, unless a nested field is stricter.
+    expect(
+      fieldSensitivity([
+        { name: 'a', type: 'array', sensitivity: 'internal', items: { type: 'string' } },
+        {
+          name: 'b',
+          type: 'object',
+          sensitivity: 'internal',
+          fields: [{ name: 'x', type: 'string', sensitivity: 'secret' }],
+        },
+        { name: 'c', type: 'object', fields: [{ name: 'x', type: 'string', sensitivity: 'public' }] },
+        {
+          name: 'd',
+          type: 'object',
+          fields: [
+            { name: 'x', type: 'string', sensitivity: 'public' },
+            { name: 'y', type: 'string' },
+          ],
+        },
+      ]),
+    ).toEqual({ a: 'internal', b: 'secret', c: 'public', d: 'personal' });
+  });
+
+  it('the date type accepts calendar dates only', () => {
+    const date = fieldsToZod([{ name: 'd', type: 'date' }], {}, { intent: false });
+    expect(date.safeParse({ d: '2028-02-29' }).success).toBe(true);
+    for (const d of ['2026-02-30', '2027-02-29', '2026-04-31', '2026-00-10', '2026-1-01'])
+      expect(date.safeParse({ d }).success, d).toBe(false);
+    expect(signedPercent(0.1234)).toBe('+12.3 %');
+    expect(signedPercent(-0.05)).toBe('-5.0 %');
   });
 
   it('a bound that references a missing setting is a plain-English error', () => {
@@ -53,6 +91,23 @@ describe('field list -> zod', () => {
 });
 
 describe('field list -> zod – properties', () => {
+  it('a date is accepted exactly when it is a real calendar day (isIsoDate agrees with Date)', () => {
+    const date = fieldsToZod([{ name: 'd', type: 'date' }], {}, { intent: false });
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1000, max: 9999 }),
+        fc.integer({ min: 0, max: 13 }),
+        fc.integer({ min: 0, max: 32 }),
+        (y, m, d) => {
+          const s = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const real = m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
+          expect(isIsoDate(s)).toBe(real);
+          expect(date.safeParse({ d: s }).success).toBe(real);
+        },
+      ),
+    );
+  });
+
   const bounds = fc
     .tuple(fc.integer({ min: -1000, max: 1000 }), fc.integer({ min: 0, max: 1000 }))
     .map(([lo, span]) => [lo, lo + span] as const);

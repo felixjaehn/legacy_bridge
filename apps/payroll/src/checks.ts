@@ -3,18 +3,10 @@
  * traffic-light checks are shown to the approver. No function here puts a clear salary, name or IBAN into a
  * reason text: callers pass placeholders where a value must be named.
  */
-import { ProposalRejected, type Check } from '@legacy-bridge/runtime';
+import { ProposalRejected, isIsoDate, type Check } from '@legacy-bridge/runtime';
 
 export { ProposalRejected };
 export type { Check };
-
-export function isIsoDate(s: string): boolean {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (!m) return false;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
-}
 
 /** 2026-12-01 -> 20261201 (PIC 9(8) in the copybooks). */
 export const isoToYmd = (iso: string): number => Number(iso.replace(/-/g, ''));
@@ -207,8 +199,6 @@ export const formatCents = (c: number): string =>
 /** New monthly salary in cents from a percent change (rounded half up to the cent). */
 export const applyPercent = (oldCents: number, percent: number): number =>
   Math.round((oldCents * (100 + percent)) / 100 + 1e-9);
-
-export const pct = (r: number): string => `${r >= 0 ? '+' : ''}${(r * 100).toFixed(1)} %`;
 
 /** Largest monthly salary PIC S9(7)V99 can hold. */
 export const MAX_SALARY_CENTS = 999_999_999;

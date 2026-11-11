@@ -79,6 +79,55 @@ describe('app spec', () => {
     expect(message).toContain('tools[2].name: the tool name "orders_apply" is used twice');
   });
 
+  it('an apply tool needs "accepts" when more than one tool can open an approval for its operation', () => {
+    const propose = (name: string, kind?: string) => ({
+      kind: 'propose',
+      name,
+      title: 'P',
+      description: 'P',
+      action: { target: 'erp', operation: 'erp_write', params: {}, ...(kind ? { kind } : {}) },
+    });
+    const apply = (accepts?: string[]) => ({
+      kind: 'apply',
+      name: 'orders_apply',
+      title: 'A',
+      description: 'A',
+      target: 'erp',
+      operation: 'erp_write',
+      ...(accepts ? { accepts } : {}),
+    });
+    // One way to open an approval: accepts may be left out.
+    expect(() => parseAppSpec(minimal({ tools: [propose('orders_propose_a'), apply()] }))).not.toThrow();
+    // Two proposal tools, or a proposal tool next to the raw exposed write: accepts is required.
+    expect(() =>
+      parseAppSpec(minimal({ tools: [propose('orders_propose_a', 'a'), propose('orders_propose_b', 'b'), apply()] })),
+    ).toThrow(
+      /tools\[2\]\.accepts: orders_propose_a, orders_propose_b can all open an approval for erp_write; set "accepts"/,
+    );
+    expect(() =>
+      parseAppSpec(
+        minimal({
+          targets: { erp: { dir: '../generated/erp', expose: ['erp_write'] } },
+          tools: [propose('orders_propose_a', 'a'), apply()],
+        }),
+      ),
+    ).toThrow(/orders_propose_a, erp_write can all open an approval for erp_write/);
+    expect(() =>
+      parseAppSpec(
+        minimal({ tools: [propose('orders_propose_a', 'a'), propose('orders_propose_b', 'b'), apply(['a'])] }),
+      ),
+    ).not.toThrow();
+  });
+
+  it('app.approvalUrl must be a URL', () => {
+    expect(
+      parseAppSpec(minimal({ app: { ...minimal().app, approvalUrl: 'http://localhost:4748' } })).app.approvalUrl,
+    ).toBe('http://localhost:4748');
+    expect(() => parseAppSpec(minimal({ app: { ...minimal().app, approvalUrl: 'not a url' } }))).toThrow(
+      /app\.approvalUrl/,
+    );
+  });
+
   it('a read-only spec refuses propose and apply tools', () => {
     expect(() =>
       parseAppSpec(

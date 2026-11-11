@@ -57,7 +57,8 @@ and asserts that the recording target received exactly `approvedParams`.
 comparison?{label,field,reference?,threshold?,per?}}` into the approval (domain-free, every label from the app; the
   Procurement app's price deviation is one such comparison). `approvalView` turns it into `SummaryView` using the
   _approved_ values, so a correction is visible at once. `decideApproval` uses the same `comparisonOf` to refuse a
-  single-approver correction above the threshold.
+  single-approver correction above the threshold; with a threshold but no reference it refuses any single-approver
+  correction of the compared field or its `per` field (fail-closed).
 - Playwright and axe cannot be installed offline. Instead the checker in `packages/ui-kit/src/a11y.ts` parses the
   rendered HTML and applies the statically decidable axe rules (`html-has-lang`, `document-title`, `label`,
   `select-name`, `button-name`, `link-name`, `image-alt`, `duplicate-id`, `aria-valid-attr(-value)`, `aria-roles`,

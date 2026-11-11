@@ -14,7 +14,7 @@ import { posix } from 'node:path';
 import { appSystem, parseAppSpec, readOnlyPolicyId, referencedRules, type AppSpec } from '@legacy-bridge/runtime';
 
 /** Files the template owns: never edit them by hand. */
-export const TEMPLATE_FILES = ['src/index.ts', 'test/package.test.ts'] as const;
+export const TEMPLATE_FILES = ['src/index.ts', 'src/main.ts', 'test/package.test.ts'] as const;
 
 /** First line of every template-owned file's header comment. */
 export const TEMPLATE_HEADER =
@@ -137,6 +137,34 @@ export function createApp(options: AppOptions = {}): Promise<App> {
 `;
 }
 
+/** src/main.ts: the stdio entry point, identical for every app (`pnpm start` in the app folder). */
+export function renderMain(): string {
+  return `/**
+ * ${TEMPLATE_HEADER}
+ *
+ * The app over stdio, for Kiro or any MCP client. Environment: BRIDGE_PRINCIPAL (the person the agent works for),
+ * BRIDGE_GROUPS (their groups, comma separated), BRIDGE_HOME (state directory), BRIDGE_APPROVAL_URL (approval screen;
+ * default app.approvalUrl in app.json). Targets and adapter settings come from app.json. stdout is the MCP channel;
+ * everything human-readable goes to stderr.
+ */
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { createApp } from './index.ts';
+
+const principal = process.env.BRIDGE_PRINCIPAL;
+if (!principal) {
+  console.error('Set BRIDGE_PRINCIPAL (and BRIDGE_GROUPS) to the person the agent works for, then start again.');
+  process.exit(2);
+}
+const groups = (process.env.BRIDGE_GROUPS ?? '')
+  .split(',')
+  .map((g) => g.trim())
+  .filter(Boolean);
+const { factory, env, spec } = await createApp();
+console.error(\`\${spec.app.title} over stdio for \${principal} [\${groups.join(', ')}], state \${env.paths.home}\`);
+serveStdio(() => factory({ principal: { id: principal, groups } }));
+`;
+}
+
 /** SHA-256 (hex) of the rendered src/index.ts. */
 export function indexSha256(): string {
   return createHash('sha256').update(renderIndex()).digest('hex');
@@ -168,7 +196,11 @@ describe(${tsString(`${spec.app.id} package boundary`)}, () => {
 
 /** The template-owned files of an app, by path relative to the app folder. */
 export function renderTemplateFiles(spec: Pick<AppSpec, 'app'>): Record<(typeof TEMPLATE_FILES)[number], string> {
-  return { 'src/index.ts': renderIndex(), 'test/package.test.ts': renderPackageTest(spec) };
+  return {
+    'src/index.ts': renderIndex(),
+    'src/main.ts': renderMain(),
+    'test/package.test.ts': renderPackageTest(spec),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -267,7 +299,12 @@ export function renderPackageJson(spec: AppSpec): string {
     description: spec.app.description,
     license: 'Apache-2.0',
     exports: { '.': './src/index.ts' },
-    dependencies: { '@legacy-bridge/adapters': 'workspace:*', '@legacy-bridge/runtime': 'workspace:*' },
+    scripts: { start: 'tsx src/main.ts' },
+    dependencies: {
+      '@modelcontextprotocol/server': '^2.4.0',
+      '@legacy-bridge/adapters': 'workspace:*',
+      '@legacy-bridge/runtime': 'workspace:*',
+    },
   };
   return `${JSON.stringify(pkg, null, 2)}\n`;
 }
@@ -292,8 +329,12 @@ ${tools.length ? tools.join('\n') : '- none yet: declare them in `app.json`'}
 - \`app.json\`: targets, policies, settings, profile and tools (yours to edit).
 - \`policies/\`: Cedar policies, default deny until you add permits (yours to edit).
 - \`src/rules.ts\`: the rules the tools name (yours to edit).
-- \`src/index.ts\` and \`test/package.test.ts\`: owned by the template. Check them with \`bridge new app --check ${id}\`
-  and re-render them with \`bridge new app --update ${id}\`.
+- \`src/index.ts\`, \`src/main.ts\` and \`test/package.test.ts\`: owned by the template. Check them with
+  \`bridge new app --check ${id}\` and re-render them with \`bridge new app --update ${id}\`.
+
+## Run
+
+\`BRIDGE_PRINCIPAL=alice BRIDGE_GROUPS=${id}-clerks pnpm --filter @legacy-bridge/${id} start\` serves the app over stdio.
 
 ## Next steps
 

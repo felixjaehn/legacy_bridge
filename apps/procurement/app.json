@@ -38,6 +38,7 @@
       "input": [
         {
           "name": "material",
+          "sensitivity": "internal",
           "type": "string",
           "min": 1,
           "max": 18,
@@ -46,6 +47,7 @@
         },
         {
           "name": "infoRecord",
+          "sensitivity": "internal",
           "type": "string",
           "pattern": "^\\d{10}$",
           "optional": true,
@@ -53,12 +55,14 @@
         },
         {
           "name": "date",
+          "sensitivity": "internal",
           "type": "date",
           "optional": true,
           "description": "Date the prices must be valid on, YYYY-MM-DD (default: today)"
         },
         {
           "name": "quantity",
+          "sensitivity": "internal",
           "type": "number",
           "min": 0.001,
           "max": 1000000000,
@@ -86,33 +90,54 @@
       "input": [
         {
           "name": "infoRecord",
+          "sensitivity": "internal",
           "type": "string",
           "pattern": "^\\d{10}$",
           "description": "Purchasing info record number, e.g. 5300000123"
         },
         {
           "name": "purchasingOrganization",
+          "sensitivity": "internal",
           "type": "string",
           "pattern": "^[A-Z0-9]{4}$",
           "description": "Purchasing organization, e.g. 1010"
         },
-        { "name": "plant", "type": "string", "pattern": "^[A-Z0-9]{4}$", "description": "Plant, e.g. 1010" },
+        {
+          "name": "plant",
+          "type": "string",
+          "pattern": "^[A-Z0-9]{4}$",
+          "description": "Plant, e.g. 1010",
+          "sensitivity": "internal"
+        },
         {
           "name": "newPrice",
+          "sensitivity": "internal",
           "type": "number",
           "min": 0.01,
           "max": 1000000000,
           "description": "New gross price per price unit"
         },
-        { "name": "currency", "type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO currency code, e.g. EUR" },
+        {
+          "name": "currency",
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "ISO currency code, e.g. EUR",
+          "sensitivity": "internal"
+        },
         {
           "name": "priceUnit",
+          "sensitivity": "internal",
           "type": "integer",
           "min": 1,
           "max": 1000000,
           "description": "Quantity the price refers to, e.g. 100"
         },
-        { "name": "validFrom", "type": "date", "description": "First day of the new price, YYYY-MM-DD" }
+        {
+          "name": "validFrom",
+          "type": "date",
+          "description": "First day of the new price, YYYY-MM-DD",
+          "sensitivity": "internal"
+        }
       ],
       "steps": [
         { "rule": "validityInput" },
@@ -216,12 +241,14 @@
       "input": [
         {
           "name": "supplier",
+          "sensitivity": "internal",
           "type": "string",
           "pattern": "^\\d{1,10}$",
           "description": "Supplier number, e.g. 17300001"
         },
         {
           "name": "purchasingOrganization",
+          "sensitivity": "internal",
           "type": "string",
           "pattern": "^[A-Z0-9]{4}$",
           "description": "Purchasing organization, e.g. 1010"
@@ -236,14 +263,22 @@
             "fields": [
               {
                 "name": "material",
+                "sensitivity": "internal",
                 "type": "string",
                 "min": 1,
                 "max": 18,
                 "description": "Material number, e.g. RM-1000"
               },
-              { "name": "plant", "type": "string", "pattern": "^[A-Z0-9]{4}$", "description": "Plant, e.g. 1010" },
+              {
+                "name": "plant",
+                "type": "string",
+                "pattern": "^[A-Z0-9]{4}$",
+                "description": "Plant, e.g. 1010",
+                "sensitivity": "internal"
+              },
               {
                 "name": "quantity",
+                "sensitivity": "internal",
                 "type": "number",
                 "min": 0.001,
                 "max": 1000000000,
@@ -251,12 +286,14 @@
               },
               {
                 "name": "deliveryDate",
+                "sensitivity": "internal",
                 "type": "date",
                 "optional": true,
                 "description": "Requested delivery date, YYYY-MM-DD"
               },
               {
                 "name": "shortText",
+                "sensitivity": "personal",
                 "type": "string",
                 "max": 200,
                 "optional": true,
@@ -368,6 +405,7 @@
       "input": [
         {
           "name": "purchaseOrder",
+          "sensitivity": "internal",
           "type": "string",
           "pattern": "^\\d{10}$",
           "description": "Purchase order number, e.g. 4500000001"

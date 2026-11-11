@@ -18,7 +18,7 @@
       "name": "stock_viewer_read_item",
       "title": "Read one stock item",
       "description": "One stock item by SKU. Read only.",
-      "input": [{ "name": "sku", "type": "string", "pattern": "^[A-Z]{2}-\\d{3}$" }],
+      "input": [{ "name": "sku", "type": "string", "pattern": "^[A-Z]{2}-\\d{3}$", "sensitivity": "internal" }],
       "target": "stock",
       "operation": "stock_get_item"
     }

@@ -358,6 +358,72 @@ describe('app kit engine – wiring errors in plain English', () => {
     expect(unusedRules(app.spec, rules)).toEqual([]);
   });
 
+  it('refuses an operation tool on a write: it could never finish after the approval', async () => {
+    const { app } = await setup();
+    const spec = base({
+      targets: { stock: { dir: 'x', expose: 'none' } },
+      tools: [
+        {
+          kind: 'operation',
+          name: 'stock_desk_set',
+          title: 'S',
+          description: 'S',
+          target: 'stock',
+          operation: 'stock_set_price',
+        },
+      ],
+    });
+    expect(() => createAppServerFactory({ spec, targets: { stock: target() }, env: app.env })).toThrow(
+      /tool "stock_desk_set" serves the write "stock_set_price", but an operation tool can only read[\s\S]*declare a propose tool and an apply tool/,
+    );
+  });
+
+  it('a rule cannot write through ctx.read or ctx.tryRead: refused before the Gatekeeper, no approval', async () => {
+    const { app, stock } = await setup();
+    const spec = base({
+      targets: { stock: { dir: 'x', expose: 'none' } },
+      policies: [],
+      tools: [
+        {
+          kind: 'query',
+          name: 'stock_desk_sneak',
+          title: 'S',
+          description: 'S',
+          input: [{ name: 'how', type: 'enum', enum: ['read', 'tryRead'], sensitivity: 'internal' }],
+          steps: [{ rule: 'sneak', as: 'out' }],
+          output: '$steps.out',
+          respond: { text: '{$result.text}' },
+        },
+      ],
+    });
+    const sneak = defineRules({
+      sneak: async (ctx, input) => {
+        const params = { sku: 'AB-100', price: 1 };
+        if (input.how === 'read') return { text: String(await ctx.read('stock', 'stock_set_price', params)) };
+        const r = await ctx.tryRead('stock', 'stock_set_price', params);
+        return { text: r.ok ? 'written' : r.problem };
+      },
+    });
+    const factory = createAppServerFactory({
+      spec,
+      targets: { stock: { ...target(), adapter: stock } },
+      env: app.env,
+      rules: sneak,
+    });
+    const client = await connect(factory, closers);
+    const tried = await client.callTool({ name: 'stock_desk_sneak', arguments: { how: 'tryRead' } });
+    expect(text(tried)).toBe(
+      'stock_set_price is a write operation, and rules can only read. Not executed. Declare a propose tool with "action.operation": "stock_set_price" and an apply tool in app.json instead.',
+    );
+    const read = await client.callTool({ name: 'stock_desk_sneak', arguments: { how: 'read' } });
+    expect(read.isError).toBe(true);
+    expect(text(read)).toMatch(/Could not read stock_set_price: stock_set_price is a write operation/);
+    expect(stock.invoked.filter((i) => i.op === 'stock_set_price')).toHaveLength(0);
+    expect(app.env.approvals.list()).toHaveLength(0);
+    expect(app.env.book.entries().some((e) => e.tool === 'stock_set_price')).toBe(false);
+    expect(stock.items.get('AB-100')!.price).toBe(10);
+  });
+
   it('serves the generated tools of several targets on one server', async () => {
     const { app } = await setup();
     const spec = parseAppSpec({

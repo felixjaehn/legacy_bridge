@@ -213,6 +213,32 @@ describe('approval screen – flows through the form (task 11)', () => {
     expect(env.approvals.get(id)!.status).toBe('pending');
   });
 
+  it('without a reference value a single approver cannot correct the compared value (fail-closed)', async () => {
+    const s = setup();
+    const rec = recordingTarget();
+    const evidence = priceEvidence();
+    const { reference: _reference, ...comparison } = evidence.summary.comparison;
+    const id = await requestApproval(s.env, rec.target, PRICE_PARAMS, {
+      intent: 'Supplier announced a new price.',
+      evidence: { ...evidence, summary: { ...evidence.summary, comparison } },
+      requiresSecondApproval: false,
+    });
+    const bob = await login(s.app, 'bob');
+    const r = await postForm(s.app, bob, id, { verdict: 'approve', 'approved.ConditionRateValue': '13.2' });
+    expect(r.status).toBe(400);
+    expect(await r.text()).toMatch(/no reference value, so a correction of ConditionRateValue cannot be checked/);
+    expect(s.env.approvals.get(id)!.status).toBe('pending');
+    // A field outside the comparison stays correctable.
+    const ok = await postForm(s.app, bob, id, {
+      verdict: 'approve',
+      'approved.ConditionValidityStartDate': '2026-12-02',
+    });
+    expect(ok.status).toBe(303);
+    expect(s.env.approvals.get(id)!.corrections).toEqual([
+      { field: 'ConditionValidityStartDate', proposed: '2026-12-01', approved: '2026-12-02' },
+    ]);
+  });
+
   it('second approval above the threshold: shown and enforced (differs from first approver and principal)', async () => {
     const { app, id, env } = await priceCase({ newPrice: '14.5', second: true });
     const bob = await login(app, 'bob');

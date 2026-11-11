@@ -64,6 +64,22 @@ export function checkLine(c: Check): string {
   return `[${c.status.toUpperCase()}] ${c.label}: ${c.reason}`;
 }
 
+/** True for a calendar date written as YYYY-MM-DD (2026-02-28 yes, 2026-02-30 no). */
+export function isIsoDate(s: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+}
+
+/** A ratio as a signed percentage with one decimal, e.g. 0.123 -> "+12.3 %", -0.05 -> "-5.0 %". */
+export const signedPercent = (ratio: number): string => `${ratio >= 0 ? '+' : ''}${(ratio * 100).toFixed(1)} %`;
+
 export const IntentSchema = z.string().max(500).optional().describe('Why you make this call, in one sentence.');
-export const DateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** The `date` field type: a real calendar date as YYYY-MM-DD. */
+export const DateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date written as YYYY-MM-DD')
+  .refine(isIsoDate, 'must be a calendar date (for example 2026-02-28, not 2026-02-30)');
 export const ApprovalIdSchema = z.string().min(1).max(100).describe('Approval id returned by the proposal');

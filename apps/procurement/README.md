@@ -109,9 +109,10 @@ The app is a spec plus rules on the Legacy Bridge template; there is no hand-wri
   `ctx.read`, so every read is gated and audited), the comparison text, the deviation per unit, the approval
   screen's summary, the priced order lines and the BAPI RETURN errors. `src/pricing.ts` and `src/checks.ts` are pure
   helpers with property-based tests.
-- `src/index.ts` and `test/package.test.ts` belong to the template. `pnpm bridge new app --check procurement` proves
-  they match app.json; `pnpm bridge new app --update procurement` re-renders them.
-- `src/demo.ts` wires the SAP mock and the approval screen to the app; `src/main.ts` serves it over stdio.
+- `src/index.ts`, `src/main.ts` (serves the app over stdio) and `test/package.test.ts` belong to the template.
+  `pnpm bridge new app --check procurement` proves they match app.json; `pnpm bridge new app --update procurement`
+  re-renders them.
+- `src/demo.ts` wires the SAP mock and the approval screen to the app.
 
 ## Configuration
 

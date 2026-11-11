@@ -268,6 +268,12 @@ const AppSpecObject = z.strictObject({
     title: z.string().min(1).max(200),
     description: z.string().min(1).max(2000),
     profile: z.enum(['read-write', 'read-only']).default('read-write'),
+    approvalUrl: z
+      .url()
+      .optional()
+      .describe(
+        'Base URL of the approval screen of this app (BRIDGE_APPROVAL_URL overrides it; default http://localhost:4747)',
+      ),
     system: z
       .string()
       .regex(/^[a-z][a-z0-9-]{1,62}$/)
@@ -337,11 +343,27 @@ function crossCheck(spec: z.infer<typeof AppSpecObject>, ctx: z.RefinementCtx): 
       if (t.action.next && !applyTools.has(t.action.next))
         issue([...at, 'action', 'next'], `names "${t.action.next}", which is not an apply tool of this spec`);
     }
-    if (t.kind === 'apply')
+    if (t.kind === 'apply') {
       (t.accepts ?? []).forEach((k, j) => {
         if (!kinds.has(k))
           issue([...at, 'accepts', j], `accepts the evidence kind "${k}", which no propose tool of this spec sets`);
       });
+      // Without accepts, apply runs any approval of its operation; that is only safe when one tool can open one.
+      const openers = [
+        ...spec.tools
+          .filter((p) => p.kind === 'propose' && p.action.target === t.target && p.action.operation === t.operation)
+          .map((p) => p.name),
+        ...(Array.isArray(spec.targets[t.target]?.expose) &&
+        (spec.targets[t.target]!.expose as string[]).includes(t.operation)
+          ? [t.operation]
+          : []),
+      ];
+      if (!t.accepts && openers.length > 1)
+        issue(
+          [...at, 'accepts'],
+          `${openers.join(', ')} can all open an approval for ${t.operation}; set "accepts" to the evidence kinds (action.kind) this tool may run`,
+        );
+    }
     if (spec.app.profile === 'read-only' && (t.kind === 'propose' || t.kind === 'apply'))
       issue(
         [...at, 'kind'],

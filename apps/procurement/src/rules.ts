@@ -7,9 +7,16 @@
  *
  * Rules read the target systems only through ctx.read (the caller's principal, the Gatekeeper and the Audit log).
  */
-import { ProposalRejected, defineRules, listItems, type Check, type RuleContext } from '@legacy-bridge/runtime';
+import {
+  ProposalRejected,
+  defineRules,
+  isIsoDate,
+  listItems,
+  type Check,
+  type RuleContext,
+} from '@legacy-bridge/runtime';
 import * as z from 'zod/v4';
-import { checkValidFrom, deviation, hasAtMostTwoDecimals, isIsoDate } from './checks.ts';
+import { checkValidFrom, deviation, hasAtMostTwoDecimals } from './checks.ts';
 import {
   cheapestPerCurrency,
   effectiveOn,

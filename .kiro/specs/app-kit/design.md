@@ -3,16 +3,16 @@
 Code: `packages/runtime/src/app/` (exported from `@legacy-bridge/runtime`). Tests: `packages/runtime/test/app-*.test.ts`
 with the fixture apps in `packages/runtime/test/fixtures/` (`stock-desk`: read-write, `stock-viewer`: read-only).
 
-| File            | Contents                                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------------------------- |
-| `spec.ts`       | `AppSpecSchema`, `parseAppSpec`, `loadAppSpec`, `appSystem`, `appSpecJsonSchema`                          |
-| `conditions.ts` | references, value expressions, conditions, interpolation (pure, total)                                    |
-| `fields.ts`     | field list -> zod/v4 (`fieldsToZod`), `fieldSensitivity`                                                  |
-| `results.ts`    | `toolOk`, `toolFail`, `listItems`, `gateProblem`, `checkLine`, `Check`, `ProposalRejected`, input schemas |
-| `rules.ts`      | `defineRules`, `Rule`, `RuleContext`                                                                      |
-| `engine.ts`     | `createAppServerFactory`, `readOnlyPolicy`, `readOnlyPolicyId`, `referencedRules`, `unusedRules`          |
-| `create.ts`     | `createAppFromSpec`                                                                                       |
-| `http.ts`       | `listen`, `createAppHttp`, `startAppHttp`, `appAudience`                                                  |
+| File            | Contents                                                                                                                                |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `spec.ts`       | `AppSpecSchema`, `parseAppSpec`, `loadAppSpec`, `appSystem`, `appSpecJsonSchema`                                                        |
+| `conditions.ts` | references, value expressions, conditions, interpolation (pure, total)                                                                  |
+| `fields.ts`     | field list -> zod/v4 (`fieldsToZod`), `fieldSensitivity`                                                                                |
+| `results.ts`    | `toolOk`, `toolFail`, `listItems`, `gateProblem`, `checkLine`, `Check`, `ProposalRejected`, input schemas, `isIsoDate`, `signedPercent` |
+| `rules.ts`      | `defineRules`, `Rule`, `RuleContext`, `ResolvedValues`                                                                                  |
+| `engine.ts`     | `createAppServerFactory`, `readOnlyPolicy`, `readOnlyPolicyId`, `referencedRules`, `unusedRules`                                        |
+| `create.ts`     | `createAppFromSpec`                                                                                                                     |
+| `http.ts`       | `listen`, `createAppHttp`, `startAppHttp`, `appAudience`                                                                                |
 
 ## 1. The spec (`app.json`)
 
@@ -27,6 +27,7 @@ with the fixture apps in `packages/runtime/test/fixtures/` (`stock-desk`: read-w
     "description": "...",
     "profile": "read-write", // or "read-only" (section 6)
     "system": "orders", // optional Cedar/audit system of the app's own tools (default: id)
+    "approvalUrl": "http://localhost:4747", // optional approval screen; BRIDGE_APPROVAL_URL overrides it
   },
   "targets": {
     "erp": {
@@ -56,16 +57,24 @@ Common fields: `name` (snake case), `title`, `description` (`{$settings.x}` is f
 
 Fields: `{ name, type: string|number|integer|boolean|date|enum|array|object, description, pattern, min, max, enum,
 items, fields, optional, default, sensitivity }`. `min`/`max` are lengths for strings, values for numbers, item
-counts for arrays, and may be `"$settings.<name>"`. `date` is `YYYY-MM-DD`. `sensitivity` goes to the local
-Gatekeeper step (strictest nested value per top-level field); fields without one are recorded as the Gatekeeper's
-default.
+counts for arrays, and may be `"$settings.<name>"`. `date` is a calendar date as `YYYY-MM-DD` (`2026-02-30` is
+refused at the input; rules can use `isIsoDate` for dates they compute). `sensitivity` goes to the local Gatekeeper
+step, one value per top-level field. A field without `sensitivity` counts as `personal` (unconfirmed means at least
+personal, security rule 11), so the intent entry holds only a keyed fingerprint of it unless the value consists of
+placeholders only. Declare `internal` or `public` for business identifiers that auditors must read in clear. A
+sensitivity declared on an array or object covers its nested fields unless one of them declares a stricter one; an
+undeclared container takes the strictest of its nested fields.
 
-| kind        | Fields                                                                 | What the template does                                                                                                                                        |
-| ----------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `operation` | `target`, `operation`, `params?`, `after?`, `respond?`                 | runs one IR operation through the runner (`params` maps the input, default: the input), then the `after` steps with `$steps.result` = the Gatekeeper's result |
-| `query`     | `steps`, `output?`, `respond?`                                         | runs the steps inside one local Gatekeeper read of the app system; `output` (default: all step results) is the value that goes through the Gatekeeper         |
-| `propose`   | `steps`, `action`                                                      | runs the steps inside one local Gatekeeper read, then opens the write of `action` through the runner                                                          |
-| `apply`     | `target`, `operation`, `accepts?`, `done?`, `showData?`, `structured?` | runs the approved write by approval id with `{}` as parameters                                                                                                |
+| kind        | Fields                                                                 | What the template does                                                                                                                                       |
+| ----------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `operation` | `target`, `operation`, `params?`, `after?`, `respond?`                 | runs one IR **read** through the runner (`params` maps the input, default: the input), then the `after` steps with `$steps.result` = the Gatekeeper's result |
+| `query`     | `steps`, `output?`, `respond?`                                         | runs the steps inside one local Gatekeeper read of the app system; `output` (default: all step results) is the value that goes through the Gatekeeper        |
+| `propose`   | `steps`, `action`                                                      | runs the steps inside one local Gatekeeper read, then opens the write of `action` through the runner                                                         |
+| `apply`     | `target`, `operation`, `accepts?`, `done?`, `showData?`, `structured?` | runs the approved write by approval id with `{}` as parameters                                                                                               |
+
+An `operation` tool cannot serve a write: it has no approval id input, so an approved write could never be finished
+through it. `validateWiring` refuses it and points to a `propose` tool plus an `apply` tool. Writes always take that
+pair.
 
 ### Steps
 
@@ -136,7 +145,10 @@ Auto-approved (`ok`): `autoApproved` text, `Document number: …`, the checks, `
 
 ### `apply`
 
-With `accepts`, an approval of the caller for this operation whose `evidence.kind` is not accepted is refused before
+`accepts` is required as soon as more than one tool can open an approval for the apply tool's operation (two
+`propose` tools for it, or a `propose` tool next to the raw write in `expose`): `parseAppSpec` reports
+`tools[i].accepts: <tools> can all open an approval for <operation>; set "accepts" ...`. With a single opener it may
+be left out. With `accepts`, an approval of the caller for this operation whose `evidence.kind` is not accepted is refused before
 anything runs: `Approval <id> was not opened by <propose tools>, so it is not executed. Propose the change with …`.
 Otherwise the runner executes the approved parameters. `ok`: `done` text (default
 `Executed. Document number: {$gate.documentNumber}`), the data as JSON when `showData`, `[audit <id>]`; structured
@@ -154,10 +166,23 @@ placeholder throws `ProposalRejected`), `protect(value, fallbackLabel, subject)`
 subject?)`. Rules get no adapter, environment, Gatekeeper or vault. A rule that throws `ProposalRejected` rejects the
 request; any other error is reported as the tool error.
 
+Rules only read. `read` / `tryRead` on a write operation is refused before the Gatekeeper is asked (no approval, no
+audit entry, no adapter call) with `<operation> is a write operation, and rules can only read. Not executed. ...`.
+
+What the template guarantees for personal values, whatever a rule returns: every clear value a rule obtained through
+`pii.clearOf` / `pii.resolve` during the request is recorded (`ResolvedValues`) and masked again with its own
+placeholder in everything the agent is told (text and structured content, as a whole value or inside a text). This
+covers numbers, which the PII session does not track. Values shorter than three characters are too generic to
+recognise and are skipped, like in the PII Guard. A value a rule **computes** (a sum, a delta, a reformatted
+amount) was never behind a placeholder and cannot be recognised: rules mint those with `pii.pseudonymise(value,
+label, subject)` (the payroll rules do this for new salaries and totals). Proven by
+`packages/runtime/test/app-privacy.test.ts` (PBT).
+
 ## 4. Server assembly (`createAppServerFactory`)
 
 1. `validateWiring` refuses (one message listing every problem, naming the spec file): missing targets, a kind
-   mismatch, unknown operations, reads used as writes and writes used as reads, writes in a read-only app, missing
+   mismatch, unknown operations, reads used as writes and writes used as reads, `operation` tools on a write, writes
+   in a read-only app, missing
    rules, settings that fail the optional `settingsSchema`, and a read-only spec without its policy.
 2. Base server: `createBridgeServerFactory` for the first target with its exposed operations (possibly none), named
    after the app id; the exposed operations of further targets are added with `createOperationTools`, which was
@@ -171,7 +196,8 @@ request; any other error is reported as the tool error.
 6. `propose` uses the raw prepared values (parameters, evidence, facts, approver count) for the approval, and the
    agent part (checks, lines, view, withhold flag) from the Gatekeeper's pseudonymised result.
 7. Every agent-facing text and structured result passes `pii.pseudonymise` of the caller's session and then
-   `toolOk`/`toolFail` (secrets scrubbed).
+   `toolOk`/`toolFail` (secrets scrubbed); finally the clear values the request's rules resolved are masked again
+   (section 3).
 
 ## 5. `createAppFromSpec`
 
@@ -183,8 +209,8 @@ the target's adapter config (injected `fetch`, RFC `transport`, `baseUrl`). The 
 `mergeAdapterConfig(generated bridge.config.json adapter, app.json target adapter, override)`: nested plain objects
 merge key by key (an override of `batchInput.file` keeps the generated `batchInput.copybook` and `stamp`), anything
 else (arrays, functions, class instances) replaces the value below it, `undefined` changes nothing, own keys only
-(`__proto__` ignored). Tested in `packages/runtime/test/app-helpers.test.ts`. The approval URL defaults to
-`BRIDGE_APPROVAL_URL` or `http://localhost:4747`.
+(`__proto__` ignored). Tested in `packages/runtime/test/app-helpers.test.ts`. The approval URL is
+`approvalBaseUrl`, else `BRIDGE_APPROVAL_URL`, else `app.approvalUrl`, else `http://localhost:4747`.
 
 ## 6. Read-only profile
 
@@ -249,12 +275,15 @@ Files are either template-owned or starters:
 
 - Template-owned (`TEMPLATE_FILES`): `src/index.ts` (identical for every app; `createApp(options)` calls
   `createAppFromSpec` with `app.json` and `src/rules.ts`, re-exports the rules module's named exports and passes its
-  optional `settingsSchema`) and `test/package.test.ts` (calls `checkAppBoundary(appDir, { indexSha256 })`).
+  optional `settingsSchema`), `src/main.ts` (identical for every app: the stdio entry point, `pnpm start`, reads
+  `BRIDGE_PRINCIPAL`, `BRIDGE_GROUPS`, `BRIDGE_HOME`, `BRIDGE_APPROVAL_URL`) and `test/package.test.ts` (calls
+  `checkAppBoundary(appDir, { indexSha256 })`).
   `bridge new app --check <name>` re-renders them from `app.json` and exits 1 naming each differing file;
   `--update <name>` re-writes them and adds missing starter files.
 - Starters, written only when missing and then owned by the app: `app.json`, the policy files of `spec.policies`
   (default deny with commented examples), `src/rules.ts` (one stub per referenced rule that throws
-  `ProposalRejected('Rule <x> is not implemented yet.')`), `package.json`, `README.md`, `test/app.test.ts`.
+  `ProposalRejected('Rule <x> is not implemented yet.')`), `package.json` (with the `start` script), `README.md`,
+  `test/app.test.ts`.
   `package.json` is a starter because apps add their own dependencies (mocks for demos, zod, test tools); its
   invariants are checked by `checkAppBoundary` instead.
 

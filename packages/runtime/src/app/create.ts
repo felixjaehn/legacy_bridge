@@ -24,7 +24,7 @@ export interface CreateAppOptions {
   rules?: Rules;
   /** State directory (default BRIDGE_HOME or ./.bridge). */
   home?: string;
-  /** Base URL of the approval screen (default BRIDGE_APPROVAL_URL or http://localhost:4747). */
+  /** Base URL of the approval screen (default BRIDGE_APPROVAL_URL, then app.approvalUrl, then http://localhost:4747). */
   approvalBaseUrl?: string;
   today?: () => string;
   /**
@@ -118,7 +118,8 @@ export async function createAppFromSpec(o: CreateAppOptions): Promise<App> {
   const env = BridgeEnvironment.open({
     ...(o.home ? { home: o.home } : {}),
     policies,
-    approvalBaseUrl: o.approvalBaseUrl ?? process.env.BRIDGE_APPROVAL_URL ?? 'http://localhost:4747',
+    approvalBaseUrl:
+      o.approvalBaseUrl ?? process.env.BRIDGE_APPROVAL_URL ?? spec.app.approvalUrl ?? 'http://localhost:4747',
   });
   const factory = createAppServerFactory({
     spec,

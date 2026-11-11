@@ -281,7 +281,7 @@ outcome is shown next to it.
    ```
 
    Outcome: `✔ apps/<name>: app.json, package.json, README.md, src/rules.ts, test/app.test.ts, policies/<name>.cedar,
-src/index.ts, test/package.test.ts` and exit code 0. The spec's `app.id` must equal `<name>`, otherwise the command
+src/index.ts, src/main.ts, test/package.test.ts` and exit code 0. The spec's `app.id` must equal `<name>`, otherwise the command
    refuses with exit code 1 and says which name the spec describes. Without `--spec` the command starts from the
    example. Add `--profile read-only` for an app that must never write: the command reports the left-out write tools
    (`read-only profile: left out the write tools …`) and the template adds a Cedar forbid that no permit or approval
@@ -303,7 +303,7 @@ src/index.ts, test/package.test.ts` and exit code 0. The spec's `app.id` must eq
    pnpm bridge new app --check <name>
    ```
 
-   Outcome: `✔ apps/<name>: template-owned files match app.json (src/index.ts, test/package.test.ts)`, exit code 0.
+   Outcome: `✔ apps/<name>: template-owned files match app.json (src/index.ts, src/main.ts, test/package.test.ts)`, exit code 0.
    After an edit of `src/index.ts`: exit code 1 with
    `src/index.ts: move your change into app.json or src/rules.ts, then run bridge new app --update <name>`.
    `pnpm bridge new app --update <name>` re-renders both files (exit code 0) and adds missing starter files; it never

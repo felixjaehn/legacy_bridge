@@ -4,7 +4,15 @@
  * Gatekeeper or the PII vault: every read they make goes through the operation runner of the caller.
  */
 import type { GateResult } from '@legacy-bridge/gatekeeper';
-import { PlaceholderError, parsePlaceholder, wholeValueLabel, type PseudonymSession } from '@legacy-bridge/pii-guard';
+import {
+  MIN_EXACT_LENGTH,
+  PLACEHOLDER_RE,
+  PlaceholderError,
+  findPlaceholders,
+  parsePlaceholder,
+  wholeValueLabel,
+  type PseudonymSession,
+} from '@legacy-bridge/pii-guard';
 import { ProposalRejected, gateProblem } from './results.ts';
 
 /** The read outcome of RuleContext.tryRead. */
@@ -66,16 +74,84 @@ export interface RuleWiring {
   system(target: string): string;
   maxItems(target: string, operation: string): number | undefined;
   pii: PseudonymSession;
+  /** Collects the clear values the rules resolve, so the engine can mask them in the answer. */
+  resolved?: ResolvedValues;
 }
 
 /** True for a string that is exactly one placeholder. */
 export const isPlaceholder = (v: unknown): boolean => typeof v === 'string' && !!parsePlaceholder(v);
 
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Text the masking never changes: placeholders and UUIDs (correlation and approval ids). */
+const KEEP_RE = new RegExp(
+  `${PLACEHOLDER_RE.source}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`,
+  'g',
+);
+
+/**
+ * The clear values a request's rules got back from placeholders (ctx.pii.resolve / clearOf). The engine masks them
+ * again in everything the agent is told, so a rule that returns a resolved value (a number, too, which the PII
+ * session does not track) cannot hand it to the agent in clear. Values shorter than MIN_EXACT_LENGTH characters
+ * are too generic to recognise and are skipped, like in the PII Guard. A value a rule computes (a sum, a delta)
+ * was never behind a placeholder and is not recognised: rules mint those with ctx.pii.pseudonymise.
+ */
+export class ResolvedValues {
+  private readonly byText = new Map<string, string>();
+
+  /** Records that `placeholder` stood for `value`. */
+  note(placeholder: string, value: unknown): void {
+    if (typeof value !== 'string' && typeof value !== 'number') return;
+    const text = String(value);
+    if (text.length >= MIN_EXACT_LENGTH && !this.byText.has(text)) this.byText.set(text, placeholder);
+  }
+
+  get size(): number {
+    return this.byText.size;
+  }
+
+  /** A copy of `data` with every resolved value (a whole string or number, or inside a text) as its placeholder. */
+  mask<T>(data: T): T {
+    if (!this.byText.size) return data;
+    const needles = [...this.byText.keys()].sort((a, b) => b.length - a.length);
+    const re = new RegExp(
+      `(?<![\\p{L}\\p{N}_])(?:${needles.map(escapeRe).join('|')})(?![\\p{L}\\p{N}_]|[.,]\\p{N})`,
+      'gu',
+    );
+    const text = (s: string): string => {
+      let out = '';
+      let at = 0;
+      for (const m of s.matchAll(KEEP_RE)) {
+        out += s.slice(at, m.index).replace(re, (v) => this.byText.get(v) ?? v) + m[0];
+        at = m.index + m[0].length;
+      }
+      return out + s.slice(at).replace(re, (v) => this.byText.get(v) ?? v);
+    };
+    const walk = (v: unknown): unknown => {
+      if (typeof v === 'number') return this.byText.get(String(v)) ?? v;
+      if (typeof v === 'string') return this.byText.get(v) ?? text(v);
+      if (Array.isArray(v)) return v.map(walk);
+      if (typeof v === 'object' && v !== null)
+        return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+      return v;
+    };
+    return walk(data) as T;
+  }
+}
+
 export function createRuleContext(w: RuleWiring): RuleContext {
   const { pii } = w;
+  const note = (masked: unknown): void => {
+    if (!w.resolved) return;
+    if (typeof masked === 'string')
+      for (const f of findPlaceholders(masked)) w.resolved.note(f.placeholder, pii.resolve(f.placeholder).data);
+    else if (Array.isArray(masked)) masked.forEach(note);
+    else if (typeof masked === 'object' && masked !== null) Object.values(masked).forEach(note);
+  };
   const resolve = <T>(masked: T): T => {
     try {
-      return pii.resolve(masked).data;
+      const clear = pii.resolve(masked).data;
+      note(masked);
+      return clear;
     } catch (e) {
       if (e instanceof PlaceholderError) throw new ProposalRejected(e.message);
       throw e;

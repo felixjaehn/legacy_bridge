@@ -7,7 +7,8 @@
     "title": "Payroll app",
     "description": "Payroll master changes over MCP: find employees in a COBOL copybook payroll master, propose a change of bank details (checked by a SOAP verification of payee) or salary changes for several employees, and append them to the fixed-length batch-input file after a different person approved. Names, IBANs and salaries reach the agent only as placeholders.",
     "profile": "read-write",
-    "system": "payroll-app"
+    "system": "payroll-app",
+    "approvalUrl": "http://localhost:4748"
   },
   "targets": {
     "payroll": {
@@ -45,6 +46,7 @@
         },
         {
           "name": "costCenter",
+          "sensitivity": "internal",
           "type": "string",
           "min": 1,
           "max": 10,
@@ -53,6 +55,7 @@
         },
         {
           "name": "includeLeavers",
+          "sensitivity": "internal",
           "type": "boolean",
           "optional": true,
           "description": "Also list employees who left (status X); default false"
@@ -104,11 +107,13 @@
         },
         {
           "name": "effectiveDate",
+          "sensitivity": "internal",
           "type": "date",
           "description": "First payday the new account is used for, YYYY-MM-DD"
         },
         {
           "name": "reasonCode",
+          "sensitivity": "internal",
           "type": "enum",
           "enum": ["ACCT", "CORR"],
           "default": "ACCT",
@@ -176,9 +181,15 @@
             ]
           }
         },
-        { "name": "effectiveDate", "type": "date", "description": "First month of the new salary, YYYY-MM-DD" },
+        {
+          "name": "effectiveDate",
+          "type": "date",
+          "description": "First month of the new salary, YYYY-MM-DD",
+          "sensitivity": "internal"
+        },
         {
           "name": "reasonCode",
+          "sensitivity": "internal",
           "type": "enum",
           "enum": ["PROM", "ANRV", "CORR"],
           "description": "PROM promotion, ANRV annual review, CORR correction"

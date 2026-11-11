@@ -36,7 +36,7 @@ import {
   toolOk,
 } from './results.ts';
 import type { Check } from './results.ts';
-import { createRuleContext, type RuleContext, type Rules, type StepResults } from './rules.ts';
+import { ResolvedValues, createRuleContext, type RuleContext, type Rules, type StepResults } from './rules.ts';
 import {
   appSystem,
   type AppSpec,
@@ -165,7 +165,7 @@ function validateWiring(o: AppServerOptions): void {
           problems.push(`target "${id}" exposes the write "${name}", but the app has the read-only profile`);
       }
   }
-  const op = (where: string, target: string, name: string, want: 'read' | 'write' | 'any') => {
+  const op = (where: string, target: string, name: string, want: 'read' | 'write' | 'operation') => {
     const t = o.targets[target];
     if (!t) return;
     const found = t.ir.operations.find((x) => x.toolName === name);
@@ -176,8 +176,12 @@ function validateWiring(o: AppServerOptions): void {
     const isRead = effectiveClassification(found) === 'read';
     if (want === 'read' && !isRead) problems.push(`${where} reads with "${name}", which is a write operation`);
     if (want === 'write' && isRead) problems.push(`${where} writes with "${name}", which is a read operation`);
-    if (want === 'any' && readOnly && !isRead)
-      problems.push(`${where} serves the write "${name}", but the app has the read-only profile`);
+    if (want === 'operation' && !isRead)
+      problems.push(
+        readOnly
+          ? `${where} serves the write "${name}", but the app has the read-only profile`
+          : `${where} serves the write "${name}", but an operation tool can only read (it has no way to finish an approved write); declare a propose tool and an apply tool for "${name}" instead`,
+      );
   };
   const steps = (where: string, list: readonly Step[] | undefined) =>
     (list ?? []).forEach((s, i) => {
@@ -186,7 +190,7 @@ function validateWiring(o: AppServerOptions): void {
   for (const t of spec.tools) {
     const where = `tool "${t.name}"`;
     if (t.kind === 'operation') {
-      op(where, t.target, t.operation, 'any');
+      op(where, t.target, t.operation, 'operation');
       steps(where, t.after);
     }
     if (t.kind === 'query') steps(where, t.steps);
@@ -318,15 +322,26 @@ export function createAppServerFactory(o: AppServerOptions): (identity: Identity
     const run = (id: string, call: Omit<OperationCall, 'principal' | 'pii'>): Promise<GateResult> =>
       runners[id]!({ ...call, principal, pii });
 
-    const ruleContext = (client: string): RuleContext =>
+    const ruleContext = (client: string, resolved: ResolvedValues): RuleContext =>
       createRuleContext({
-        run: (id, name, params) => run(id, { op: opOf(id, name), client, params }),
+        run: async (id, name, params) => {
+          const op = opOf(id, name);
+          // Rules only read: a write goes through a propose tool (approval) and an apply tool, never through a rule.
+          if (effectiveClassification(op) !== 'read')
+            return {
+              status: 'error',
+              correlationId: '',
+              message: `${name} is a write operation, and rules can only read. Not executed. Declare a propose tool with "action.operation": "${name}" and an apply tool in app.json instead.`,
+            };
+          return run(id, { op, client, params });
+        },
         today,
         settings,
         client,
         system: (id) => target(id).ir.system.id,
         maxItems,
         pii,
+        resolved,
       });
 
     /** Runs an app step through the Gatekeeper as a local read of the app system, so Cedar permits and records it. */
@@ -452,14 +467,14 @@ export function createAppServerFactory(o: AppServerOptions): (identity: Identity
       if (t.kind === 'query') return { readOnlyHint: true, openWorldHint: true };
       if (t.kind === 'propose') return { readOnlyHint: false, destructiveHint: false, openWorldHint: true };
       if (t.kind === 'apply') return { readOnlyHint: false, destructiveHint: true, openWorldHint: true };
-      const isRead = effectiveClassification(opOf(t.target, t.operation)) === 'read';
-      return { readOnlyHint: isRead, destructiveHint: !isRead, openWorldHint: true };
+      // validateWiring allows reads only in operation tools.
+      return { readOnlyHint: true, openWorldHint: true };
     };
 
     const register = (
       t: ToolSpec,
       inputSchema: z.ZodObject,
-      handler: (args: Record<string, unknown>, ctx: ServerContext) => Promise<CallToolResult>,
+      handler: (args: Record<string, unknown>, ctx: ServerContext, resolved: ResolvedValues) => Promise<CallToolResult>,
     ) =>
       server.registerTool(
         t.name,
@@ -467,7 +482,16 @@ export function createAppServerFactory(o: AppServerOptions): (identity: Identity
         async (args: Record<string, unknown>, ctx: ServerContext) => {
           const problem = await ready();
           if (problem) return fail(problem);
-          return handler(args, ctx);
+          // Clear values the rules resolved from placeholders are masked again in the whole answer.
+          const resolved = new ResolvedValues();
+          const r = await handler(args, ctx, resolved);
+          return resolved.size
+            ? {
+                ...r,
+                content: resolved.mask(r.content),
+                ...(r.structuredContent ? { structuredContent: resolved.mask(r.structuredContent) } : {}),
+              }
+            : r;
         },
       );
 
@@ -475,7 +499,7 @@ export function createAppServerFactory(o: AppServerOptions): (identity: Identity
     // operation: one IR operation under a new name and input
     // -------------------------------------------------------------------------------------------------------------
     const operationTool = (t: OperationToolSpec) =>
-      register(t, fieldsToZod(t.input, settings), async (args, ctx) => {
+      register(t, fieldsToZod(t.input, settings), async (args, ctx, resolved) => {
         const client = clientOf(server, ctx).info;
         const { intent, input } = split(args);
         const s = state(input);
@@ -486,18 +510,8 @@ export function createAppServerFactory(o: AppServerOptions): (identity: Identity
           ...(intent ? { intent } : {}),
           params: isRecord(params) ? params : {},
         });
-        if (r.status === 'pending')
-          return say(
-            [
-              'Not executed yet: a different person must approve this change.',
-              `Approval screen: ${r.approvalUrl}`,
-              `approval id: ${r.approvalId}`,
-              `When it is approved, call ${t.name} again. Do not approve it yourself.`,
-            ].join('\n'),
-            { status: 'pending', approvalId: r.approvalId, approvalUrl: r.approvalUrl },
-          );
         if (r.status !== 'ok') return fail(gateProblem(r));
-        const rctx = ruleContext(client);
+        const rctx = ruleContext(client, resolved);
         s.steps.result = r.data;
         try {
           await runSteps(t.after ?? [], s, rctx);
@@ -517,10 +531,10 @@ export function createAppServerFactory(o: AppServerOptions): (identity: Identity
     // query: read-only steps recorded as a local read, answer from the Gatekeeper's result
     // -------------------------------------------------------------------------------------------------------------
     const queryTool = (t: QueryToolSpec) =>
-      register(t, fieldsToZod(t.input, settings), async (args, ctx) => {
+      register(t, fieldsToZod(t.input, settings), async (args, ctx, resolved) => {
         const client = clientOf(server, ctx).info;
         const { intent, input } = split(args);
-        const rctx = ruleContext(client);
+        const rctx = ruleContext(client, resolved);
         const s = state(input);
         const { result } = await local(ctx, t.name, input, fieldSensitivity(t.input), intent, async () => {
           await runSteps(t.steps, s, rctx);
@@ -540,10 +554,10 @@ export function createAppServerFactory(o: AppServerOptions): (identity: Identity
     // propose: steps, then the approval request (or an auto-approved write) for the action
     // -------------------------------------------------------------------------------------------------------------
     const proposeTool = (t: ProposeToolSpec) =>
-      register(t, fieldsToZod(t.input, settings), async (args, ctx) => {
+      register(t, fieldsToZod(t.input, settings), async (args, ctx, resolved) => {
         const client = clientOf(server, ctx).info;
         const { intent, input } = split(args);
-        const rctx = ruleContext(client);
+        const rctx = ruleContext(client, resolved);
         const a = t.action;
         const texts = a.texts ?? {};
         const s = state(input);

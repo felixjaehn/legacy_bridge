@@ -2,15 +2,7 @@
  * Pure checks for the Procurement app proposals. A failed hard check rejects the proposal before a human is asked;
  * traffic-light checks are shown to the approver.
  */
-import { ProposalRejected, type Check } from '@legacy-bridge/runtime';
-
-export function isIsoDate(s: string): boolean {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (!m) return false;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
-}
+import { ProposalRejected, isIsoDate, signedPercent, type Check } from '@legacy-bridge/runtime';
 
 export function checkValidFrom(validFrom: string, today: string): void {
   if (!isIsoDate(validFrom))
@@ -30,8 +22,6 @@ export interface Deviation {
   check: Check;
 }
 
-const pct = (r: number) => `${r >= 0 ? '+' : ''}${(r * 100).toFixed(1)} %`;
-
 /** Deviation per unit: `price / priceUnit` is compared, so "13.10 per 100" and "0.131 per 1" are equal. */
 export function deviation(
   current: { price: number; priceUnit: number; currency: string; quantityUnit: string },
@@ -42,7 +32,7 @@ export function deviation(
   const next = proposed.price / (proposed.priceUnit || 1);
   const ratio = cur > 0 ? (next - cur) / cur : Number.POSITIVE_INFINITY;
   const above = !(Math.abs(ratio) <= threshold + 1e-9);
-  const base = `${pct(ratio)} compared with the current price of ${current.price} ${current.currency} per ${current.priceUnit} ${current.quantityUnit}`;
+  const base = `${signedPercent(ratio)} compared with the current price of ${current.price} ${current.currency} per ${current.priceUnit} ${current.quantityUnit}`;
   return {
     current: cur,
     proposed: next,

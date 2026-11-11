@@ -73,7 +73,8 @@ traffic-light `check` (green, amber, red) with its condition. Everything that is
 - Which fields are personal or secret (bank details, names, addresses, ids) and which data subjects they belong to.
 - Which targets register their known personal values before any tool runs (`knownValues`).
 - Who may see clear values (`readSensitive`, `revealSensitive` permits); everyone else sees placeholders. Declare
-  the `sensitivity` of input fields that may carry personal data.
+  the `sensitivity` of every input field: a field without one counts as `personal` and is recorded only as a
+  fingerprint, so mark business identifiers that auditors must read as `internal` or `public`.
 - Check the result with `bridge data map`.
 
 ## 8. Profile

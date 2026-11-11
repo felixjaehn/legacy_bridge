@@ -92,7 +92,15 @@ export function decideApproval(
     const threshold = summary?.comparison?.threshold;
     if (summary && threshold !== undefined && !a.requiresSecondApproval && Object.keys(corrections).length) {
       // A correction must not sneak a change past the four-eyes threshold that the app computed.
+      const c = summary.comparison!;
       const d = comparisonOf(summary, { ...(a.approvedParams ?? a.params), ...corrections });
+      // Without a reference value the deviation cannot be computed, so a single approver cannot change the compared
+      // values at all (fail-closed); other fields stay correctable.
+      if (!d && (Object.hasOwn(corrections, c.field) || (c.per !== undefined && Object.hasOwn(corrections, c.per))))
+        return fail(
+          400,
+          `This request has no reference value, so a correction of ${c.field} cannot be checked against the ${(threshold * 100).toFixed(0)} % threshold that needs two approvers. Reject the request and ask for a new one with the right value.`,
+        );
       if (d?.aboveThreshold)
         return fail(
           400,

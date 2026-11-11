@@ -9,7 +9,14 @@
  * Audit log) and name personal values only by placeholder. Where a verdict would tell the agent something about a
  * value it only sees as a placeholder (an absolute salary), the rule withholds it from the agent's view.
  */
-import { ProposalRejected, defineRules, listItems, type Check, type RuleContext } from '@legacy-bridge/runtime';
+import {
+  ProposalRejected,
+  defineRules,
+  listItems,
+  signedPercent,
+  type Check,
+  type RuleContext,
+} from '@legacy-bridge/runtime';
 import * as z from 'zod/v4';
 import {
   MAX_SALARY_CENTS,
@@ -23,7 +30,6 @@ import {
   isoToYmd,
   normaliseIban,
   payeeVerdict,
-  pct,
   recentChange,
   toCents,
   ymdToIso,
@@ -425,7 +431,7 @@ export default defineRules({
         id: `salary-${i + 1}`,
         label: `Change ${i + 1}`,
         status: above || unchanged ? 'amber' : 'green',
-        reason: `employee ${idPh}: ${s(l.e.masked.monthlySalary)} -> ${newPh} (${pct(ratio)}); ${verdict}`,
+        reason: `employee ${idPh}: ${s(l.e.masked.monthlySalary)} -> ${newPh} (${signedPercent(ratio)}); ${verdict}`,
       };
       checks.push(check);
       if (l.byPercent) agentChecks.push(check);
@@ -436,7 +442,7 @@ export default defineRules({
       const who = `employee ${idPh} ${s(l.e.masked.employeeName.firstName)} ${s(l.e.masked.employeeName.lastName)}`;
       agentLines.push(
         l.byPercent
-          ? `Change ${i + 1}: ${who} -> ${newPh} (${pct(ratio)}); ${above ? `above the ${limit} limit` : `within the ${limit} limit`}`
+          ? `Change ${i + 1}: ${who} -> ${newPh} (${signedPercent(ratio)}); ${above ? `above the ${limit} limit` : `within the ${limit} limit`}`
           : `Change ${i + 1}: ${who} -> the amount you gave; the limit check is shown to the approver only`,
       );
       agentChanges.push({
@@ -456,7 +462,7 @@ export default defineRules({
         position: [...position(l.e), { label: 'Pay grade', value: s(l.e.masked.payGrade) }],
         oldValue: `${s(l.e.masked.monthlySalary)} ${currencyPh} per month`,
         newValue: `${newPh} ${currencyPh} per month`,
-        change: pct(ratio),
+        change: signedPercent(ratio),
         status: above || unchanged ? 'amber' : 'green',
       });
     });

@@ -35,6 +35,11 @@
           "type": "string",
           "enum": ["read-write", "read-only"]
         },
+        "approvalUrl": {
+          "description": "Base URL of the approval screen of this app (BRIDGE_APPROVAL_URL overrides it; default http://localhost:4747)",
+          "type": "string",
+          "format": "uri"
+        },
         "system": {
           "description": "Cedar and audit system of the app's own tools (default: the app id)",
           "type": "string",

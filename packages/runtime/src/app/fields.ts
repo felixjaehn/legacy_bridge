@@ -82,19 +82,26 @@ export function fieldsToZod(
   return z.object(shape);
 }
 
-/** Sensitivity per top-level input field (strictest of the field and anything nested in it). */
+/**
+ * Sensitivity per top-level input field, as the local Gatekeeper step records it. A field without a declared
+ * `sensitivity` counts as `personal` (unconfirmed means at least personal, security rule 11), so its value is
+ * stored only as a fingerprint unless it holds placeholders only. A declared sensitivity covers what is nested in
+ * the field, unless a nested field declares a stricter one; an undeclared container takes the strictest of its
+ * nested fields (each of them `personal` when undeclared).
+ */
 export function fieldSensitivity(fields: readonly FieldSpec[]): Record<string, FieldSensitivity> {
   const order: FieldSensitivity[] = ['public', 'internal', 'personal', 'secret'];
-  const strictest = (t: TypeSpec): FieldSensitivity | undefined => {
-    const all = [t.sensitivity, t.items && strictest(t.items), ...(t.fields ?? []).map(strictest)].filter(
-      (x): x is FieldSensitivity => x !== undefined,
-    );
-    return all.length ? all.reduce((a, b) => (order.indexOf(b) > order.indexOf(a) ? b : a)) : undefined;
+  const max = (all: FieldSensitivity[]) => all.reduce((a, b) => (order.indexOf(b) > order.indexOf(a) ? b : a));
+  /** Only what is declared inside a field (for a field that declares its own sensitivity). */
+  const declared = (t: TypeSpec): FieldSensitivity[] => [
+    ...(t.sensitivity ? [t.sensitivity] : []),
+    ...(t.items ? declared(t.items) : []),
+    ...(t.fields ?? []).flatMap(declared),
+  ];
+  const strictest = (t: TypeSpec): FieldSensitivity => {
+    if (t.sensitivity) return max(declared(t));
+    const nested = [...(t.items ? [t.items] : []), ...(t.fields ?? [])];
+    return nested.length ? max(nested.map(strictest)) : 'personal';
   };
-  const out: Record<string, FieldSensitivity> = {};
-  for (const f of fields) {
-    const s = strictest(f);
-    if (s) out[f.name] = s;
-  }
-  return out;
+  return Object.fromEntries(fields.map((f) => [f.name, strictest(f)]));
 }

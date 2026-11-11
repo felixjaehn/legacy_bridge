@@ -16,6 +16,7 @@ import {
   main,
   newApp,
   renderIndex,
+  renderMain,
   renderStarterFiles,
   renderTemplateFiles,
   scaffoldApp,
@@ -37,6 +38,7 @@ const ALL_FILES = [
   'package.json',
   'policies/parcel-desk.cedar',
   'src/index.ts',
+  'src/main.ts',
   'src/rules.ts',
   'test/app.test.ts',
   'test/package.test.ts',
@@ -55,6 +57,7 @@ describe('bridge new app', () => {
         'package.json',
         'policies/ledger-app.cedar',
         'src/index.ts',
+        'src/main.ts',
         'src/rules.ts',
         'test/app.test.ts',
         'test/package.test.ts',
@@ -62,6 +65,10 @@ describe('bridge new app', () => {
     );
     const pkg = JSON.parse(read(dir, 'package.json')) as Record<string, unknown>;
     expect(pkg.name).toBe('@legacy-bridge/ledger-app');
+    // A fresh app starts over stdio without any code beyond app.json and src/rules.ts.
+    expect(pkg.scripts).toEqual({ start: 'tsx src/main.ts' });
+    expect(read(dir, 'src/main.ts')).toBe(renderMain());
+    expect(renderMain()).toMatch(/serveStdio\(\(\) => factory\(\{ principal: \{ id: principal, groups \} \}\)\)/);
     expect(pkg.dependencies).toMatchObject({
       '@legacy-bridge/runtime': 'workspace:*',
       '@legacy-bridge/adapters': 'workspace:*',

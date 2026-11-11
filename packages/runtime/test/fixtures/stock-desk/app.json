@@ -48,9 +48,15 @@
       "title": "Propose a new price",
       "description": "Checks a new price for one stock item and opens an approval request for a different person. A change above {$settings.maxChange} needs two approvers. It never writes by itself.",
       "input": [
-        { "name": "sku", "type": "string", "pattern": "^[A-Z]{2}-\\d{3}$", "description": "Stock item, e.g. AB-100" },
-        { "name": "newPrice", "type": "number", "min": 0.01, "max": 100000 },
-        { "name": "reason", "type": "enum", "enum": ["COST", "PROMO"], "default": "COST" }
+        {
+          "name": "sku",
+          "type": "string",
+          "pattern": "^[A-Z]{2}-\\d{3}$",
+          "description": "Stock item, e.g. AB-100",
+          "sensitivity": "internal"
+        },
+        { "name": "newPrice", "type": "number", "min": 0.01, "max": 100000, "sensitivity": "internal" },
+        { "name": "reason", "type": "enum", "enum": ["COST", "PROMO"], "default": "COST", "sensitivity": "internal" }
       ],
       "steps": [
         {
@@ -108,7 +114,7 @@
       "name": "stock_desk_read_item",
       "title": "Read one stock item",
       "description": "One stock item by SKU, refused for discontinued items. Read only.",
-      "input": [{ "name": "sku", "type": "string", "pattern": "^[A-Z]{2}-\\d{3}$" }],
+      "input": [{ "name": "sku", "type": "string", "pattern": "^[A-Z]{2}-\\d{3}$", "sensitivity": "internal" }],
       "target": "stock",
       "operation": "stock_get_item",
       "params": { "sku": "$input.sku" },

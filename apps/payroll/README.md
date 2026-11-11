@@ -80,7 +80,8 @@ server code. `app.json` declares the two targets, the Cedar policy file, the set
 tools with their inputs, sensitivities, approval action (`requireValidDryRun`, evidence kinds
 `payroll-bank-change` and `payroll-salary-changes`) and texts. `src/rules.ts` holds the computations (employee
 search, verification of payee, account-holder and recent-change checks, salary limits and what the agent may be
-told); `src/checks.ts` the pure helpers. `src/index.ts` and `test/package.test.ts` are rendered by the template:
+told); `src/checks.ts` the pure helpers. `src/index.ts`, `src/main.ts` (stdio entry point, approval screen
+from `app.approvalUrl`, default http://localhost:4748) and `test/package.test.ts` are rendered by the template:
 
 ```sh
 node --import tsx packages/cli/src/bin.ts new app --check payroll    # exit 0 when they match app.json
