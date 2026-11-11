@@ -17,7 +17,7 @@ import { serve } from '@hono/node-server';
 // Registers the OData, SOAP, RFC and copybook adapters for the console's hosted endpoints (as `bridge web` does).
 import '@legacy-bridge/adapters';
 import * as payroll from '@legacy-bridge/payroll';
-import * as procurement from '@legacy-bridge/procurement';
+import * as procurement from '@legacy-bridge/procurement/demo';
 import { SERVICE_PATH as SAP_SERVICE_PATH } from '@legacy-bridge/sap-mock';
 import { SERVICE_PATH as PAYEE_SERVICE_PATH } from '@legacy-bridge/payee-check';
 import { BridgeEnvironment, HostRegistry } from '@legacy-bridge/runtime';

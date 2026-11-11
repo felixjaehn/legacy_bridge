@@ -224,7 +224,8 @@ The other rules in the two files list which group may read which system and requ
 
 ### Thresholds
 
-Limits that decide between one and two approvers are in each app's `bridge.config.json`, not in the code:
+Limits that decide between one and two approvers are settings, not code: `settings` in `apps/procurement/app.json`
+and the payroll app's configuration:
 
 | App         | Setting                 | Value | Meaning                                                               |
 | ----------- | ----------------------- | ----- | --------------------------------------------------------------------- |

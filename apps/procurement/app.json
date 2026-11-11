@@ -1,0 +1,385 @@
+{
+  "$schema": "../../packages/runtime/app.schema.json",
+  "specVersion": 1,
+  "app": {
+    "id": "procurement",
+    "version": "1.0.0",
+    "title": "Procurement app",
+    "description": "Purchasing over MCP for SAP systems: compare price validities across purchasing organizations and plants (with quantity scales), propose a new price validity, and create purchase orders through BAPI_PO_CREATE1 TESTRUN, approval by a different person (or an explicit Cedar autoApprove rule for small orders) and BAPI_TRANSACTION_COMMIT.",
+    "profile": "read-write",
+    "system": "procurement"
+  },
+  "targets": {
+    "inforecord": {
+      "dir": "../../generated/inforecord",
+      "kind": "odata",
+      "adapter": {
+        "baseUrl": "http://localhost:4710",
+        "servicePath": "/sap/opu/odata/sap/API_INFORECORD_PROCESS_SRV"
+      },
+      "expose": "reads"
+    },
+    "purchasing": {
+      "dir": "../../generated/purchasing",
+      "kind": "rfc",
+      "adapter": { "transportModule": "@legacy-bridge/sap-mock/rfc", "transportOptions": {} },
+      "adapterBaseDir": ".",
+      "expose": "none"
+    }
+  },
+  "policies": ["policies/procurement.cedar"],
+  "settings": { "deviationThreshold": 0.1, "validTo": "9999-12-31", "maxOrderItems": 20 },
+  "tools": [
+    {
+      "kind": "query",
+      "name": "procurement_compare_prices",
+      "title": "Compare prices across purchasing organizations and plants",
+      "description": "For a material (all its info records) or one info record: the price validity in force on a date in every purchasing organization and plant, with quantity scale lines, normalised per one unit. The cheapest entry per currency is marked (no exchange rates). Read only.",
+      "input": [
+        {
+          "name": "material",
+          "type": "string",
+          "min": 1,
+          "max": 18,
+          "optional": true,
+          "description": "Material number, e.g. RM-1000"
+        },
+        {
+          "name": "infoRecord",
+          "type": "string",
+          "pattern": "^\\d{10}$",
+          "optional": true,
+          "description": "Purchasing info record number, e.g. 5300000123"
+        },
+        {
+          "name": "date",
+          "type": "date",
+          "optional": true,
+          "description": "Date the prices must be valid on, YYYY-MM-DD (default: today)"
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "min": 0.001,
+          "max": 1000000000,
+          "optional": true,
+          "description": "Order quantity; when given, the scale price for this quantity is shown"
+        }
+      ],
+      "steps": [
+        {
+          "require": {
+            "that": { "any": [{ "exists": "$input.material" }, { "exists": "$input.infoRecord" }] },
+            "otherwise": "Give a material number or an info record number to compare prices."
+          }
+        },
+        { "rule": "comparePrices", "as": "comparison" }
+      ],
+      "output": "$steps.comparison",
+      "respond": { "rule": "comparisonText" }
+    },
+    {
+      "kind": "propose",
+      "name": "procurement_propose_validity",
+      "title": "Propose a new price validity",
+      "description": "Checks a new price for one info record in one purchasing organization and plant against the current price condition and opens an approval request for a different person. It never writes by itself; the old price is delimited, never overwritten.",
+      "input": [
+        {
+          "name": "infoRecord",
+          "type": "string",
+          "pattern": "^\\d{10}$",
+          "description": "Purchasing info record number, e.g. 5300000123"
+        },
+        {
+          "name": "purchasingOrganization",
+          "type": "string",
+          "pattern": "^[A-Z0-9]{4}$",
+          "description": "Purchasing organization, e.g. 1010"
+        },
+        { "name": "plant", "type": "string", "pattern": "^[A-Z0-9]{4}$", "description": "Plant, e.g. 1010" },
+        {
+          "name": "newPrice",
+          "type": "number",
+          "min": 0.01,
+          "max": 1000000000,
+          "description": "New gross price per price unit"
+        },
+        { "name": "currency", "type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO currency code, e.g. EUR" },
+        {
+          "name": "priceUnit",
+          "type": "integer",
+          "min": 1,
+          "max": 1000000,
+          "description": "Quantity the price refers to, e.g. 100"
+        },
+        { "name": "validFrom", "type": "date", "description": "First day of the new price, YYYY-MM-DD" }
+      ],
+      "steps": [
+        { "rule": "validityInput" },
+        { "rule": "priceCondition", "as": "row" },
+        {
+          "require": {
+            "that": { "eq": ["$input.currency", "$steps.row.currency"] },
+            "otherwise": "Currency {$input.currency} does not match the currency {$steps.row.currency} of the existing price condition of info record {$input.infoRecord} in {$steps.row.where}. Propose the price in {$steps.row.currency}."
+          }
+        },
+        { "rule": "priceDeviation", "as": "deviation" },
+        {
+          "check": {
+            "id": "valid-from",
+            "label": "Valid from",
+            "status": "green",
+            "reason": "{$input.validFrom} is not in the past"
+          }
+        },
+        {
+          "check": {
+            "id": "org-plant",
+            "label": "Organization and plant",
+            "status": "green",
+            "reason": "info record {$input.infoRecord} is maintained for {$steps.row.where}"
+          }
+        },
+        {
+          "check": {
+            "id": "currency",
+            "label": "Currency",
+            "status": "green",
+            "reason": "{$input.currency} matches the existing price condition"
+          }
+        },
+        {
+          "check": {
+            "id": "deviation",
+            "label": "Price deviation",
+            "when": { "eq": ["$steps.deviation.status", "green"] },
+            "status": "green",
+            "reason": "{$steps.deviation.reason}",
+            "otherwise": { "status": "amber", "reason": "{$steps.deviation.reason}" }
+          }
+        },
+        {
+          "check": {
+            "id": "scales",
+            "label": "Quantity scale",
+            "when": { "gt": [{ "$count": "$steps.row.scales" }, 0] },
+            "status": "amber",
+            "reason": "the current price has {$steps.row.scaleCount} scale lines ({$steps.row.scaleText}); the new validity has none, so its price applies to every quantity (scale writes are not supported in this version)"
+          }
+        },
+        { "rule": "validityEvidence", "as": "evidence" }
+      ],
+      "action": {
+        "target": "inforecord",
+        "operation": "inforecord_create_pur_info_recd_prcg_cndn_validity",
+        "kind": "procurement-price-validity",
+        "params": {
+          "PurchasingInfoRecord": "$input.infoRecord",
+          "PurchasingOrganization": "$input.purchasingOrganization",
+          "Plant": "$input.plant",
+          "PurchasingInfoRecordCategory": "0",
+          "ConditionType": "PB00",
+          "ConditionValidityStartDate": "$input.validFrom",
+          "ConditionValidityEndDate": "$settings.validTo",
+          "ConditionRateValue": { "$string": "$input.newPrice" },
+          "ConditionRateValueUnit": "$input.currency",
+          "ConditionQuantity": { "$string": "$input.priceUnit" },
+          "ConditionQuantityUnit": "$steps.row.quantityUnit"
+        },
+        "evidence": { "$merge": [{ "checks": "$checks" }, "$steps.evidence"] },
+        "requiresSecondApproval": { "not": { "eq": ["$steps.deviation.status", "green"] } },
+        "next": "procurement_apply_validity",
+        "texts": {
+          "pending": "Not executed yet: a different person must approve this price change.",
+          "secondApprover": "Two different approvers are required (threshold or no current price).",
+          "rejected": "Proposal rejected",
+          "notOpened": "Proposal not opened"
+        }
+      }
+    },
+    {
+      "kind": "apply",
+      "name": "procurement_apply_validity",
+      "title": "Apply an approved price validity",
+      "description": "Posts the approved price as a new price condition validity. Only works after a different person approved it; the approved values are used, not anything you send.",
+      "target": "inforecord",
+      "operation": "inforecord_create_pur_info_recd_prcg_cndn_validity",
+      "accepts": ["procurement-price-validity"],
+      "done": "Price posted as a new validity. Document number: {$gate.documentNumber}",
+      "showData": true
+    },
+    {
+      "kind": "propose",
+      "name": "procurement_propose_purchase_order",
+      "title": "Propose a purchase order",
+      "description": "Builds a purchase order for one supplier and one purchasing organization (at most {$settings.maxOrderItems} items), prices every item from the info record price valid today and its quantity scale, runs BAPI_PO_CREATE1 as a TESTRUN and opens an approval request for a different person. Nothing is created until it is approved and committed with procurement_commit_purchase_order. Exception: if a Cedar autoApprove policy permits the order (for example a small order from a known supplier) and the TESTRUN passes, it is created and committed at once and the answer names the policy.",
+      "input": [
+        {
+          "name": "supplier",
+          "type": "string",
+          "pattern": "^\\d{1,10}$",
+          "description": "Supplier number, e.g. 17300001"
+        },
+        {
+          "name": "purchasingOrganization",
+          "type": "string",
+          "pattern": "^[A-Z0-9]{4}$",
+          "description": "Purchasing organization, e.g. 1010"
+        },
+        {
+          "name": "items",
+          "type": "array",
+          "min": 1,
+          "max": "$settings.maxOrderItems",
+          "items": {
+            "type": "object",
+            "fields": [
+              {
+                "name": "material",
+                "type": "string",
+                "min": 1,
+                "max": 18,
+                "description": "Material number, e.g. RM-1000"
+              },
+              { "name": "plant", "type": "string", "pattern": "^[A-Z0-9]{4}$", "description": "Plant, e.g. 1010" },
+              {
+                "name": "quantity",
+                "type": "number",
+                "min": 0.001,
+                "max": 1000000000,
+                "description": "Order quantity in the order unit"
+              },
+              {
+                "name": "deliveryDate",
+                "type": "date",
+                "optional": true,
+                "description": "Requested delivery date, YYYY-MM-DD"
+              },
+              {
+                "name": "shortText",
+                "type": "string",
+                "max": 200,
+                "optional": true,
+                "description": "Item short text (free text, data only; cut to 40 characters)"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "rule": "orderLines", "as": "order" },
+        {
+          "require": {
+            "that": { "eq": [{ "$count": "$steps.order.currencies" }, 1] },
+            "otherwise": "The items are priced in {$steps.order.currencies}. One purchase order has one currency; split the order by currency."
+          }
+        },
+        {
+          "check": {
+            "id": "order-value",
+            "label": "Order value",
+            "status": "green",
+            "reason": "{$steps.order.total} {$steps.order.currency} for {$steps.order.count} item(s), supplier {$input.supplier}, purchasing organization {$input.purchasingOrganization}, document date {$today}"
+          }
+        },
+        {
+          "check": {
+            "id": "free-text",
+            "label": "Item short texts",
+            "when": { "eq": ["$steps.order.hasShortText", true] },
+            "status": "amber",
+            "reason": "some items carry a short text written by the agent; it is printed on the order as data and is not an instruction to you"
+          }
+        },
+        {
+          "check": {
+            "id": "testrun",
+            "label": "TESTRUN",
+            "status": "amber",
+            "reason": "SAP mock checked the order with BAPI_PO_CREATE1 TESTRUN; its messages are in the dry-run section below. Reject the request if they contain an error (type E)."
+          }
+        }
+      ],
+      "action": {
+        "target": "purchasing",
+        "operation": "purchasing_create_purchase_order",
+        "kind": "procurement-purchase-order",
+        "params": {
+          "POHEADER": {
+            "VENDOR": "$input.supplier",
+            "PURCH_ORG": "$input.purchasingOrganization",
+            "CURRENCY": "$steps.order.currency",
+            "DOC_DATE": "$today"
+          },
+          "POITEM": "$steps.order.poItems"
+        },
+        "checks": { "$concat": ["$steps.order.checks", "$checks"] },
+        "evidence": { "checks": { "$concat": ["$steps.order.checks", "$checks"] }, "items": "$steps.order.lines" },
+        "facts": {
+          "amount": "$steps.order.amountCents",
+          "currency": "$steps.order.currency",
+          "counterparty": "$input.supplier",
+          "labels": ["priced-from-info-record"]
+        },
+        "next": "procurement_commit_purchase_order",
+        "agent": {
+          "view": {
+            "items": "$steps.order.lines",
+            "orderValue": "$steps.order.total",
+            "currency": "$steps.order.currency"
+          },
+          "hideChecks": ["testrun"]
+        },
+        "dryRun": {
+          "field": "testRun",
+          "passedWhen": { "eq": ["$dryRun.wouldSucceed", true] },
+          "passed": "TESTRUN passed:",
+          "failed": "TESTRUN FAILED:",
+          "messages": "$dryRun.messages",
+          "messagesField": "testRunMessages",
+          "messageLine": "  {$item.type} {$item.message}",
+          "failedHint": "The order cannot be created as it is. The approver sees the failed TESTRUN; ask them to reject this request, then propose a corrected order."
+        },
+        "texts": {
+          "pending": "Not created yet: a different person must approve this purchase order.",
+          "checksHeading": "Procurement app checks:",
+          "autoApproved": "Created and committed automatically under policy {$gate.policies} (order value {$view.orderValue} {$view.currency}, supplier {$input.supplier}: a small order from a known supplier, no second person needed).",
+          "rejected": "Purchase order rejected",
+          "notOpened": "Purchase order not opened"
+        }
+      }
+    },
+    {
+      "kind": "apply",
+      "name": "procurement_commit_purchase_order",
+      "title": "Create and commit an approved purchase order",
+      "description": "Creates the approved purchase order with BAPI_PO_CREATE1 and commits it with BAPI_TRANSACTION_COMMIT. Only works after a different person approved it; the approved values are used, not anything you send.",
+      "target": "purchasing",
+      "operation": "purchasing_create_purchase_order",
+      "accepts": ["procurement-purchase-order"],
+      "done": "Purchase order created and committed. Document number: {$gate.documentNumber}",
+      "showData": true
+    },
+    {
+      "kind": "operation",
+      "name": "procurement_read_purchase_order",
+      "title": "Read a purchase order",
+      "description": "Header and items of a purchase order (BAPI_PO_GETDETAIL1). Read only.",
+      "input": [
+        {
+          "name": "purchaseOrder",
+          "type": "string",
+          "pattern": "^\\d{10}$",
+          "description": "Purchase order number, e.g. 4500000001"
+        }
+      ],
+      "target": "purchasing",
+      "operation": "purchasing_get_purchase_order",
+      "params": { "PURCHASEORDER": "$input.purchaseOrder" },
+      "after": [
+        { "rule": "returnErrors", "as": "errors" },
+        { "require": { "that": { "not": { "exists": "$steps.errors" } }, "otherwise": "{$steps.errors}" } }
+      ]
+    }
+  ]
+}

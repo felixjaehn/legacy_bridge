@@ -2,24 +2,7 @@
  * Pure checks for the Procurement app proposals. A failed hard check rejects the proposal before a human is asked;
  * traffic-light checks are shown to the approver.
  */
-
-export type Light = 'green' | 'amber' | 'red';
-
-/** One line on the approval screen. `reason` is written by the Procurement app from target-system data, never by the agent. */
-export interface Check {
-  id: string;
-  label: string;
-  status: Light;
-  reason: string;
-}
-
-/** Thrown for proposals that must not reach a human at all. The message tells the agent what to fix. */
-export class ProposalRejected extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ProposalRejected';
-  }
-}
+import { ProposalRejected, type Check } from '@legacy-bridge/runtime';
 
 export function isIsoDate(s: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);

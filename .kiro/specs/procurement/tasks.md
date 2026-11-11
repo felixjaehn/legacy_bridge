@@ -19,3 +19,7 @@
 - [x] 7. Demo with SAP mock OData + RFC, configurable ports, example prompts; demo test on free ports
   - _Requirements: 6_
 - [x] 8. Docs: app README, threat model, skeleton, KIRO_LOG
+- [x] 9. Rebuild on the template: `app.json` (targets, settings, tools as steps, checks and actions) and
+      `src/rules.ts`; `src/server.ts`, `src/config.ts` and `bridge.config.json` removed; `src/index.ts` and
+      `test/package.test.ts` rendered by `bridge new app --update procurement`; the end-to-end tests unchanged
+  - _Requirements: 2–6_

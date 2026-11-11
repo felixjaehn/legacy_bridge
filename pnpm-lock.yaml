@@ -126,24 +126,9 @@ importers:
 
   apps/procurement:
     dependencies:
-      '@hono/node-server':
-        specifier: ^2.1.6
-        version: 2.1.6(hono@4.13.16)
-      '@legacy-bridge/adapter-odata':
+      '@legacy-bridge/adapters':
         specifier: workspace:*
-        version: link:../../packages/adapter-odata
-      '@legacy-bridge/adapter-rfc':
-        specifier: workspace:*
-        version: link:../../packages/adapter-rfc
-      '@legacy-bridge/audit-log':
-        specifier: workspace:*
-        version: link:../../packages/audit-log
-      '@legacy-bridge/gatekeeper':
-        specifier: workspace:*
-        version: link:../../packages/gatekeeper
-      '@legacy-bridge/ir':
-        specifier: workspace:*
-        version: link:../../packages/ir
+        version: link:../../packages/adapters
       '@legacy-bridge/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
@@ -156,9 +141,6 @@ importers:
       '@modelcontextprotocol/server':
         specifier: ^2.4.0
         version: 2.4.0
-      hono:
-        specifier: ^4.13.16
-        version: 4.13.16
       zod:
         specifier: ^4.6.7
         version: 4.6.7

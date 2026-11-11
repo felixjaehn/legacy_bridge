@@ -1,22 +1,17 @@
 /**
  * The Procurement app demo: SAP mock (OData service and RFC purchasing BAPIs on one database), the approval screen and the
  * Procurement MCP server (HTTP, audience-bound token), all on 127.0.0.1 and one state directory (BRIDGE_HOME,
- * default ./.bridge).
+ * default ./.bridge). Only the mock wiring and the console hints are app code; serving is the template's.
  *   pnpm demo:procurement        (or: pnpm --filter @legacy-bridge/procurement demo)
  * Ports: PROCUREMENT_SAP_PORT (4710), PROCUREMENT_WEB_PORT (4747), PROCUREMENT_MCP_PORT (4760); 0 = any free port.
  */
 import { mkdirSync } from 'node:fs';
-import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { serve } from '@hono/node-server';
-import { SERVICE_PATH, createSapMock } from '@legacy-bridge/sap-mock';
-import { createSapMockRfc } from '@legacy-bridge/sap-mock/rfc';
-import { BridgeEnvironment, TokenRegistry, createHttpFetch, bridgeHome } from '@legacy-bridge/runtime';
+import { BridgeEnvironment, bridgeHome, listen, startAppHttp } from '@legacy-bridge/runtime';
+import { SERVICE_PATH, createSapMock, createSapMockRfc } from '@legacy-bridge/sap-mock';
 import { createApprovalApp } from '@legacy-bridge/web';
-import { APP_SYSTEM, createProcurementApp } from './server.ts';
-
-export const MCP_AUDIENCE = `bridge:${APP_SYSTEM}`;
+import { createApp } from './index.ts';
 
 export interface DemoOptions {
   home?: string;
@@ -31,22 +26,11 @@ export interface Demo {
   sapUrl: string;
   webUrl: string;
   mcpUrl: string;
+  /** Token audience of the MCP endpoint (bridge:procurement). */
+  audience: string;
   /** Bearer token for alice (procurement-buyers). Shown once; only its hash is stored. */
   token: string;
   close(): Promise<void>;
-}
-
-async function listen(fetchImpl: (r: Request) => Response | Promise<Response>, port: number) {
-  const server = serve({ fetch: fetchImpl, port, hostname: '127.0.0.1' });
-  await new Promise<void>((ok, fail) => {
-    if (server.listening) ok();
-    server.once('listening', () => ok());
-    server.once('error', fail);
-  });
-  return {
-    port: (server.address() as AddressInfo).port,
-    close: () => new Promise<void>((ok) => server.close(() => ok())),
-  };
 }
 
 export async function startDemo(o: DemoOptions = {}): Promise<Demo> {
@@ -62,37 +46,33 @@ export async function startDemo(o: DemoOptions = {}): Promise<Demo> {
     ...(o.today ? { today: () => o.today!.replace(/-/g, '') } : {}),
   });
   const sap = await listen(sapMock.app.fetch, o.ports?.sap ?? 4710);
+  const sapUrl = `http://localhost:${sap.port}`;
 
   const webEnv = BridgeEnvironment.open({ home, policies: [], approvalBaseUrl: 'http://localhost' });
   const web = await listen(createApprovalApp({ env: webEnv, devLogin: true }).fetch, o.ports?.web ?? 4747);
   const webUrl = `http://localhost:${web.port}`;
 
-  const pg = createProcurementApp({
+  const app = await createApp({
     home,
-    baseUrl: `http://localhost:${sap.port}`,
     approvalBaseUrl: webUrl,
-    rfcTransport: rfc.transport,
+    adapters: { inforecord: { baseUrl: sapUrl }, purchasing: { transport: rfc.transport } },
     ...(o.today ? { today: () => o.today! } : {}),
   });
-  const tokens = new TokenRegistry(pg.env.paths.tokens);
-  const token = tokens.issue({
-    audience: MCP_AUDIENCE,
-    principal: 'alice',
-    groups: ['procurement-buyers'],
-    label: 'procurement demo',
+  const mcp = await startAppHttp({
+    app,
+    principals: [{ id: 'alice', groups: ['procurement-buyers'], label: 'procurement demo' }],
+    port: o.ports?.mcp ?? 4760,
   });
-  const mcpFetch = createHttpFetch({ factory: pg.factory, tokens, audience: MCP_AUDIENCE });
-  const mcp = await listen(mcpFetch, o.ports?.mcp ?? 4760);
 
   return {
     home,
-    sapUrl: `http://localhost:${sap.port}`,
+    sapUrl,
     webUrl,
-    mcpUrl: `http://localhost:${mcp.port}/mcp`,
-    token,
+    mcpUrl: mcp.url,
+    audience: mcp.audience,
+    token: mcp.tokens.alice!,
     close: async () => {
       await mcp.close();
-      await mcpFetch.close();
       await web.close();
       await sap.close();
       sapMock.db.close();
@@ -117,7 +97,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const d = await startDemo({ ports });
   console.error(`SAP mock        ${d.sapUrl}${SERVICE_PATH}  ·  retro UI ${d.sapUrl}/ui  ·  RFC in process`);
   console.error(`Approval screen  ${d.webUrl}/approvals  (sign in as bob or carol; audit as erin at /audit)`);
-  console.error(`💸 Procurement MCP  ${d.mcpUrl}  (audience ${MCP_AUDIENCE}, principal alice)`);
+  console.error(`💸 Procurement MCP  ${d.mcpUrl}  (audience ${d.audience}, principal alice)`);
   console.error(`   Bearer token for alice (shown once): ${d.token}`);
   console.error(`   State in ${d.home}. Stop with Ctrl+C.`);
   console.error('Try this in your MCP client:');

@@ -73,12 +73,14 @@ export function resolveReference(ref: string, scope: Scope): unknown {
 }
 
 /** Expression functions: an object with exactly one of these keys. */
-const FUNCTIONS = ['$literal', '$number', '$string', '$join', '$if', '$count'] as const;
+const FUNCTIONS = ['$literal', '$number', '$string', '$join', '$if', '$count', '$concat', '$merge'] as const;
 
 /**
  * Resolves a value expression: a `$` reference, a literal, an array or object of expressions (mapped), or one of the
  * functions `{ "$literal": x }`, `{ "$number": e }`, `{ "$string": e }`, `{ "$join": [e, ", "] }`,
- * `{ "$if": [condition, then, else] }`, `{ "$count": e }`.
+ * `{ "$if": [condition, then, else] }`, `{ "$count": e }`, `{ "$concat": [e, ...] }` (one list: lists are spread,
+ * missing values skipped) and `{ "$merge": [e, ...] }` (one object from the objects, later keys win, keys whose value
+ * is missing are left out).
  */
 export function resolveExpr(expr: unknown, scope: Scope): unknown {
   if (typeof expr === 'string') return isReference(expr) ? resolveReference(expr, scope) : expr;
@@ -108,6 +110,23 @@ export function resolveExpr(expr: unknown, scope: Scope): unknown {
       case '$count': {
         const v = resolveExpr(arg, scope);
         return Array.isArray(v) ? v.length : isRecord(v) ? Object.keys(v).length : 0;
+      }
+      case '$concat': {
+        const out: unknown[] = [];
+        for (const part of Array.isArray(arg) ? arg : [arg]) {
+          const v = resolveExpr(part, scope);
+          if (Array.isArray(v)) out.push(...v);
+          else if (v !== undefined && v !== null) out.push(v);
+        }
+        return out;
+      }
+      case '$merge': {
+        const out: Record<string, unknown> = {};
+        for (const part of Array.isArray(arg) ? arg : [arg]) {
+          const v = resolveExpr(part, scope);
+          if (isRecord(v)) for (const [k, x] of Object.entries(v)) if (x !== undefined) out[k] = x;
+        }
+        return out;
       }
     }
   }

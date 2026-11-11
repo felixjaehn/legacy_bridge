@@ -80,7 +80,10 @@ default.
 A value expression is a literal, a whole `$` reference (`$input.items[0].sku`, `$steps.prepared.params`,
 `$settings.limit`, `$today`, `$checks`), an array or object of expressions (mapped), or one function object:
 `{"$literal": x}`, `{"$number": e}` (0 when not a finite number), `{"$string": e}`, `{"$join": [e, sep]}`,
-`{"$if": [condition, then, else]}`, `{"$count": e}`. Only own properties are followed, so `constructor` or
+`{"$if": [condition, then, else]}`, `{"$count": e}`, `{"$concat": [e, ...]}` (one list; lists are spread, missing
+values skipped, e.g. a rule's checks followed by `$checks`) and `{"$merge": [e, ...]}` (one object; later keys win,
+keys whose value is missing are left out, e.g. `$checks` plus a rule's optional evidence parts). Only own properties
+are followed, so `constructor` or
 `__proto__` resolve to `undefined`.
 
 Conditions: `true`/`false`, `{eq|ne|lt|lte|gt|gte|in: [a, b]}`, `{exists: a}`, `{all: [...]}`, `{any: [...]}`,

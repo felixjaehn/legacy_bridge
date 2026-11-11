@@ -45,6 +45,21 @@ describe('references and expressions', () => {
     expect(resolveExpr({ $count: '$input.items' }, scope)).toBe(2);
   });
 
+  it('concatenates lists and merges objects, skipping what is missing', () => {
+    expect(resolveExpr({ $concat: ['$steps.item.tags', '$input.missing', 'c', ['$input.qty']] }, scope)).toEqual([
+      'a',
+      'b',
+      'c',
+      5,
+    ]);
+    expect(resolveExpr({ $concat: '$steps.item.tags' }, scope)).toEqual(['a', 'b']);
+    expect(
+      resolveExpr({ $merge: [{ sku: '$input.sku', gone: '$input.missing' }, '$steps.item', 'not an object'] }, scope),
+    ).toEqual({ sku: 'AB-100', price: 10, tags: ['a', 'b'] });
+    expect(resolveExpr({ $merge: [{ a: 1 }, { a: '$input.qty' }] }, scope)).toEqual({ a: 5 });
+    expect(Object.hasOwn(resolveExpr({ $merge: [{ gone: '$input.missing' }] }, scope) as object, 'gone')).toBe(false);
+  });
+
   it('interpolates {$ref} in texts', () => {
     expect(interpolate('{$input.sku} costs {$steps.item.price}; tags {$steps.item.tags}; {$nope}.', scope)).toBe(
       'AB-100 costs 10; tags a, b; .',

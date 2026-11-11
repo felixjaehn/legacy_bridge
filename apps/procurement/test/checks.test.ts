@@ -1,26 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  cheapestPerCurrency,
-  checkValidFrom,
-  deviation,
-  effectiveOn,
-  hasAtMostTwoDecimals,
-  loadConfig,
-  perUnit,
-  scalePrice,
-  scaleProblems,
-} from '../src/index.ts';
-
-describe('config', () => {
-  it('loads the two targets (OData info records, RFC purchasing) and the Procurement app policies', () => {
-    const { config, inforecord, purchasing, policies } = loadConfig();
-    expect(inforecord.ir.system.id).toBe('inforecord');
-    expect(purchasing.ir.system.id).toBe('purchasing');
-    expect(policies.join('\n')).toContain('procurement-buyers');
-    expect(config.deviationThreshold).toBeGreaterThan(0);
-  });
-});
+import { checkValidFrom, deviation, hasAtMostTwoDecimals } from '../src/checks.ts';
+import { cheapestPerCurrency, effectiveOn, perUnit, scalePrice, scaleProblems } from '../src/pricing.ts';
 
 describe('dates and deviation', () => {
   it('rejects past and invalid validFrom dates', () => {

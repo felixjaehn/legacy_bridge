@@ -19,16 +19,21 @@ agent ──procurement_commit_purchase_order──▶ runner (approvedParams) �
                                               → PO number in the outcome entry
 ```
 
-## Components (`apps/procurement/src/`)
+## Components (`apps/procurement/`)
 
-| File         | Purpose                                                                                                  |
-| ------------ | -------------------------------------------------------------------------------------------------------- |
-| `pricing.ts` | Pure: validity in force on a date, scale price for a quantity, per-unit price, cheapest per currency     |
-| `checks.ts`  | Pure: valid-from date, deviation per unit with traffic light, two-decimals check, `ProposalRejected`     |
-| `config.ts`  | Loads `bridge.config.json` (targets `generated/inforecord` and `generated/purchasing`), policies, limits |
-| `server.ts`  | `createProcurementServerFactory()` (tools) and `createProcurementApp()` (adapters, environment)          |
-| `demo.ts`    | `startDemo()` – SAP mock OData + RFC on one database, approval screen, MCP over HTTP                     |
-| `main.ts`    | stdio entry point for MCP clients                                                                        |
+The app is built on the template (`.kiro/specs/app-kit/design.md`): `app.json` declares it, `src/rules.ts` computes
+what the spec cannot say, and `createAppFromSpec` of `@legacy-bridge/runtime` serves it.
+
+| File                   | Purpose                                                                                                                                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app.json`             | Targets (`generated/inforecord` OData, reads exposed; `generated/purchasing` RFC, nothing exposed), policies, settings (`deviationThreshold`, `validTo`, `maxOrderItems`) and the six tools: inputs, require/check steps, approval parameters, four-eyes condition, texts |
+| `src/rules.ts`         | Named rules: price rows per org/plant (`ctx.read`), comparison text, deviation, approval-screen summary, priced order lines, BAPI RETURN errors; `settingsSchema`                                                                                                         |
+| `src/pricing.ts`       | Pure: validity in force on a date, scale price for a quantity, per-unit price, cheapest per currency                                                                                                                                                                      |
+| `src/checks.ts`        | Pure: valid-from date, deviation per unit with traffic light, two-decimals check                                                                                                                                                                                          |
+| `src/index.ts`         | Template-owned (`bridge new app --check procurement`): `createApp()` from `app.json` and the rules                                                                                                                                                                        |
+| `src/demo.ts`          | `startDemo()`: SAP mock OData + RFC on one database, approval screen, the app over MCP (`startAppHttp`)                                                                                                                                                                   |
+| `src/main.ts`          | stdio entry point for MCP clients                                                                                                                                                                                                                                         |
+| `test/package.test.ts` | Template-owned architecture test (`checkAppBoundary`)                                                                                                                                                                                                                     |
 
 ## Decisions
 
@@ -71,3 +76,9 @@ agent ──procurement_commit_purchase_order──▶ runner (approvedParams) �
 
 - Scale writes are not supported (see above); scales are read and used for prices only.
 - No order-value threshold for a second approver on purchase orders yet (no requirement for it).
+- Since the rebuild on the template (app version 1.0.0) the hand-written server is gone. Behaviour changes that come
+  from the template: the comparison text and structured result are built from the Gatekeeper's pseudonymised
+  result; every app tool waits for the known-values registration; the pending purchase-order result also carries
+  `requiresSecondApproval` (always `false`) plus `orderValue` and `currency`; approvals record the evidence kind
+  (`procurement-price-validity`, `procurement-purchase-order`) and `app: { id, version }`, and the apply tools refuse
+  approvals of another kind with a plain-English error.

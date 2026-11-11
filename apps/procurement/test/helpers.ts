@@ -3,33 +3,36 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { createSapMock } from '@legacy-bridge/sap-mock';
-import { createSapMockRfc } from '@legacy-bridge/sap-mock/rfc';
+import { createSapMock, createSapMockRfc } from '@legacy-bridge/sap-mock';
 import type { Identity } from '@legacy-bridge/runtime';
 import { createApprovalApp } from '@legacy-bridge/web';
-import { createProcurementApp } from '../src/index.ts';
+import { createApp } from '../src/index.ts';
 
 export const TODAY = '2026-11-06';
 export const BASE = 'http://localhost:4747';
 export const alice: Identity = { principal: { id: 'alice', groups: ['procurement-buyers'] } };
 
 /** In-memory SAP mock: OData service and RFC BAPIs on one database, fixed "today". */
-export function setup() {
+export async function setup() {
   const home = mkdtempSync(join(tmpdir(), 'procurement-'));
   const sapMock = createSapMock({ dbFile: ':memory:', today: TODAY });
   const rfc = createSapMockRfc({ db: sapMock.db, today: () => TODAY.replace(/-/g, '') });
-  const pg = createProcurementApp({
+  const pg = await createApp({
     home,
     approvalBaseUrl: BASE,
-    fetch: ((u: RequestInfo | URL, i?: RequestInit) => sapMock.app.fetch(new Request(u, i))) as typeof fetch,
-    rfcTransport: rfc.transport,
+    adapters: {
+      inforecord: {
+        fetch: ((u: RequestInfo | URL, i?: RequestInit) => sapMock.app.fetch(new Request(u, i))) as typeof fetch,
+      },
+      purchasing: { transport: rfc.transport },
+    },
     today: () => TODAY,
   });
   const web = createApprovalApp({ env: pg.env, devLogin: true });
   return { home, sapMock, rfc, pg, web };
 }
 
-export type Setup = ReturnType<typeof setup>;
+export type Setup = Awaited<ReturnType<typeof setup>>;
 
 export async function connect(s: Setup, closers: Array<() => Promise<void>>, identity: Identity = alice) {
   const handler = createMcpHandler(() => s.pg.factory(identity));

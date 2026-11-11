@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { SERVICE_PATH } from '@legacy-bridge/sap-mock';
 import { afterEach, describe, expect, it } from 'vitest';
-import { startDemo, type Demo } from '../src/index.ts';
+import { startDemo, type Demo } from '../src/demo.ts';
 import { ORDER, TODAY, structured, text } from './helpers.ts';
 
 let demo: Demo | undefined;

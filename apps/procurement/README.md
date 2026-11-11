@@ -96,11 +96,36 @@ The order value and supplier come from the app, priced from the info records in 
 must pass, and the audit log names the policy in the intent entry. Price validities are never auto-approved. Delete
 the policy to send every purchase order to a person again; change the amount or supplier list to tune it.
 
+## How it is built
+
+The app is a spec plus rules on the Legacy Bridge template; there is no hand-written MCP server:
+
+- `app.json` declares the two targets, the policy file, the settings and all six tools: their inputs, the hard
+  checks the spec can express (a material or an info record, the currency of the existing condition, one currency per
+  order), the traffic lights for the approver, the approval parameters, the four-eyes condition, the TESTRUN handling
+  and every text the agent sees. The generated `inforecord` reads are exposed as they are (`"expose": "reads"`), the
+  RFC target exposes nothing.
+- `src/rules.ts` holds the named rules the tools call: price rows per purchasing organization and plant (read through
+  `ctx.read`, so every read is gated and audited), the comparison text, the deviation per unit, the approval
+  screen's summary, the priced order lines and the BAPI RETURN errors. `src/pricing.ts` and `src/checks.ts` are pure
+  helpers with property-based tests.
+- `src/index.ts` and `test/package.test.ts` belong to the template. `pnpm bridge new app --check procurement` proves
+  they match app.json; `pnpm bridge new app --update procurement` re-renders them.
+- `src/demo.ts` wires the SAP mock and the approval screen to the app; `src/main.ts` serves it over stdio.
+
 ## Configuration
 
-`bridge.config.json`: targets (`generated/inforecord` with OData base URL and service path, `generated/purchasing`
-with the RFC transport module), policy files, `deviationThreshold`, `validTo` for new validities and
-`maxOrderItems`. Secrets are referenced by environment variable name only.
+`settings` in `app.json` (validated by `settingsSchema` in `src/rules.ts` before the server starts):
+
+| Setting              | Value        | Meaning                                                                   |
+| -------------------- | ------------ | ------------------------------------------------------------------------- |
+| `deviationThreshold` | `0.1`        | A new price more than 10 % per unit from the current one needs two people |
+| `validTo`            | `9999-12-31` | Validity end of new price conditions                                      |
+| `maxOrderItems`      | `20`         | Most items in one purchase order (input bound and tool description)       |
+
+To change the four-eyes threshold, edit `deviationThreshold` (for example `0.05`) and restart; no code changes. The
+targets in `app.json` hold the OData base URL and service path of `generated/inforecord` and the RFC transport module
+of `generated/purchasing`. Secrets are referenced by environment variable name only.
 
 ## Limits
 
@@ -114,7 +139,8 @@ with the RFC transport module), policy files, `deviationThreshold`, `validTo` fo
 
 ## Tests
 
-`pnpm vitest run apps/procurement`: pure pricing and checks with PBTs (scale selection, monotonicity, per-unit
+`pnpm vitest run apps/procurement`: the app spec, its settings and policies (`test/app.test.ts`), the template's
+architecture test (`test/package.test.ts`), pure pricing and checks with PBTs (scale selection, monotonicity, per-unit
 invariance), end to end through an MCP client with in-process SAP mock and approval screen (compare, validity,
 second approver, rejections, purchase order commit only after approval, TESTRUN error, injected short text), and the
 demo over real HTTP on free ports.
