@@ -1,7 +1,17 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TOKENS, all, checkHtml, contrastRatio, parseHtml, textContent } from '@legacy-bridge/ui-kit';
+import {
+  FONT_SIZE_NAMES,
+  TOKENS,
+  UI_CSS,
+  WEIGHT,
+  all,
+  checkHtml,
+  contrastRatio,
+  parseHtml,
+  textContent,
+} from '@legacy-bridge/ui-kit';
 import { describe, expect, it } from 'vitest';
 import { designSystemQuery } from '../src/server/design-system.tsx';
 import { BASE, login, recordingTarget, requestApproval, setup } from './helpers.ts';
@@ -146,6 +156,88 @@ describe('public design system page at /design-system', () => {
         expect(html, `${mode} chart-${i + 1}`).toContain(`${lowest.toFixed(2)}:1`);
       }
       for (let i = 1; i <= 12; i++) expect(html).toContain(`ui-swatch-neutral-${i}`);
+    }
+  });
+
+  it('shows the font-size, weight, radius, motion and layer tokens in both modes, with generated classes', async () => {
+    const { app } = setup();
+    for (const mode of ['audit', 'dark'] as const) {
+      const { html } = await get(app, mode === 'dark' ? '?mode=dark' : '');
+      const t = TOKENS[mode];
+      const text = textContent(parseHtml(html));
+      for (const n of FONT_SIZE_NAMES) {
+        expect(html, `${mode} font-size ${n}`).toContain(`ui-font-size-sample-${n}`);
+        expect(text).toContain(`font-size-${n} · ${t.fontSize[n]}`);
+      }
+      for (const [n, v] of Object.entries(t.weight)) {
+        expect(html, `${mode} weight ${n}`).toContain(`ui-weight-sample-${n}`);
+        expect(text).toContain(`weight-${n} · ${v}`);
+      }
+      for (const [cls, label, value] of [
+        ['ui-radius-sample-xs', 'radius-xs', t.radiusXs],
+        ['ui-radius-sample-sm', 'radius-sm', t.radiusSm],
+        ['ui-radius-sample', 'radius', t.radius],
+        ['ui-radius-sample-lg', 'radius-lg', t.radiusLg],
+        ['ui-radius-sample-xl', 'radius-xl', t.radiusXl],
+        ['ui-radius-sample-full', 'radius-full', t.radiusFull],
+      ] as const) {
+        expect(html, `${mode} ${cls}`).toMatch(new RegExp(`class="ui-shape-sample ${cls}"`));
+        expect(text).toContain(`${label} ${value}`);
+      }
+      for (const [n, v] of Object.entries(t.motion))
+        expect(text, `${mode} motion ${n}`).toContain(`motion-${n} · ${v}`);
+      for (const [n, v] of Object.entries(t.layer)) expect(text, `${mode} layer ${n}`).toContain(`layer-${n} · ${v}`);
+    }
+    for (const n of FONT_SIZE_NAMES)
+      expect(UI_CSS).toContain(`.ui-font-size-sample-${n} { font-size:var(--font-size-${n}); }`);
+    for (const n of Object.keys(WEIGHT))
+      expect(UI_CSS).toContain(`.ui-weight-sample-${n} { font-weight:var(--weight-${n}); }`);
+    for (const n of ['xs', 'sm', 'xl', 'full']) expect(UI_CSS).toContain(`.ui-radius-sample-${n} {`);
+  });
+
+  it('explains itself with a principles card near the top', async () => {
+    const { app } = setup();
+    for (const q of ['', '?mode=dark']) {
+      const root = parseHtml((await get(app, q)).html);
+      const card = all(root, (e) => e.attrs.id === 'principles')[0];
+      expect(card, q).toBeDefined();
+      const items = all(card!, (e) => e.tag === 'li').map(textContent);
+      expect(items.length).toBeGreaterThanOrEqual(4);
+      expect(items.length).toBeLessThanOrEqual(5);
+      const joined = items.join(' ').toLowerCase();
+      for (const phrase of ['data and status', 'word', 'monochrome', 'one accent', 'tabular'])
+        expect(joined, phrase).toContain(phrase);
+      // The principles come before the example dashboard.
+      const ids = all(root, (e) => e.attrs.id !== undefined).map((e) => e.attrs.id);
+      expect(ids.indexOf('principles')).toBeLessThan(ids.indexOf('dashboard'));
+    }
+  });
+
+  it('lists every foundations block and component specimen in an "On this page" nav that resolves', async () => {
+    const { app } = setup();
+    for (const q of ['', '?mode=dark', '?range=24h&mode=dark']) {
+      const root = parseHtml((await get(app, q)).html);
+      const ids = new Set(all(root, (e) => e.attrs.id !== undefined).map((e) => e.attrs.id!));
+      const toc = (label: string) => {
+        const nav = all(root, (e) => e.tag === 'nav' && e.attrs['aria-label'] === label)[0];
+        expect(nav, `${q} ${label}`).toBeDefined();
+        return all(nav!, (e) => e.tag === 'a').map((a) => a.attrs.href ?? '');
+      };
+      const foundations = toc('Foundations on this page');
+      const components = toc('Components on this page');
+      for (const href of [...foundations, ...components]) {
+        expect(href, q).toMatch(/^#[a-z0-9-]+$/);
+        expect(ids.has(href.slice(1)), `${q} ${href}`).toBe(true);
+      }
+      for (const id of ['foundation-font-sizes', 'foundation-weights', 'foundation-radius', 'foundation-motion'])
+        expect(foundations).toContain(`#${id}`);
+      expect(foundations).toContain('#foundation-layers');
+      // Every component specimen has an id and is listed.
+      const specimens = [...ids].filter((id) => id.startsWith('component-'));
+      expect(specimens.length).toBeGreaterThanOrEqual(10);
+      expect(components.map((h) => h.slice(1)).sort()).toEqual(specimens.sort());
+      expect(components).toContain('#component-button');
+      expect(components).toContain('#component-badge-and-statusbadge');
     }
   });
 

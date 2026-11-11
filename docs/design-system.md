@@ -20,7 +20,10 @@ Two modes exist:
   mode changes nothing about meaning.
 
 The showcase page reads no audit log, approval store or session. Every number, name and event on it is invented, and
-personal values appear only as placeholders such as `[[IBAN_20c2]]`.
+personal values appear only as placeholders such as `[[IBAN_20c2]]`. It opens with the principles (section 3), then
+shows the example dashboard, every token group and every component; each section starts with an "On this page" list
+of links, and each token group and component specimen has its own anchor (for example `#foundation-motion` or
+`#component-button`).
 
 ## 2. Reference research
 
@@ -212,9 +215,15 @@ What we did not adopt and why:
 ## 4. Tokens
 
 All tokens live in `packages/ui-kit/src/tokens.ts` (`TOKENS.audit`, `TOKENS.dark`) and reach CSS as custom
-properties (`--color-*`, `--neutral-*`, `--chart-*`, `--seq-*`, `--type-*`, `--space-*`, `--radius*`,
-`--shadow-*`). `:root` is audit mode; `data-mode="dark"` on any element switches its subtree. Ratios below are
-measured with the WCAG 2.2 formula (`contrastRatio`) and are also printed on the showcase page.
+properties (`--color-*`, `--neutral-*`, `--chart-*`, `--seq-*`, `--type-*`, `--font-size-*`, `--weight-*`,
+`--space-*`, `--radius*`, `--shadow-*`, `--motion-*`, `--layer-*`). `:root` is audit mode; `data-mode="dark"` on any
+element switches its subtree. Ratios below are measured with the WCAG 2.2 formula (`contrastRatio`) and are also
+printed on the showcase page.
+
+Both stylesheets (`UI_CSS` in `packages/ui-kit/src/css.ts` and `APP_CSS` in `packages/web/src/server/assets.ts`) are
+checked by `cssTokenFindings()` (`packages/ui-kit/src/css-lint.ts`): every `var()` must be defined, and font sizes,
+weights, radii, durations and z-index values must come from the tokens below. Only the four display sizes of the
+landing hero and the sign-in promise (2.25rem, 2.5rem, 3.5rem, 4.5rem) stay literal.
 
 ### 4.1 Neutral scale
 
@@ -289,6 +298,11 @@ Ratio on `bg` (the card surface). Text tokens need 4.5:1, `control` and `focus` 
 
 Each status colour also has a tint (`okBg`, `warnBg`, `badBg`, `infoBg`) on which its text passes 4.5:1.
 
+The background of untrusted legacy text (`untrustedBg`) is `#f8fafc` in audit mode and `#111111` in dark mode. The
+dark value was `#0f0f12`, which had a slight blue tint; it is now a pure grey like every other dark surface. A test in
+`packages/ui-kit/test/dashboard-tokens.test.ts` checks that every dark surface token and every neutral step has equal
+red, green and blue values.
+
 ### 4.5 Type scale
 
 System fonts only (`ui-sans-serif, system-ui, ...` and `ui-monospace, ...`). Sizes in rem, so they follow the browser
@@ -310,24 +324,72 @@ font size. Use the class `.ui-text-<name>` or the variables `--type-<name>-size|
 | `mono-13`    | .8125rem | 1.25rem     | 400    | 0        | tool names, hashes (mono)  |
 | `mono-12`    | .75rem   | 1rem        | 400    | 0        | swatch values, ids (mono)  |
 
-### 4.6 Spacing, radius, shadows
+### 4.6 Font sizes and weights
 
-| Token     | Value                                        | Use                                |
-| --------- | -------------------------------------------- | ---------------------------------- |
-| space-xs  | .25rem                                       | icon gaps                          |
-| space-sm  | .5rem                                        | inside controls                    |
-| space-md  | 1rem                                         | card padding, grid gap             |
-| space-lg  | 1.75rem                                      | between sections                   |
-| space-xl  | 2.5rem                                       | page padding on wide screens       |
-| radius    | 8px                                          | controls, chips, swatches          |
-| radius-lg | 12px                                         | cards                              |
-| shadow-sm | audit `0 1px 2px rgba(15, 23, 42, .06)`      | cards (dark: `rgba(0, 0, 0, .5)`)  |
-| shadow-md | audit two soft layers                        | raised cards (dark adds a 4% ring) |
-| shadow-lg | audit `0 12px 32px -12px rgba(15,23,42,.18)` | menus, landing preview             |
+The text styles above are built from one font-size scale and four weights (`FONT_SIZE`, `WEIGHT` in `tokens.ts`), so
+they cannot drift. Use `var(--font-size-<name>)` and `var(--weight-<name>)` in CSS; never a literal size or weight.
 
-### 4.7 Modes
+| Token           | Value           | Use                              |
+| --------------- | --------------- | -------------------------------- |
+| font-size-3xs   | .6875rem (11px) | miniature labels in previews     |
+| font-size-2xs   | .75rem (12px)   | captions, swatch values, legends |
+| font-size-xs    | .8125rem (13px) | table cells, badges, meta lines  |
+| font-size-sm    | .875rem (14px)  | secondary text, buttons, inputs  |
+| font-size-md    | .9375rem (15px) | card titles, navigation          |
+| font-size-base  | 1rem (16px)     | body copy                        |
+| font-size-lg    | 1.125rem (18px) | section titles                   |
+| font-size-xl    | 1.25rem (20px)  | small page titles                |
+| font-size-2xl   | 1.5rem (24px)   | page titles                      |
+| font-size-3xl   | 1.75rem (28px)  | large figures                    |
+| font-size-4xl   | 2rem (32px)     | metric values                    |
+| weight-regular  | 400             | body copy and table cells        |
+| weight-medium   | 500             | labels, navigation, badges       |
+| weight-semibold | 600             | headings and card titles         |
+| weight-bold     | 700             | metric values, strong emphasis   |
 
-`TOKENS.audit` and `TOKENS.dark` share type, spacing and radius and differ only in colour and shadow. A page sets
+In-between weights such as 650 are not allowed: system fonts render them inconsistently.
+
+### 4.7 Spacing, radius, shadows
+
+| Token       | Value                                        | Use                                |
+| ----------- | -------------------------------------------- | ---------------------------------- |
+| space-xs    | .25rem                                       | icon gaps                          |
+| space-sm    | .5rem                                        | inside controls                    |
+| space-md    | 1rem                                         | card padding, grid gap             |
+| space-lg    | 1.75rem                                      | between sections                   |
+| space-xl    | 2.5rem                                       | page padding on wide screens       |
+| radius-xs   | 2px                                          | highlights, legend dots            |
+| radius-sm   | 4px                                          | inline code chips                  |
+| radius      | 8px                                          | controls, chips, swatches          |
+| radius-lg   | 12px                                         | cards, tables, callouts            |
+| radius-xl   | 16px                                         | large framed previews              |
+| radius-full | 999px                                        | pills, badges, meters              |
+| shadow-sm   | audit `0 1px 2px rgba(15, 23, 42, .06)`      | cards (dark: `rgba(0, 0, 0, .5)`)  |
+| shadow-md   | audit two soft layers                        | raised cards (dark adds a 4% ring) |
+| shadow-lg   | audit `0 12px 32px -12px rgba(15,23,42,.18)` | menus, landing preview             |
+
+Circles use `50%`; no other radius literal is allowed.
+
+### 4.8 Motion and layers
+
+Motion is used only inside `@media (prefers-reduced-motion: no-preference)` and never carries meaning.
+
+| Token           | Value                    | Use                                    |
+| --------------- | ------------------------ | -------------------------------------- |
+| motion-fast     | 120ms                    | hover and colour changes               |
+| motion-base     | 180ms                    | menus and panels opening               |
+| motion-slow     | 280ms                    | larger elements appearing (build flow) |
+| motion-entrance | 600ms                    | one-time entrance of the landing hero  |
+| motion-stagger  | 80ms                     | delay between staggered entrance items |
+| motion-easing   | `cubic-bezier(.2,0,0,1)` | standard decelerating curve            |
+| layer-sticky    | 30                       | sticky top bar of the app shell        |
+| layer-overlay   | 50                       | fixed landing navigation and its menu  |
+| layer-skip      | 100                      | skip link, above everything            |
+
+### 4.9 Modes
+
+`TOKENS.audit` and `TOKENS.dark` share type, font sizes, weights, spacing, radius, motion and layers and differ only
+in colour and shadow. A page sets
 `data-mode` on `<html>`; a nested element may set its own (the landing page shows an audit-mode preview inside the
 dark page). The showcase validates `?mode=` against `audit` and `dark` and falls back to `audit`.
 
@@ -382,7 +444,8 @@ import { MetricCard, MetricGrid, formatCompact, formatDelta } from '@legacy-brid
 
 Helpers: `formatCompact`, `formatNumber`, `formatPercent`, `formatDelta` (`src/format.ts`); `niceTicks`, `linePath`,
 `areaPath`, `barGeometry`, `stackedBarGeometry`, `barListWidths`, `donutArcs`, `arcPath` and the `describe*`
-summaries (`src/charts.ts`); `swatchClass` and `swatchClasses` for token swatches (`src/css.ts`).
+summaries (`src/charts.ts`); `swatchClass` and `swatchClasses` for token swatches and `scaleSampleClasses` for the
+font-size and weight specimens (`src/css.ts`).
 
 ## 6. Constraints and how they shaped the components
 
@@ -399,9 +462,10 @@ summaries (`src/charts.ts`); `swatchClass` and `swatchClasses` for token swatche
   also what assistive technology needs.
 - **Forced colours (Windows High Contrast).** Lines turn `CanvasText` and stay apart by their dash pattern. Bars,
   donut segments and legend dots keep their series colour (`forced-color-adjust:none`) with a `CanvasText` outline,
-  because one system colour for every part would make the parts look identical. Their colours then have the same
-  contrast as in normal mode, which the high-contrast theme does not tune; the fallback is the legend (in stack or
-  clockwise order, with values for donuts) and the data table, which carry every value as text. Bars and donut
+  because one system colour for every part would make the parts look identical. Their colours are not tuned by the
+  high-contrast theme, so their contrast against the theme's background is not guaranteed; in a dark forced-colours
+  theme a dark series colour can be hard to see. The fallback is the legend (in stack or clockwise order, with values
+  for donuts) and the data table, which carry every value as text. Bars and donut
   segments have no pattern fill: a `<pattern>` needs an id per page, and duplicated ids across charts break the
   accessibility check. Verify this mode by hand, as static tests cannot render it.
 - **Links instead of widgets.** Range selectors, mode switches and filters are links with validated query values, so

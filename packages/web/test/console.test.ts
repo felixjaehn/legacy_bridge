@@ -464,6 +464,24 @@ describe('console: hosted MCP endpoint', () => {
     expect(await again.text()).toMatch(/Stop it on the Host page/);
   });
 
+  it('the page that shows a freshly issued token has no inline style and keeps style-src self (CSP)', async () => {
+    const { app } = await hostedProject();
+    const alice = await login(app, 'alice');
+    const res = await post(app, alice, '/projects/inforecord/tokens', { groups: ['inforecord-readers'] });
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(html).toContain('id="issued-token"');
+    expect(res.headers.get('content-security-policy')).toContain("style-src 'self'");
+    expect(html).not.toMatch(/<[a-z][^>]*\sstyle=/i);
+    expect(html).not.toMatch(/<style[\s>]/i);
+    expect(html).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>/i);
+    // The scripts the page loads never write inline styles either.
+    for (const src of all(parseHtml(html), (e) => e.tag === 'script').map((e) => e.attrs.src ?? '')) {
+      const js = await (await app.request(`${BASE}${src}`)).text();
+      expect(js, src).not.toMatch(/\.style\b|setAttribute\(\s*['"]style|cssText|insertRule/);
+    }
+  });
+
   it('the issued-tokens list shows requesters only their own tokens; approvers and auditors see all', async () => {
     const { app, bob } = await hostedProject();
     const alice = await login(app, 'alice');

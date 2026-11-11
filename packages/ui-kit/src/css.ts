@@ -1,4 +1,4 @@
-import { TOKENS, TYPE_STYLE_NAMES, tokensCss, type ColorTokens } from './tokens.ts';
+import { FONT_SIZE_NAMES, TOKENS, TYPE_STYLE_NAMES, tokensCss, type ColorTokens } from './tokens.ts';
 
 /**
  * Base stylesheet of the design system. Served as a file from the app's own origin (/assets/app.css), so a strict
@@ -10,7 +10,8 @@ import { TOKENS, TYPE_STYLE_NAMES, tokensCss, type ColorTokens } from './tokens.
  * 14 motion (only with prefers-reduced-motion: no-preference), 15 forced colours, 16 dashboard and data
  * visualisation (type styles, metric cards, deltas, charts, bar lists, meters, segmented control, facet filters,
  * ranked tables, activity feed, dashboard grid, density; with its own motion and forced-colour rules), 17 token
- * specimens (colour swatches, type, spacing, radius and shadow samples for the design system page).
+ * specimens (colour swatches, type, font-size and weight steps, spacing, radius and shadow samples, the "On this
+ * page" lists and the principles card of the design system page).
  * Breakpoints: 40rem (small tablets) and 64rem (desktop with sidebar).
  * Token discipline (enforced by cssTokenFindings in css-lint.ts): font sizes, weights, radii, durations and z-index
  * values come from tokens (--font-size-*, --weight-*, --radius*, --motion-*, --layer-*); only the hero display sizes
@@ -56,6 +57,18 @@ export function swatchClasses(): string {
     ...t.chart.categorical.map((_, i) => `.ui-swatch-chart-${i + 1} { background:var(--chart-${i + 1}); }`),
     ...t.chart.sequential.map((_, i) => `.ui-swatch-seq-${i + 1} { background:var(--seq-${i + 1}); }`),
     ...Object.keys(t.color).map((k) => `.ui-swatch-color-${kebabKey(k)} { background:var(--color-${kebabKey(k)}); }`),
+  ].join('\n');
+}
+
+/**
+ * One rule per font-size step and per weight (`.ui-font-size-sample-<name>`, `.ui-weight-sample-<name>`), generated
+ * from the token objects so the design system page can show each step at its real size without inline styles.
+ */
+export function scaleSampleClasses(): string {
+  const t = TOKENS.audit;
+  return [
+    ...FONT_SIZE_NAMES.map((n) => `.ui-font-size-sample-${n} { font-size:var(--font-size-${n}); }`),
+    ...Object.keys(t.weight).map((n) => `.ui-weight-sample-${n} { font-weight:var(--weight-${n}); }`),
   ].join('\n');
 }
 
@@ -705,7 +718,7 @@ a.ui-metric-label:hover { color:var(--color-ink); text-decoration:underline; }
   .ui-delta { border:1px solid CanvasText; }
 }
 
-/* 17. Token specimens: colour swatches, type, spacing, radius and shadow samples (design system page) -------- */
+/* 17. Token specimens: swatches, type, font sizes, weights, spacing, radius, shadow, page lists ------------- */
 .ui-swatch-grid { list-style:none; margin:0; padding:0; display:grid; gap:.75rem;
   grid-template-columns:repeat(auto-fill, minmax(10.5rem, 1fr)); }
 .ui-swatch { display:grid; gap:.375rem; align-content:start; min-width:0; }
@@ -729,6 +742,19 @@ ${swatchClasses()}
   border:1px solid var(--color-line); background:var(--color-bg); font-family:var(--font-mono); font-size:var(--font-size-2xs);
   color:var(--color-muted); }
 .ui-radius-sample { border-radius:var(--radius); } .ui-radius-sample-lg { border-radius:var(--radius-lg); }
+.ui-radius-sample-xs { border-radius:var(--radius-xs); } .ui-radius-sample-sm { border-radius:var(--radius-sm); }
+.ui-radius-sample-xl { border-radius:var(--radius-xl); } .ui-radius-sample-full { border-radius:var(--radius-full); }
+${scaleSampleClasses()}
+.ui-specimen-row { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.25rem 1rem; }
+.ui-specimen-note { font-size:var(--font-size-2xs); color:var(--color-muted); }
+.ui-toc { margin:0 0 var(--space-md); }
+.ui-toc-list { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:.375rem; }
+.ui-toc-list a { display:inline-block; padding:.25rem .625rem; border:1px solid var(--color-line); border-radius:var(--radius-full);
+  background:var(--color-bg); color:var(--color-ink); font-size:var(--font-size-xs); text-decoration:none; }
+.ui-toc-list a:hover { border-color:var(--color-control); }
+.ui-anchor-target { scroll-margin-top:4.5rem; }
+.ui-principles { margin:0; padding-left:1.25rem; display:grid; gap:.375rem; }
+.ui-principles strong { font-weight:var(--weight-semibold); }
 .ui-shadow-sample-sm { box-shadow:var(--shadow-sm); border-radius:var(--radius); }
 .ui-shadow-sample-md { box-shadow:var(--shadow-md); border-radius:var(--radius); }
 .ui-shadow-sample-lg { box-shadow:var(--shadow-lg); border-radius:var(--radius); }
