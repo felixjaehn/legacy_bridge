@@ -245,9 +245,10 @@ The showcase page shows a short version of these rules as a plain list with hair
   whose second line is muted, one sentence, a primary and an outline button, then the product preview inside a
   hairline frame. Section heads are left-aligned. "How it works" is three columns divided by hairlines with small
   mono step numbers (`01`, `02`, `03`); "Guarded by default" is one grid whose cells share 1px `line` borders (no
-  separate cards, plain muted icons). The closing call to action is an open section under a hairline, not a box.
-- **Start page (`/projects`).** One page description (no second lead paragraph), three stat cards without icons
-  (label, large tabular value, muted hint), then the projects table. Source and open confirmations are plain text;
+  separate cards, no icons). The closing call to action is an open section under a hairline, not a box.
+- **Start page (`/projects`).** One page description (no second lead paragraph). Once projects exist, two stat cards
+  without icons ("Running endpoints", "Open confirmations": label, large tabular value, muted hint) sit above the
+  projects table; the table shows the project count, so there is no project-count card. Source and open confirmations are plain text;
   a 6px warn dot appears next to the counts only when something waits for a person. Without projects the page shows
   one flat empty state with a hairline border, a plain muted icon and one primary action instead of an empty table.
 
