@@ -267,6 +267,53 @@ describe('console: generate, review and confirm', () => {
   });
 });
 
+describe('console: projects start page', () => {
+  const cls = (e: { attrs: Record<string, string | undefined> }) => (e.attrs.class ?? '').split(/\s+/);
+
+  it('has one description, three stat cards without icons and a flat empty state with one primary action', async () => {
+    const { app } = consoleApp();
+    const bob = await login(app, 'bob');
+    const { html } = await getPage(app, bob, '/projects');
+    const root = parseHtml(html);
+    expect(all(root, (e) => e.tag === 'p' && cls(e).includes('lead'))).toEqual([]);
+    const description = all(root, (e) => cls(e).includes('ui-page-description')).map(textContent);
+    expect(description).toHaveLength(1);
+    expect(description[0]).toContain('Upload an interface description. Get a guarded, audited MCP endpoint.');
+    expect(description[0]).toContain('Every call passes the Gatekeeper, the PII guard and the audit log.');
+    const stats = all(root, (e) => cls(e).includes('ui-stat'));
+    expect(stats).toHaveLength(3);
+    for (const s of stats) {
+      expect(all(s, (e) => cls(e).includes('ui-stat-icon') || e.attrs['data-icon'] !== undefined)).toEqual([]);
+      expect(all(s, (e) => cls(e).includes('ui-stat-value'))).toHaveLength(1);
+    }
+    const empty = all(root, (e) => cls(e).includes('ui-empty'));
+    expect(empty).toHaveLength(1);
+    const actions = all(empty[0]!, (e) => e.tag === 'a' || e.tag === 'button');
+    expect(actions).toHaveLength(1);
+    expect(cls(actions[0]!)).toContain('ui-button-primary');
+    expect(checkHtml(html)).toEqual([]);
+  });
+
+  it('a project row shows source and open confirmations as plain text, a warn dot only when something waits', async () => {
+    const { app } = consoleApp();
+    const bob = await login(app, 'bob');
+    await upload(app, bob, 'inforecord.edmx', INFORECORD);
+    const { html } = await getPage(app, bob, '/projects');
+    const root = parseHtml(html);
+    const row = all(root, (e) => e.tag === 'tr' && e.attrs['data-project'] === 'inforecord')[0]!;
+    const cells = all(row, (e) => e.tag === 'td');
+    const [, source, , needs] = cells;
+    expect(all(source!, (e) => cls(e).includes('ui-badge'))).toEqual([]);
+    expect(textContent(source!)).toBe('OData');
+    expect(all(needs!, (e) => cls(e).includes('ui-badge'))).toEqual([]);
+    expect(textContent(needs!)).toMatch(/^\d+ operations?, \d+ fields?$/);
+    expect(all(needs!, (e) => cls(e).includes('needs-dot'))).toHaveLength(1);
+    expect(html).toContain('data-flow-done=');
+    expect(html).toContain('data-endpoint="stopped"');
+    expect(checkHtml(html)).toEqual([]);
+  });
+});
+
 describe('console: hosted MCP endpoint', () => {
   it('an MCP client with the issued token calls a read tool: pseudonymised, intent + outcome in the project book', async () => {
     const { app, root, bob, home } = await hostedProject();

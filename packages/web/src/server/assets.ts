@@ -12,6 +12,11 @@ export const APP_CSS = `${UI_CSS}
 .cell-main { display:block; font-weight:var(--weight-medium); }
 .cell-sub { display:block; margin-top:.125rem; color:var(--color-muted); font-size:var(--font-size-xs); font-weight:var(--weight-regular); }
 .badge-row { display:inline-flex; flex-wrap:wrap; gap:.25rem; }
+.cell-muted { color:var(--color-muted); }
+/* "Needs a human" on /projects: plain text, a 6px warn dot only when something waits (the counts carry the meaning). */
+.needs { display:inline-flex; align-items:center; gap:.375rem; white-space:nowrap; }
+.needs-dot { flex:none; width:6px; height:6px; border-radius:var(--radius-full); background:var(--color-amber-dot); }
+.projects-empty .ui-empty { border-style:solid; background:var(--color-bg); padding:4rem 1rem; }
 .meta-label { color:var(--color-muted); font-size:var(--font-size-sm); align-self:center; }
 .cell-text { margin:.375rem 0 0; color:var(--color-muted); font-size:var(--font-size-xs); max-width:32rem; }
 .nowrap { white-space:nowrap; }
@@ -300,9 +305,8 @@ h2.landing-left { margin-top:1rem; }
 .landing-fields dd { margin:0; color:var(--color-muted); }
 .landing-audit .ui-code { margin:0; }
 .landing-audit .ui-code pre { font-size:var(--font-size-xs); }
-.landing-cta { max-width:44rem; margin:0 auto; padding:3rem 1.5rem; text-align:center; border:1px solid var(--color-line);
-  border-radius:var(--radius-xl); background:var(--color-bg); }
-.landing-cta .ui-section-intro { margin-left:auto; margin-right:auto; }
+.landing-open { border-top:1px solid var(--color-line); }
+.landing-cta { max-width:44rem; }
 .landing-footer { border-top:1px solid var(--color-line); color:var(--color-muted); font-size:var(--font-size-sm); }
 .landing-footer-inner { max-width:72rem; margin:0 auto; padding:2rem 1rem; display:flex; flex-wrap:wrap; align-items:center;
   justify-content:space-between; gap:1rem; }

@@ -131,4 +131,36 @@ describe('flat, Profound-style components', () => {
     for (const tone of ['good', 'bad', 'neutral'])
       expect(value(declarationsOf(UI_CSS, `.ui-delta-${tone}`), 'background'), tone).toEqual([]);
   });
+
+  it('landing hero is left-aligned with a tight-tracked title and a 72rem column', () => {
+    expect(value(declarationsOf(UI_CSS, '.ui-hero'), 'text-align')).toEqual(['left']);
+    expect(value(declarationsOf(UI_CSS, '.ui-hero-inner'), 'max-width')).toEqual(['72rem']);
+    expect(value(declarationsOf(UI_CSS, '.ui-hero-actions'), 'justify-content')).toEqual(['flex-start']);
+    expect(value(declarationsOf(UI_CSS, '.ui-hero-title'), 'letter-spacing')[0]).toMatch(/^-\.0[3-5]em$/);
+    expect(value(declarationsOf(UI_CSS, '.ui-section'), 'max-width')).toEqual(['72rem']);
+  });
+
+  it('steps are hairline-divided columns with small mono numbers, not boxed cards', () => {
+    const step = declarationsOf(UI_CSS, '.ui-step');
+    for (const prop of ['background', 'border', 'border-radius']) expect(value(step, prop), prop).toEqual([]);
+    expect(value(declarationsOf(UI_CSS, '.ui-steps'), 'border-top')).toEqual(['1px solid var(--color-line)']);
+    expect(value(declarationsOf(UI_CSS, '.ui-step + .ui-step'), 'border-left')).toEqual([
+      '1px solid var(--color-line)',
+    ]);
+    const n = declarationsOf(UI_CSS, '.ui-step-number');
+    expect(value(n, 'font-family')).toEqual(['var(--font-mono)']);
+    expect(value(n, 'color')).toEqual(['var(--color-muted)']);
+    for (const prop of ['background', 'border', 'border-radius']) expect(value(n, prop), prop).toEqual([]);
+  });
+
+  it('features are one hairline-divided grid: cells share 1px line borders, no separate cards', () => {
+    const grid = declarationsOf(UI_CSS, '.ui-features');
+    expect(value(grid, 'gap')).toEqual(['1px']);
+    expect(value(grid, 'background')).toEqual(['var(--color-line)']);
+    expect(value(grid, 'border')).toEqual(['1px solid var(--color-line)']);
+    const cell = declarationsOf(UI_CSS, '.ui-feature');
+    expect(value(cell, 'border')).toEqual([]);
+    expect(value(cell, 'border-radius')).toEqual([]);
+    expect(value(cell, 'background')).toEqual(['var(--color-canvas)']);
+  });
 });

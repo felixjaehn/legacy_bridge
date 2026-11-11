@@ -508,6 +508,20 @@ describe('marketing components', () => {
     const s = parseHtml(render(Steps({ title: 'S', items: [{ title: 'One', text: '1' }] })));
     expect(all(s, (n) => n.tag === 'ol' && n.attrs.class === 'ui-steps')).toHaveLength(1);
   });
+
+  it('Steps number their items as two-digit mono labels', () => {
+    const s = parseHtml(
+      render(
+        Steps({
+          items: [
+            { title: 'One', text: '1' },
+            { title: 'Two', text: '2' },
+          ],
+        }),
+      ),
+    );
+    expect(all(s, (n) => n.attrs.class === 'ui-step-number').map(textContent)).toEqual(['01', '02']);
+  });
 });
 
 describe('whole pages', () => {

@@ -439,8 +439,9 @@ mark { background:var(--color-mark-bg); color:inherit; font-weight:var(--weight-
   .ui-sitenav-mobile { display:none; }
 }
 
-.ui-hero { position:relative; overflow:hidden; padding:8rem 1rem 4rem; text-align:center; }
-.ui-hero-inner { position:relative; max-width:64rem; margin:0 auto; }
+/* Left-aligned hero on the same 72rem column as every section (Profound): headline, muted second line, two buttons. */
+.ui-hero { position:relative; overflow:hidden; padding:8rem 1rem 4rem; text-align:left; }
+.ui-hero-inner { position:relative; max-width:72rem; margin:0 auto; }
 .ui-hero-announce { margin:0; }
 .ui-pill { display:inline-flex; align-items:center; gap:.5rem; padding:.25rem .625rem; border-radius:var(--radius);
   border:1px solid var(--color-line); background:transparent; color:var(--color-muted); font-size:var(--font-size-sm);
@@ -448,13 +449,13 @@ mark { background:var(--color-mark-bg); color:inherit; font-weight:var(--weight-
 .ui-pill:hover { color:var(--color-ink); border-color:var(--color-control); text-decoration:none; }
 .ui-pill-link { display:inline-flex; align-items:center; gap:.25rem; padding-left:.5rem; border-left:1px solid var(--color-line);
   color:var(--color-ink); font-weight:var(--weight-medium); }
-.ui-hero-title { margin:1.5rem auto 0; max-width:20ch; font-size:2.5rem; line-height:1.05; font-weight:var(--weight-semibold);
+.ui-hero-title { margin:1.5rem 0 0; max-width:18ch; font-size:2.5rem; line-height:1.05; font-weight:var(--weight-semibold);
   letter-spacing:-.04em; }
 .ui-hero-line, .ui-hero-accent { display:block; }
 .ui-hero-accent { color:var(--color-muted); }
-.ui-hero-text { margin:1.25rem auto 0; max-width:38rem; color:var(--color-muted); font-size:var(--font-size-lg); }
-.ui-hero-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:.75rem; margin-top:2rem; }
-.ui-hero-preview { margin:3.5rem auto 0; max-width:64rem; text-align:left; background:var(--color-bg);
+.ui-hero-text { margin:1.25rem 0 0; max-width:36rem; color:var(--color-muted); font-size:var(--font-size-lg); }
+.ui-hero-actions { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:.75rem; margin-top:2rem; }
+.ui-hero-preview { margin:4rem 0 0; text-align:left; background:var(--color-bg);
   border:1px solid var(--color-line); border-radius:var(--radius-xl); overflow:hidden; }
 .ui-hero-preview-bar { display:flex; gap:.375rem; padding:.625rem .875rem; border-bottom:1px solid var(--color-line);
   background:var(--color-panel); }
@@ -463,28 +464,38 @@ mark { background:var(--color-mark-bg); color:inherit; font-weight:var(--weight-
 @media (min-width: 40rem) { .ui-hero { padding:9rem 1.5rem 5rem; } .ui-hero-title { font-size:3.5rem; } }
 @media (min-width: 64rem) { .ui-hero-title { font-size:4.5rem; } }
 
+/* Sections share the 72rem column; heads are left-aligned. Steps and features are hairline-divided, never cards. */
 .ui-section { max-width:72rem; margin:0 auto; padding:4rem 1rem; }
-.ui-section-head { max-width:40rem; margin:0 auto 2.5rem; text-align:center; }
+.ui-section-head { max-width:40rem; margin:0 0 2.5rem; text-align:left; }
 .ui-section-title { margin:0; font-size:var(--font-size-3xl); line-height:1.15; font-weight:var(--weight-semibold); letter-spacing:-.035em; }
 .ui-section-intro { margin:.75rem 0 0; color:var(--color-muted); font-size:var(--font-size-lg); }
-.ui-features, .ui-steps { list-style:none; margin:0; padding:0; display:grid; gap:1rem; grid-template-columns:1fr; }
-.ui-feature, .ui-step { padding:1.5rem; background:var(--color-bg); border:1px solid var(--color-line);
-  border-radius:var(--radius-lg); }
+.ui-features, .ui-steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:1fr; }
+.ui-features { gap:1px; background:var(--color-line); border:1px solid var(--color-line); border-radius:var(--radius-lg);
+  overflow:hidden; }
+.ui-feature { padding:1.75rem 1.5rem; background:var(--color-canvas); }
 .ui-feature-icon { display:inline-flex; color:var(--color-muted); }
-.ui-feature-icon .ui-icon { width:1.25rem; height:1.25rem; }
+.ui-feature-icon .ui-icon { width:1.125rem; height:1.125rem; }
+.ui-steps { border-top:1px solid var(--color-line); }
+.ui-step { padding:1.5rem 0; }
+.ui-step + .ui-step { border-top:1px solid var(--color-line); }
 .ui-feature-title, .ui-step-title { margin:1rem 0 .375rem; font-size:var(--font-size-base); font-weight:var(--weight-medium);
   letter-spacing:-.01em; }
 .ui-feature-text, .ui-step-text { margin:0; color:var(--color-muted); font-size:var(--font-size-md); }
-.ui-step-number { display:inline-flex; align-items:center; justify-content:center; width:1.75rem; height:1.75rem; border-radius:var(--radius);
-  border:1px solid var(--color-line); background:var(--color-panel); color:var(--color-ink); font-size:var(--font-size-sm);
-  font-weight:var(--weight-bold); font-variant-numeric:tabular-nums; }
-.ui-step-meta { margin:.75rem 0 0; color:var(--color-muted); font-family:var(--font-mono); font-size:var(--font-size-xs); }
+.ui-step-number { display:block; color:var(--color-muted); font-family:var(--font-mono); font-size:var(--font-size-xs);
+  font-weight:var(--weight-medium); font-variant-numeric:tabular-nums; }
+.ui-step-meta { margin:1rem 0 0; color:var(--color-muted); font-family:var(--font-mono); font-size:var(--font-size-xs); }
 @media (min-width: 40rem) {
   .ui-section { padding:5rem 1.5rem; }
-  .ui-features, .ui-steps { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .ui-features { grid-template-columns:repeat(2, minmax(0, 1fr)); }
   .ui-section-title { font-size:2.25rem; }
 }
-@media (min-width: 64rem) { .ui-features, .ui-steps { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 64rem) {
+  .ui-section { padding:6rem 1.5rem; }
+  .ui-features, .ui-steps { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+  .ui-step { padding:1.75rem 1.5rem 0; }
+  .ui-step:first-child { padding-left:0; }
+  .ui-step + .ui-step { border-top:0; border-left:1px solid var(--color-line); }
+}
 
 /* 12. Legacy page frame (header.site, footer.site), kept until every page uses the app shell -------------------- */
 header.site { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.5rem 1rem;

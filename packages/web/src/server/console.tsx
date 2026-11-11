@@ -307,97 +307,90 @@ export function ProjectsPage(props: { user: DemoUser; csrf: string; projects: Pr
   ) : (
     ''
   );
+  const empty = (
+    <div class="projects-empty">
+      <EmptyState
+        icon="upload"
+        title="No projects yet."
+        text="Upload an OData $metadata, WSDL, RFC signature or COBOL copybook to create the first one."
+        action={newButton}
+      />
+    </div>
+  );
   return (
     <Layout title="Projects" user={props.user} csrf={props.csrf}>
       <PageHeader
         title="Projects"
-        description="Upload an interface description. Get a guarded, audited MCP endpoint."
+        description="Upload an interface description. Get a guarded, audited MCP endpoint. Every call passes the Gatekeeper, the PII guard and the audit log."
         actions={newButton}
       />
-      <p class="lead">
-        One project per legacy system. Upload its description, confirm what the generator could not decide, then host a
-        guarded MCP endpoint. Every call passes the Gatekeeper, the PII guard and the audit log.
-      </p>
       <StatGrid label="Project figures">
-        <StatCard label="Projects" value={String(xs.length)} hint="one per legacy system" icon="folder-kanban" />
+        <StatCard label="Projects" value={String(xs.length)} hint="one per legacy system" />
         <StatCard
           label="Running endpoints"
           value={String(running)}
           hint={running ? 'accepting calls with personal tokens' : 'no endpoint accepts calls'}
-          icon="server"
-          tone={running ? 'ok' : 'neutral'}
         />
         <StatCard
           label="Open confirmations"
           value={String(open)}
           hint={open ? 'operations and fields waiting for a person' : 'nothing waits for a person'}
-          icon="list-checks"
-          tone={open ? 'warn' : 'ok'}
         />
       </StatGrid>
-      <DataTable
-        title="All projects"
-        caption="Projects"
-        description="Unconfirmed operations count as critical and unconfirmed fields as personal until a person decides."
-        id="projects"
-        columns={[
-          'Project',
-          'Source',
-          { label: 'Operations', align: 'end' },
-          'Needs a human',
-          'Build flow',
-          'Endpoint',
-          { label: 'time-to-MCP', align: 'end' },
-        ]}
-        {...(xs.length
-          ? {}
-          : {
-              empty: (
-                <EmptyState
-                  icon="upload"
-                  title="No projects yet."
-                  text="Upload an OData $metadata, WSDL, RFC signature or COBOL copybook to create the first one."
-                  action={newButton}
-                />
-              ),
-            })}
-      >
-        {xs.map((x) => (
-          <tr data-project={x.project.id}>
-            <td>
-              <a class="cell-main" href={`/projects/${x.project.id}`}>
-                {x.project.name}
-              </a>
-              <span class="cell-sub mono">{x.project.id}</span>
-            </td>
-            <td>
-              <Badge tone="neutral">{kindLabel(x.project.kind)}</Badge>
-            </td>
-            <td class="ui-align-end">{x.operations}</td>
-            <td>
-              <span class="badge-row">
-                <Badge tone={x.unconfirmedOperations ? 'warn' : 'ok'}>
-                  {x.unconfirmedOperations} operation{x.unconfirmedOperations === 1 ? '' : 's'}
-                </Badge>
-                <Badge tone={x.unconfirmedFields ? 'warn' : 'ok'}>
-                  {x.unconfirmedFields} field{x.unconfirmedFields === 1 ? '' : 's'}
-                </Badge>
-              </span>
-            </td>
-            <td data-flow-done={String(x.flow.done)}>
-              <a href={`/projects/${x.project.id}/flow`}>
-                {x.flow.done} of {x.flow.total} stages done
-                <span class="visually-hidden"> for {x.project.name}</span>
-              </a>
-              <span class="progress" aria-hidden="true">
-                <span class={`progress-bar progress-${Math.round((x.flow.done / x.flow.total) * 8)}`}></span>
-              </span>
-            </td>
-            <td data-endpoint={x.running ? 'running' : 'stopped'}>{endpointBadge(x.running)}</td>
-            <td class="ui-align-end mono">{timeToMcp(x.sw)}</td>
-          </tr>
-        ))}
-      </DataTable>
+      {xs.length ? (
+        <DataTable
+          title="All projects"
+          caption="Projects"
+          description="Unconfirmed operations count as critical and unconfirmed fields as personal until a person decides."
+          id="projects"
+          columns={[
+            'Project',
+            'Source',
+            { label: 'Operations', align: 'end' },
+            'Needs a human',
+            'Build flow',
+            'Endpoint',
+            { label: 'time-to-MCP', align: 'end' },
+          ]}
+        >
+          {xs.map((x) => (
+            <tr data-project={x.project.id}>
+              <td>
+                <a class="cell-main" href={`/projects/${x.project.id}`}>
+                  {x.project.name}
+                </a>
+                <span class="cell-sub mono">{x.project.id}</span>
+              </td>
+              <td class="cell-muted">{kindLabel(x.project.kind)}</td>
+              <td class="ui-align-end">{x.operations}</td>
+              <td>
+                {x.unconfirmedOperations + x.unconfirmedFields ? (
+                  <span class="needs">
+                    <span class="needs-dot" aria-hidden="true"></span>
+                    {x.unconfirmedOperations} operation{x.unconfirmedOperations === 1 ? '' : 's'}, {x.unconfirmedFields}{' '}
+                    field{x.unconfirmedFields === 1 ? '' : 's'}
+                  </span>
+                ) : (
+                  <span class="needs cell-muted">None</span>
+                )}
+              </td>
+              <td data-flow-done={String(x.flow.done)}>
+                <a href={`/projects/${x.project.id}/flow`}>
+                  {x.flow.done} of {x.flow.total} stages done
+                  <span class="visually-hidden"> for {x.project.name}</span>
+                </a>
+                <span class="progress" aria-hidden="true">
+                  <span class={`progress-bar progress-${Math.round((x.flow.done / x.flow.total) * 8)}`}></span>
+                </span>
+              </td>
+              <td data-endpoint={x.running ? 'running' : 'stopped'}>{endpointBadge(x.running)}</td>
+              <td class="ui-align-end mono">{timeToMcp(x.sw)}</td>
+            </tr>
+          ))}
+        </DataTable>
+      ) : (
+        empty
+      )}
     </Layout>
   );
 }

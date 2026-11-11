@@ -211,7 +211,7 @@ export function Steps(props: {
         {props.items.map((s, i) => (
           <li class="ui-step">
             <span class="ui-step-number" aria-hidden="true">
-              {String(i + 1)}
+              {String(i + 1).padStart(2, '0')}
             </span>
             <h3 class="ui-step-title">{s.title}</h3>
             <p class="ui-step-text">{s.text}</p>

@@ -235,6 +235,22 @@ What we did not adopt and why:
 
 The showcase page shows a short version of these rules as a plain list with hairline dividers.
 
+### Sign-in and home screens
+
+- **Sign-in (`/login`).** A full-viewport two-column grid: the form column first (brand row, "Sign in", one muted
+  line, one bordered person list whose rows are separated by hairlines, password, one full-width primary button),
+  then a `panel` side column with the promise, three hairline-divided points and what each role can do. No card
+  around the form and no boxes inside boxes; the checked person has a neutral fill and a 2px ink edge.
+- **Landing page (`/`).** Every block sits on one 72rem column. The hero is left-aligned: a tight-tracked headline
+  whose second line is muted, one sentence, a primary and an outline button, then the product preview inside a
+  hairline frame. Section heads are left-aligned. "How it works" is three columns divided by hairlines with small
+  mono step numbers (`01`, `02`, `03`); "Guarded by default" is one grid whose cells share 1px `line` borders (no
+  separate cards, plain muted icons). The closing call to action is an open section under a hairline, not a box.
+- **Start page (`/projects`).** One page description (no second lead paragraph), three stat cards without icons
+  (label, large tabular value, muted hint), then the projects table. Source and open confirmations are plain text;
+  a 6px warn dot appears next to the counts only when something waits for a person. Without projects the page shows
+  one flat empty state with a hairline border, a plain muted icon and one primary action instead of an empty table.
+
 ## 4. Tokens
 
 All tokens live in `packages/ui-kit/src/tokens.ts` (`TOKENS.audit`, `TOKENS.dark`) and reach CSS as custom

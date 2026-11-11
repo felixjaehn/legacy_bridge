@@ -52,6 +52,26 @@ describe('public landing page at /', () => {
     expect(css).not.toMatch(/https?:\/\//i);
   });
 
+  it('steps and features are hairline-divided sections, not per-item cards; no gradient, glow or shadow', async () => {
+    const { app } = withConsole();
+    const { html } = await landing(app);
+    const root = parseHtml(html);
+    const cls = (e: { attrs: Record<string, string | undefined> }) => (e.attrs.class ?? '').split(/\s+/);
+    expect(all(root, (e) => cls(e).includes('ui-step'))).toHaveLength(3);
+    expect(all(root, (e) => cls(e).includes('ui-feature'))).toHaveLength(6);
+    expect(all(root, (e) => cls(e).includes('ui-card'))).toEqual([]);
+    expect(html).not.toMatch(/gradient|glow|shadow/i);
+    const css = await (await app.request(`${BASE}/assets/app.css`)).text();
+    const rule = (sel: string) =>
+      [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter((m) => m[1]!.split(',').some((s) => s.trim() === sel))
+        .map((m) => m[2]!)
+        .join(';');
+    // The closing call to action is an open section with a hairline on top, not a boxed card.
+    expect(rule('.landing-cta')).not.toMatch(/border-radius|background|(^|;)\s*border:/);
+    expect(rule('.landing-open')).toMatch(/border-top:1px solid var\(--color-line\)/);
+  });
+
   it('every link resolves: page anchors exist, routes answer without an error', async () => {
     for (const { app } of [withConsole(), setup()]) {
       const { html } = await landing(app);
