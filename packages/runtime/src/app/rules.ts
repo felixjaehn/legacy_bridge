@@ -82,9 +82,20 @@ export interface RuleWiring {
 export const isPlaceholder = (v: unknown): boolean => typeof v === 'string' && !!parsePlaceholder(v);
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Text the masking never changes: placeholders and UUIDs (correlation and approval ids). */
+/**
+ * Tokens the masking changes only as a whole: placeholders, UUIDs (correlation and approval ids), the scheme and
+ * authority of URLs (host and port; path and query are masked as usual) and ISO dates or timestamps. A resolved
+ * value inside one of them (a year in a date, a port in a URL) is left alone, so the masking cannot rewrite text
+ * the agent already knows and thereby reveal what a placeholder stands for. A token that is itself a resolved value
+ * (a resolved birth date) is still masked.
+ */
 const KEEP_RE = new RegExp(
-  `${PLACEHOLDER_RE.source}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`,
+  [
+    PLACEHOLDER_RE.source,
+    '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
+    '[a-zA-Z][a-zA-Z0-9+.-]*://[^\\s/?#<>"\'`]+',
+    '\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?',
+  ].join('|'),
   'g',
 );
 
@@ -121,7 +132,7 @@ export class ResolvedValues {
       let out = '';
       let at = 0;
       for (const m of s.matchAll(KEEP_RE)) {
-        out += s.slice(at, m.index).replace(re, (v) => this.byText.get(v) ?? v) + m[0];
+        out += s.slice(at, m.index).replace(re, (v) => this.byText.get(v) ?? v) + (this.byText.get(m[0]) ?? m[0]);
         at = m.index + m[0].length;
       }
       return out + s.slice(at).replace(re, (v) => this.byText.get(v) ?? v);

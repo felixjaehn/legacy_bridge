@@ -172,7 +172,11 @@ audit entry, no adapter call) with `<operation> is a write operation, and rules 
 What the template guarantees for personal values, whatever a rule returns: every clear value a rule obtained through
 `pii.clearOf` / `pii.resolve` during the request is recorded (`ResolvedValues`) and masked again with its own
 placeholder in everything the agent is told (text and structured content, as a whole value or inside a text). This
-covers numbers, which the PII session does not track. Values shorter than three characters are too generic to
+covers numbers, which the PII session does not track. The engine also masks the message of any error a step throws
+inside the local Gatekeeper read before the Gatekeeper records it, so a rejection such as "The salary 48213 is
+above the limit" reaches neither the agent nor the Audit log in clear. Placeholders, UUIDs, URL scheme and
+authority, and ISO dates or timestamps are masked only as a whole token, so the masking cannot rewrite a year in a
+date or a port in the approval URL and thereby reveal a placeholder. Values shorter than three characters are too generic to
 recognise and are skipped, like in the PII Guard. A value a rule **computes** (a sum, a delta, a reformatted
 amount) was never behind a placeholder and cannot be recognised: rules mint those with `pii.pseudonymise(value,
 label, subject)` (the payroll rules do this for new salaries and totals). Proven by

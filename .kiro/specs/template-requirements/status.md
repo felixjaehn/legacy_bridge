@@ -123,6 +123,14 @@ No rating in the summary changes; the closing rule (not counted) moves to `met`.
 - The approval screen refuses a single approver's correction of a compared value when the comparison has a threshold
   but no reference value.
 
+## Review round 2 of the app kit
+
+The review at `2d286e3` found two issues; both are fixed. A rule that names a resolved value in a rejection or an
+error no longer writes it into the Audit log: the engine masks the message before the Gatekeeper records the outcome
+entry. The masking leaves dates, URL hosts and ports, UUIDs and placeholders alone unless the whole token is a
+resolved value. Checks: `pnpm test` exit 0 with 113 of 113 test files and 1265 tests passed, 4 skipped; the other
+checks of round 1 exit 0 as well. No rating changes.
+
 ## Changes since 2fc0c13
 
 The commits `2fc0c13..5b703bb`: `f4c3587` and `c1c0f6e` (this status, review round 1), `29024f3` (runtime app kit:

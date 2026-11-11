@@ -133,6 +133,14 @@ const dryRunPassed = (v: unknown): boolean =>
   v.wouldSucceed !== false &&
   (v.wouldSucceed === true || v.valid === true || v.ok === true);
 
+/** The same error (same class, so ProposalRejected stays a rejection) with every resolved value masked. */
+function maskError(e: unknown, resolved: ResolvedValues): Error {
+  if (!(e instanceof Error)) return new Error(resolved.mask(String(e)));
+  e.message = resolved.mask(e.message);
+  if (e.stack) e.stack = resolved.mask(e.stack);
+  return e;
+}
+
 interface Prepared {
   params: Record<string, unknown>;
   evidence: Record<string, unknown>;
@@ -351,6 +359,7 @@ export function createAppServerFactory(o: AppServerOptions): (identity: Identity
       params: Record<string, unknown>,
       sensitivity: Record<string, FieldSensitivity>,
       intent: string | undefined,
+      resolved: ResolvedValues,
       fn: () => Promise<T>,
     ): Promise<{ result: GateResult; value?: T }> {
       const problem = await ready();
@@ -370,7 +379,13 @@ export function createAppServerFactory(o: AppServerOptions): (identity: Identity
         },
         {
           invoke: async () => {
-            value = await fn();
+            try {
+              value = await fn();
+            } catch (e) {
+              // The Gatekeeper records the error message in the outcome entry. A rule may have put a resolved
+              // value into it (a number, which the PII session does not track), so it is masked before it leaves.
+              throw maskError(e, resolved);
+            }
             return { data: value };
           },
         },
@@ -536,7 +551,7 @@ export function createAppServerFactory(o: AppServerOptions): (identity: Identity
         const { intent, input } = split(args);
         const rctx = ruleContext(client, resolved);
         const s = state(input);
-        const { result } = await local(ctx, t.name, input, fieldSensitivity(t.input), intent, async () => {
+        const { result } = await local(ctx, t.name, input, fieldSensitivity(t.input), intent, resolved, async () => {
           await runSteps(t.steps, s, rctx);
           return t.output === undefined ? s.steps : resolveExpr(t.output, scopeOf(s));
         });
@@ -561,41 +576,49 @@ export function createAppServerFactory(o: AppServerOptions): (identity: Identity
         const a = t.action;
         const texts = a.texts ?? {};
         const s = state(input);
-        const { result, value } = await local(ctx, t.name, input, fieldSensitivity(t.input), intent, async () => {
-          await runSteps(t.steps, s, rctx);
-          const scope = scopeOf(s);
-          const checks = a.checks !== undefined ? asChecks(resolveExpr(a.checks, scope)) : s.checks;
-          const params = resolveExpr(a.params, scope);
-          if (!isRecord(params))
-            throw new Error(
-              `The action params of ${t.name} do not resolve to an object. Fix "action.params" in app.json.`,
-            );
-          const evidence = a.evidence !== undefined ? resolveExpr(a.evidence, scope) : { checks };
-          const facts = a.facts !== undefined ? resolveExpr(a.facts, scope) : undefined;
-          const prepared: Prepared = {
-            params,
-            evidence: {
-              ...(isRecord(evidence) ? evidence : {}),
-              ...(a.kind ? { kind: a.kind } : {}),
-              app: { id: spec.app.id, version: spec.app.version },
-            },
-            ...(isRecord(facts) ? { facts: facts as unknown as GateFacts } : {}),
-            requiresSecondApproval:
-              a.requiresSecondApproval === undefined ? false : truthy(a.requiresSecondApproval, scope),
-            checks,
-            agent: {
-              checks: a.agent?.checks !== undefined ? asChecks(resolveExpr(a.agent.checks, scope)) : checks,
-              lines: a.agent?.lines !== undefined ? asLines(resolveExpr(a.agent.lines, scope)) : [],
-              view: (() => {
-                const v = a.agent?.view !== undefined ? resolveExpr(a.agent.view, scope) : {};
-                return isRecord(v) ? v : {};
-              })(),
-              withhold:
-                a.agent?.withholdApproverCount !== undefined ? truthy(a.agent.withholdApproverCount, scope) : false,
-            },
-          };
-          return prepared;
-        });
+        const { result, value } = await local(
+          ctx,
+          t.name,
+          input,
+          fieldSensitivity(t.input),
+          intent,
+          resolved,
+          async () => {
+            await runSteps(t.steps, s, rctx);
+            const scope = scopeOf(s);
+            const checks = a.checks !== undefined ? asChecks(resolveExpr(a.checks, scope)) : s.checks;
+            const params = resolveExpr(a.params, scope);
+            if (!isRecord(params))
+              throw new Error(
+                `The action params of ${t.name} do not resolve to an object. Fix "action.params" in app.json.`,
+              );
+            const evidence = a.evidence !== undefined ? resolveExpr(a.evidence, scope) : { checks };
+            const facts = a.facts !== undefined ? resolveExpr(a.facts, scope) : undefined;
+            const prepared: Prepared = {
+              params,
+              evidence: {
+                ...(isRecord(evidence) ? evidence : {}),
+                ...(a.kind ? { kind: a.kind } : {}),
+                app: { id: spec.app.id, version: spec.app.version },
+              },
+              ...(isRecord(facts) ? { facts: facts as unknown as GateFacts } : {}),
+              requiresSecondApproval:
+                a.requiresSecondApproval === undefined ? false : truthy(a.requiresSecondApproval, scope),
+              checks,
+              agent: {
+                checks: a.agent?.checks !== undefined ? asChecks(resolveExpr(a.agent.checks, scope)) : checks,
+                lines: a.agent?.lines !== undefined ? asLines(resolveExpr(a.agent.lines, scope)) : [],
+                view: (() => {
+                  const v = a.agent?.view !== undefined ? resolveExpr(a.agent.view, scope) : {};
+                  return isRecord(v) ? v : {};
+                })(),
+                withhold:
+                  a.agent?.withholdApproverCount !== undefined ? truthy(a.agent.withholdApproverCount, scope) : false,
+              },
+            };
+            return prepared;
+          },
+        );
         if (result.status !== 'ok' || !value)
           return fail(`${texts.rejected ?? 'Proposal rejected'}: ${gateProblem(result)}`);
         // The agent's view comes from the Gatekeeper's (pseudonymised) result, never from the raw rule values.
