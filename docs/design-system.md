@@ -12,12 +12,20 @@ view, the generator assistant, the landing page and the two apps (`apps/procurem
 part added in FEAT-003 brings KPI cards, charts, bar lists, ranked tables, facet filters and an activity feed in the
 manner of analytics products such as Profound.
 
+The visual reference is Profound ([tryprofound.com](https://www.tryprofound.com)): near-black and white, monochrome,
+flat, hairline borders, ink or white primary buttons, small medium-weight UI type, large tight-tracked numbers and
+colour only inside data and status. We follow that look without copying anything from it (section 2.1).
+
+There are no gradients in any mode: no linear, radial or conic gradient, no gradient text and no glow.
+`flatSurfaceFindings()` in `packages/ui-kit/src/css-lint.ts` fails the tests if a stylesheet adds one.
+
 Two modes exist:
 
-- **audit** (light, the default): calm, sober, white cards on a very light grey canvas. Auditors must trust it, so it
-  has no gradients, no decorative motion and every status is a printed word.
-- **dark**: near-black canvas and neutral grey panels without a blue tint, for demo surfaces and wall displays. The
-  mode changes nothing about meaning.
+- **audit** (light, the default): white cards with hairline borders on a `#fafafa` canvas, ink `#0a0a0a` text and
+  ink primary buttons. Auditors must trust it, so it has no gradients, no decorative shadows, no decorative motion and
+  every status is a printed word.
+- **dark**: `#000000` canvas, `#0a0a0a` cards and pure grey panels without any tint, white primary buttons with ink
+  text, for demo surfaces and wall displays. It has no gradients either, and the mode changes nothing about meaning.
 
 The showcase page reads no audit log, approval store or session. Every number, name and event on it is invented, and
 personal values appear only as placeholders such as `[[IBAN_20c2]]`. It opens with the principles (section 3), then
@@ -28,17 +36,17 @@ of links, and each token group and component specimen has its own anchor (for ex
 ## 2. Reference research
 
 We studied the products below for patterns. No code, assets, logos, icons or fonts were copied from any of them. The
-components are our own server-rendered implementations, the colours are our own tokens (the chart palette uses the
-published IBM Carbon hex values and order, which Carbon documents for reuse), and the only font is the system font
-stack.
+components are our own server-rendered implementations, the colours are our own tokens, and no font is downloaded
+(the stack names Inter first, which is used only when it is installed locally, then the system fonts).
 
 ### 2.1 Profound
 
 Links: [tryprofound.com](https://www.tryprofound.com) and the
 [activity logs documentation](https://docs.tryprofound.com/platform-config/activity-logs/about).
 
-What it does: near-black, monochrome surfaces with white and grey type and hairline borders; colour appears only in
-data. The "Command Center" preview shows big KPI numbers with a small label, a time-series line chart with compact y
+Profound is the visual reference for the whole system. What it does: near-black, monochrome, flat surfaces with white
+and grey type and hairline borders; no gradients and no decorative shadows; white or ink primary buttons; small
+medium-weight UI type and large numbers with tight tracking; colour appears only in data. The "Command Center" preview shows big KPI numbers with a small label, a time-series line chart with compact y
 ticks (300K, 200K, 100K, 0), first and last dates on the x axis, an "All time" range selector, a horizontal bar list
 ("Agent usage by category") on a 0 to 100 scale, a ranked "Power users" leaderboard and an "Active users" area chart.
 Activity logs list action, user, IP, category and time, offer filters with live counts and export exactly what the
@@ -46,13 +54,16 @@ filters show.
 
 What we adopted:
 
-- Monochrome chrome with colour only for data and status (`MetricCard`, `LineChart`, `BarList`).
-- Large tabular KPI numbers with a muted label and a change badge (`MetricCard`, `DeltaBadge`).
+- Monochrome, flat chrome with colour only for data and status (`MetricCard`, `LineChart`, `BarList`): hairline
+  borders instead of shadows, no gradients, neutral badges with a small status dot.
+- Ink primary buttons in light mode and white primary buttons in dark mode (`accent` equals the ink colour).
+- Large tabular KPI numbers in medium weight with tight tracking, a muted label and a coloured change
+  (`MetricCard`, `DeltaBadge`); no icon tiles.
 - Compact tick labels (`formatCompact`: 4.1K, 300K) and first/last x labels (`xLabelIndexes`).
 - The range selector as a segmented control of links (`SegmentedControl`: 24h, 7d, 30d, All time).
 - The bar list with the label on the bar and the value on the right (`BarList`), the leaderboard (`RankedTable`).
 - Filters with live counts that are links, so the URL holds the filter (`FacetFilter`).
-- The dark mode tuned to pure greys (panel `#171717`, line `#262626`).
+- The dark mode tuned to pure greys (canvas `#000000`, card `#0a0a0a`, panel `#141414`, line `#242424`).
 
 What we did not adopt and why:
 
@@ -75,9 +86,9 @@ mode, lighter text in dark mode.
 What we adopted:
 
 - The inverted-L `AppShell`: sidebar with grouped navigation and a top bar with context and actions.
-- One accent, kept out of the neutral scale; neutrals in dark mode carry no tint at all.
+- One primary colour, kept out of the status colours; neutrals in dark mode carry no tint at all.
 - Density: `DashboardGrid dense` and tight card paddings for overviews.
-- High contrast for text: ink is `#0f172a` on white and `#ffffff` on near-black.
+- High contrast for text: ink is `#0a0a0a` on white (19.80:1) and `#ededed` on near-black (16.91:1).
 
 What we did not adopt and why:
 
@@ -99,11 +110,13 @@ What we adopted:
 - One fixed meaning per neutral step (`NEUTRAL_STEPS`).
 - Named text styles that bundle size, line height, weight and tracking (`TYPE_STYLE_NAMES`, `.ui-text-<name>`).
 - Tabular numbers for every figure (`font-variant-numeric: tabular-nums` in metrics, tables and charts).
-- Borders drawn once (hairline `line`), translucent shadows (`shadow-sm/md/lg`).
+- Borders drawn once (hairline `line`). Geist's translucent shadows were dropped: one overlay shadow remains, for
+  floating menus only (`shadow-overlay`).
 
 What we did not adopt and why:
 
-- The Geist font: we load no web fonts (CSP and offline install); the system stack renders well on every platform.
+- The Geist font: we load no web fonts (CSP and offline install); Inter is used when installed locally, otherwise the
+  system stack.
 - The 10-step scale: we use the 12-step Radix layout, which adds steps for app backgrounds.
 
 ### 2.4 Radix Colors
@@ -151,13 +164,14 @@ never encode meaning with gradients.
 
 What we adopted:
 
-- The eight categorical colours in Carbon order for both modes (`chart.categorical`, `--chart-1` to `--chart-8`).
-- A five-step purple sequential palette, reversed in dark mode (`chart.sequential`, `--seq-1` to `--seq-5`).
-- A dash pattern per line series so lines stay apart without colour, and no gradient that carries meaning.
+- The method, not the colours: a fixed series order, monochrome sequential ramps, and no gradient that carries meaning.
+- A dash pattern per line series so lines stay apart without colour.
 
 What we did not adopt and why:
 
-- Carbon components and the IBM Plex font: we only needed the palette and its order.
+- The Carbon hex values and their purple-first order: on a monochrome, Profound-style page a purple first series
+  reads as decoration. Our own palette starts with the ink colour (section 4.2).
+- Carbon components and the IBM Plex font.
 - The alert palette as chart colours: status colours stay reserved for status, never for series.
 
 ### 2.7 Tremor
@@ -199,18 +213,27 @@ What we did not adopt and why:
 
 ## 3. Principles
 
-1. **Colour only for data and status.** Surfaces, borders and text are neutral. Series colours come from the chart
-   palette, status colours only mean status.
-2. **Monochrome chrome.** Sidebar, top bar, cards and tables use the neutral scale. Nothing is coloured for decoration.
-3. **One accent.** Indigo (`accent`) marks links, the current item and the one primary action of a page.
-4. **Density.** Small labels, tight cards, a 12-column grid; `DashboardGrid dense` for overviews and wall displays.
-5. **Tabular numbers.** Every figure uses tabular digits and compact formatting (`formatCompact`, `formatNumber`,
-   `formatPercent`, `formatDelta`), right-aligned in tables.
-6. **Every chart has a text and a table alternative.** Charts render a one-sentence summary for screen readers
+1. **No gradients anywhere.** No gradient fills, no gradient text and no glow, in light and dark mode alike. The
+   stylesheet lint (`flatSurfaceFindings()`) rejects them.
+2. **Flat surfaces: hairline borders, no decorative shadows; colour only for status and data.** Cards, buttons,
+   inputs and badges are separated by a 1px `line` border. Only floating menus carry `shadow-overlay`. Series colours
+   come from the chart palette, status colours only mean status.
+3. **Monochrome chrome.** Sidebar, top bar, cards, tables and the selected navigation item use the neutral scale.
+   Nothing is coloured for decoration and no icon sits in a tinted tile.
+4. **Ink primary action.** `accent` equals the ink colour: ink buttons with white text in audit mode, white buttons
+   with ink text in dark mode. Links and the current item use ink or a neutral background. Only the keyboard focus
+   ring is blue.
+5. **Density.** Small medium-weight labels, 2rem controls, tight cards, a 12-column grid; `DashboardGrid dense` for
+   overviews and wall displays.
+6. **Tabular numbers.** Every figure uses tabular digits and compact formatting (`formatCompact`, `formatNumber`,
+   `formatPercent`, `formatDelta`), right-aligned in tables. KPI values are large, medium weight, tracked tight.
+7. **Every chart has a text and a table alternative.** Charts render a one-sentence summary for screen readers
    (`describe*` helpers) and a data table with every value. The SVG is decorative.
-7. **Status is always a word plus colour.** `StatusBadge`, `DeltaBadge` and `Meter` print the word or number; the
-   colour only repeats it (WCAG 1.4.1).
-8. **The audit view stays sober.** No gradients, no motion that carries meaning, the same look for every reviewer.
+8. **Status is always a word plus colour.** `StatusBadge`, `DeltaBadge` and `Meter` print the word or number; the
+   colour dot only repeats it (WCAG 1.4.1).
+9. **The audit view stays sober.** No gradients, no motion that carries meaning, the same look for every reviewer.
+
+The showcase page shows a short version of these rules as a plain list with hairline dividers.
 
 ## 4. Tokens
 
@@ -232,91 +255,95 @@ and only on their own selectors. Transitions and animations must sit inside
 | Step | Meaning                                                     | Audit     | Ratio on step 1 | Dark      | Ratio on step 1 |
 | ---- | ----------------------------------------------------------- | --------- | --------------- | --------- | --------------- |
 | 1    | app background, card surface                                | `#ffffff` | -               | `#0a0a0a` | -               |
-| 2    | subtle background: table headers, code blocks, striped rows | `#f8fafc` | 1.05:1          | `#171717` | 1.10:1          |
-| 3    | component background: chips, segmented control track        | `#f1f5f9` | 1.10:1          | `#1f1f1f` | 1.20:1          |
-| 4    | hovered component background                                | `#eaeff5` | 1.16:1          | `#262626` | 1.31:1          |
-| 5    | pressed or selected component background, hairline borders  | `#e2e8f0` | 1.23:1          | `#2e2e2e` | 1.46:1          |
-| 6    | subtle borders and separators, chart grid lines             | `#d5dde7` | 1.37:1          | `#333333` | 1.57:1          |
-| 7    | interactive borders                                         | `#cbd5e1` | 1.48:1          | `#404040` | 1.91:1          |
-| 8    | hovered borders, chart axis lines                           | `#94a3b8` | 2.56:1          | `#525252` | 2.53:1          |
-| 9    | solid backgrounds, placeholder bars                         | `#64748b` | 4.76:1          | `#737373` | 4.18:1          |
-| 10   | hovered solid backgrounds                                   | `#56657a` | 5.94:1          | `#8a8a8a` | 5.73:1          |
-| 11   | secondary text and icons (4.5:1 on steps 1 and 2)           | `#475569` | 7.58:1          | `#a3a3a3` | 7.85:1          |
-| 12   | primary text and icons                                      | `#0f172a` | 17.85:1         | `#ffffff` | 19.80:1         |
+| 2    | subtle background: table headers, code blocks, striped rows | `#fafafa` | 1.04:1          | `#141414` | 1.07:1          |
+| 3    | component background: chips, segmented control track        | `#f2f2f2` | 1.12:1          | `#1a1a1a` | 1.14:1          |
+| 4    | hovered component background                                | `#efefef` | 1.15:1          | `#1f1f1f` | 1.20:1          |
+| 5    | pressed or selected component background, hairline borders  | `#ebebeb` | 1.19:1          | `#242424` | 1.28:1          |
+| 6    | subtle borders and separators, chart grid lines             | `#e0e0e0` | 1.32:1          | `#2e2e2e` | 1.46:1          |
+| 7    | interactive borders                                         | `#c7c7c7` | 1.69:1          | `#3d3d3d` | 1.82:1          |
+| 8    | hovered borders, chart axis lines                           | `#a3a3a3` | 2.52:1          | `#525252` | 2.53:1          |
+| 9    | solid backgrounds, placeholder bars                         | `#8a8a8a` | 3.45:1          | `#737373` | 4.18:1          |
+| 10   | hovered solid backgrounds                                   | `#7a7a7a` | 4.29:1          | `#878787` | 5.51:1          |
+| 11   | secondary text and icons (4.5:1 on steps 1 and 2)           | `#666666` | 5.74:1          | `#a1a1a1` | 7.66:1          |
+| 12   | primary text and icons                                      | `#0a0a0a` | 19.80:1         | `#ededed` | 16.91:1         |
 
 ### 4.2 Chart palette (categorical)
 
-Applied strictly in this order. The ratio is the lowest against `bg`, `panel` and `canvas`; WCAG 1.4.11 needs 3:1, and
-`dataVizFindings()` fails the tests below that.
+Applied strictly in this order. Series 1 is the ink colour, so a chart with one series stays monochrome, like the
+rest of the page. Series 2 to 7 are muted, evenly bright hues (blue, teal, amber, rose, violet, green) picked so
+neighbours differ in hue; series 8 is a mid grey for "other". The ratio is the lowest against `bg`, `panel` and
+`canvas`; WCAG 1.4.11 needs 3:1, and `dataVizFindings()` fails the tests below that. No series uses a gradient fill.
 
 | Token   | Audit     | Lowest ratio | Dark      | Lowest ratio |
 | ------- | --------- | ------------ | --------- | ------------ |
-| chart-1 | `#6929c4` | 7.28:1       | `#8a3ffc` | 3.58:1       |
-| chart-2 | `#1192e8` | 3.14:1       | `#33b1ff` | 7.58:1       |
-| chart-3 | `#005d5d` | 7.26:1       | `#007d79` | 3.59:1       |
-| chart-4 | `#9f1853` | 7.24:1       | `#ff7eb6` | 7.61:1       |
-| chart-5 | `#fa4d56` | 3.16:1       | `#fa4d56` | 5.34:1       |
-| chart-6 | `#570408` | 13.86:1      | `#fff1f1` | 16.31:1      |
-| chart-7 | `#198038` | 4.72:1       | `#6fdc8c` | 10.49:1      |
-| chart-8 | `#002d9c` | 10.65:1      | `#4589ff` | 5.36:1       |
+| chart-1 | `#0a0a0a` | 18.97:1      | `#ededed` | 15.74:1      |
+| chart-2 | `#2b6de0` | 4.61:1       | `#5b9bff` | 6.65:1       |
+| chart-3 | `#0e8a7e` | 4.06:1       | `#2fc2b0` | 8.30:1       |
+| chart-4 | `#b26b00` | 4.03:1       | `#e8a33d` | 8.54:1       |
+| chart-5 | `#d1365d` | 4.58:1       | `#f2668b` | 6.18:1       |
+| chart-6 | `#7347d6` | 5.59:1       | `#a68cf5` | 6.75:1       |
+| chart-7 | `#2f8a3b` | 4.17:1       | `#5fc46a` | 8.41:1       |
+| chart-8 | `#8a8a8a` | 3.31:1       | `#8f8f8f` | 5.70:1       |
 
-Series 5 (red) and series 7 (green) share hue families with the `bad` and `ok` status colours. A chart with five or
+Series 5 (rose) and series 7 (green) share hue families with the `bad` and `ok` status colours. A chart with five or
 more series can therefore show a series that reads as "bad" or "good". Do not place such a chart next to status
-colours without a legend, and keep charts that sit beside status badges or meters to four series or fewer. We keep
-Carbon's order instead of reordering, because Carbon chose that order for contrast between neighbouring colours.
+colours without a legend, and keep charts that sit beside status badges or meters to four series or fewer.
 
 ### 4.3 Sequential palette
 
-Smallest value first. Light mode: darker means more; dark mode: lighter means more. The low steps do not reach 3:1,
-so a cell coloured with them always prints its value. Ratio on `bg`.
+A pure grey ramp, smallest value first. Light mode: darker means more; dark mode: lighter means more. The low steps
+do not reach 3:1, so a cell coloured with them always prints its value. Ratio on `bg`.
 
 | Token | Audit     | Ratio   | Dark      | Ratio   |
 | ----- | --------- | ------- | --------- | ------- |
-| seq-1 | `#e8daff` | 1.32:1  | `#31135e` | 1.31:1  |
-| seq-2 | `#be95ff` | 2.35:1  | `#6929c4` | 2.56:1  |
-| seq-3 | `#8a3ffc` | 5.00:1  | `#8a3ffc` | 3.96:1  |
-| seq-4 | `#6929c4` | 7.74:1  | `#be95ff` | 8.42:1  |
-| seq-5 | `#31135e` | 15.16:1 | `#e8daff` | 14.99:1 |
+| seq-1 | `#ebebeb` | 1.19:1  | `#262626` | 1.31:1  |
+| seq-2 | `#c2c2c2` | 1.78:1  | `#4d4d4d` | 2.34:1  |
+| seq-3 | `#8f8f8f` | 3.23:1  | `#7a7a7a` | 4.61:1  |
+| seq-4 | `#5c5c5c` | 6.69:1  | `#ababab` | 8.62:1  |
+| seq-5 | `#1f1f1f` | 16.48:1 | `#e0e0e0` | 15.00:1 |
 
 ### 4.4 Surfaces, text, accent and status
 
-Ratio on `bg` (the card surface). Text tokens need 4.5:1, `control` and `focus` need 3:1.
+Ratio on `bg` (the card surface). Text tokens need 4.5:1, `control` and `focus` need 3:1. `accent` equals the ink
+colour, so the primary button is ink on white in audit mode and white on ink in dark mode (`onAccent` on `accent`:
+19.80:1 in both modes). The focus ring is the only blue in the chrome.
 
 | Token   | Meaning                             | Audit     | Ratio   | Dark      | Ratio   |
 | ------- | ----------------------------------- | --------- | ------- | --------- | ------- |
-| canvas  | app background behind cards         | `#f7f8fa` | 1.06:1  | `#000000` | 1.06:1  |
+| canvas  | app background behind cards         | `#fafafa` | 1.04:1  | `#000000` | 1.06:1  |
 | bg      | cards, tables, inputs               | `#ffffff` | -       | `#0a0a0a` | -       |
-| panel   | table headers, code, hover          | `#f8fafc` | 1.05:1  | `#171717` | 1.10:1  |
-| line    | hairline borders, drawn once        | `#e2e8f0` | 1.23:1  | `#262626` | 1.31:1  |
-| control | form control borders                | `#64748b` | 4.76:1  | `#737373` | 4.18:1  |
-| muted   | secondary text                      | `#475569` | 7.58:1  | `#a3a3a3` | 7.85:1  |
-| ink     | primary text                        | `#0f172a` | 17.85:1 | `#ffffff` | 19.80:1 |
-| accent  | links, current item, primary action | `#4338ca` | 7.90:1  | `#a5b4fc` | 9.93:1  |
-| focus   | keyboard focus ring                 | `#4338ca` | 7.90:1  | `#a5b4fc` | 9.93:1  |
-| ok      | success, approved, intact           | `#047857` | 5.48:1  | `#34d399` | 10.30:1 |
-| warn    | pending, waiting, near a limit      | `#a14a07` | 6.00:1  | `#fbbf24` | 11.86:1 |
-| bad     | blocked, rejected, broken chain     | `#be123c` | 6.29:1  | `#fb7185` | 7.36:1  |
-| info    | masked value, hint                  | `#1d4ed8` | 6.70:1  | `#93c5fd` | 10.98:1 |
+| panel   | table headers, code, hover          | `#fafafa` | 1.04:1  | `#141414` | 1.07:1  |
+| line    | hairline borders, drawn once        | `#ebebeb` | 1.19:1  | `#242424` | 1.28:1  |
+| control | form control borders                | `#8a8a8a` | 3.45:1  | `#737373` | 4.18:1  |
+| muted   | secondary text                      | `#666666` | 5.74:1  | `#a1a1a1` | 7.66:1  |
+| ink     | primary text                        | `#0a0a0a` | 19.80:1 | `#ededed` | 16.91:1 |
+| accent  | primary action, links, current item | `#0a0a0a` | 19.80:1 | `#ffffff` | 19.80:1 |
+| focus   | keyboard focus ring                 | `#0060df` | 5.62:1  | `#52a8ff` | 7.92:1  |
+| ok      | success, approved, intact           | `#0f7b4b` | 5.31:1  | `#3fc98a` | 9.36:1  |
+| warn    | pending, waiting, near a limit      | `#9a4a00` | 6.26:1  | `#f0b452` | 10.71:1 |
+| bad     | blocked, rejected, broken chain     | `#c0283f` | 5.81:1  | `#ff6b7f` | 7.22:1  |
+| info    | masked value, hint                  | `#2459c9` | 6.27:1  | `#6ea8ff` | 8.21:1  |
 
-Each status colour also has a tint (`okBg`, `warnBg`, `badBg`, `infoBg`) on which its text passes 4.5:1.
+Each status colour also has a tint (`okBg`, `warnBg`, `badBg`, `infoBg`) on which its text passes 4.5:1 (audit: ok
+4.97:1, warn 5.84:1, bad 5.27:1, info 5.73:1; dark: ok 8.13:1, warn 9.30:1, bad 6.57:1, info 7.22:1). Badges use the card background (`bg`) with a `line` border and ink text; only the dot carries the tone.
 
-The background of untrusted legacy text (`untrustedBg`) is `#f8fafc` in audit mode and `#111111` in dark mode. The
-dark value was `#0f0f12`, which had a slight blue tint; it is now a pure grey like every other dark surface. A test in
-`packages/ui-kit/test/dashboard-tokens.test.ts` checks that every dark surface token and every neutral step has equal
-red, green and blue values.
+The background of untrusted legacy text (`untrustedBg`) is `#fafafa` in audit mode and `#111111` in dark mode, a pure
+grey like every other dark surface. A test in `packages/ui-kit/test/dashboard-tokens.test.ts` checks that every dark
+surface token and every neutral step has equal red, green and blue values.
 
 ### 4.5 Type scale
 
-System fonts only (`ui-sans-serif, system-ui, ...` and `ui-monospace, ...`). Sizes in rem, so they follow the browser
+Inter first when it is installed locally, then system fonts (`ui-sans-serif, system-ui, ...` and
+`ui-monospace, ...`); nothing is downloaded. Sizes in rem, so they follow the browser
 font size. Use the class `.ui-text-<name>` or the variables `--type-<name>-size|line|weight|tracking`.
 
 | Style        | Size     | Line height | Weight | Tracking | Use                        |
 | ------------ | -------- | ----------- | ------ | -------- | -------------------------- |
-| `heading-32` | 2rem     | 2.5rem      | 600    | -0.04em  | page title on wide screens |
-| `heading-24` | 1.5rem   | 2rem        | 600    | -0.03em  | page title, KPI value      |
+| `heading-32` | 2rem     | 2.5rem      | 600    | -0.035em | page title on wide screens |
+| `heading-24` | 1.5rem   | 2rem        | 600    | -0.03em  | page title                 |
 | `heading-20` | 1.25rem  | 1.625rem    | 600    | -0.02em  | section title              |
-| `heading-16` | 1rem     | 1.5rem      | 600    | -0.01em  | card title                 |
-| `heading-14` | .875rem  | 1.25rem     | 600    | -0.005em | small card title           |
+| `heading-16` | 1rem     | 1.5rem      | 500    | -0.01em  | card title                 |
+| `heading-14` | .875rem  | 1.25rem     | 500    | -0.01em  | small card title           |
 | `label-14`   | .875rem  | 1.25rem     | 400    | 0        | most UI text               |
 | `label-13`   | .8125rem | 1rem        | 400    | 0        | table cells, filters       |
 | `label-12`   | .75rem   | 1rem        | 400    | 0        | axis ticks, captions       |
@@ -355,26 +382,27 @@ root size. The display sizes (2.25rem to 4.5rem) are allowed only on `.ui-hero-t
 
 In-between weights such as 650 are not allowed: system fonts render them inconsistently.
 
-### 4.7 Spacing, radius, shadows
+### 4.7 Spacing, radius, shadow
 
-| Token       | Value                                        | Use                                |
-| ----------- | -------------------------------------------- | ---------------------------------- |
-| space-xs    | .25rem                                       | icon gaps                          |
-| space-sm    | .5rem                                        | inside controls                    |
-| space-md    | 1rem                                         | card padding, grid gap             |
-| space-lg    | 1.75rem                                      | between sections                   |
-| space-xl    | 2.5rem                                       | page padding on wide screens       |
-| radius-xs   | 2px                                          | highlights, legend dots            |
-| radius-sm   | 4px                                          | inline code chips                  |
-| radius      | 8px                                          | controls, chips, swatches          |
-| radius-lg   | 12px                                         | cards, tables, callouts            |
-| radius-xl   | 16px                                         | large framed previews              |
-| radius-full | 999px                                        | pills, badges, meters              |
-| shadow-sm   | audit `0 1px 2px rgba(15, 23, 42, .06)`      | cards (dark: `rgba(0, 0, 0, .5)`)  |
-| shadow-md   | audit two soft layers                        | raised cards (dark adds a 4% ring) |
-| shadow-lg   | audit `0 12px 32px -12px rgba(15,23,42,.18)` | menus, landing preview             |
+| Token          | Value                                                     | Use                                     |
+| -------------- | --------------------------------------------------------- | --------------------------------------- |
+| space-xs       | .25rem                                                    | icon gaps                               |
+| space-sm       | .5rem                                                     | inside controls                         |
+| space-md       | 1rem                                                      | card padding, grid gap                  |
+| space-lg       | 1.75rem                                                   | between sections                        |
+| space-xl       | 2.5rem                                                    | page padding on wide screens            |
+| radius-xs      | 2px                                                       | highlights, legend dots                 |
+| radius-sm      | 4px                                                       | inline code chips, badges               |
+| radius         | 6px                                                       | buttons, inputs, swatches               |
+| radius-lg      | 10px                                                      | cards, tables, callouts                 |
+| radius-xl      | 12px                                                      | large framed previews                   |
+| radius-full    | 999px                                                     | dots, meters, avatars                   |
+| shadow-overlay | audit `0 8px 24px -8px rgba(0, 0, 0, .12)` plus a 4% ring | floating menus only (mobile, site menu) |
 
-Circles use `50%`; no other radius literal is allowed.
+There is one shadow. In dark mode it is `0 8px 24px -8px rgba(0, 0, 0, .8)` with a 6% white ring. Cards, buttons,
+inputs, badges and the landing preview have no shadow; a 1px `line` border separates them. `flatSurfaceFindings()`
+allows only `none`, `var(--shadow-overlay)`, inset hairlines in a colour token and focus rings, and it rejects every
+gradient, `background-clip: text` and glow. Circles use `50%`; no other radius literal is allowed.
 
 ### 4.8 Motion and layers
 
@@ -436,18 +464,18 @@ import { MetricCard, MetricGrid, formatCompact, formatDelta } from '@legacy-brid
 
 ### 5.2 Core components
 
-| Component                                                                                                | Purpose                             | Main props                                                                                               | Accessibility                                                      |
-| -------------------------------------------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `AppShell`                                                                                               | sidebar, top bar and `main#content` | `brand`, `nav`, `user`, `context`, `search`, `actions`, `footer`                                         | skip link, `aria-current`, a `<details>` menu below 64rem          |
-| `PageHeader`, `Breadcrumb`                                                                               | the page's only h1 with actions     | `title`, `eyebrow`, `description`, `actions`, `breadcrumb`                                               | breadcrumb is a labelled nav                                       |
-| `Button`, `ButtonLink`, `DownloadLink`                                                                   | actions                             | `variant` (primary, default, secondary, outline, ghost, link, approve, reject, gradient), `size`, `icon` | icon-only buttons need `label`                                     |
-| `Badge`, `StatusBadge`                                                                                   | labels and status words             | `tone`, `icon`; `status`, `label`                                                                        | the word is always printed                                         |
-| `Callout`                                                                                                | messages                            | `tone` (info, ok, warn, bad), `title`                                                                    | only `bad` uses `role="alert"`                                     |
-| `Card`, `CardHeader`, `CardBody`, `CardFooter`                                                           | the surface of every block          | `as`, `labelledBy`; `title`, `level`, `description`, `badge`, `actions`                                  | heading level is chosen by the page                                |
-| `DataTable`, `Table`                                                                                     | captioned tables in a card          | `caption`, `columns`, `title`, `level`, `empty`, `footer`                                                | real `<table>` with `scope="col"`; hidden headers stay for readers |
-| `TabNav`                                                                                                 | links between pages of one area     | `label`, `items` (label, href, current, count), `variant`                                                | a nav with `aria-current`, not an ARIA tablist                     |
-| `EmptyState`                                                                                             | nothing to show yet                 | `title`, `text`, `icon`, `action`                                                                        | says what is missing and what makes it appear                      |
-| `StatGrid`, `StatCard`, `KeyValue`, `CodeBlock`, `Field`, `CheckboxGroup`, `SearchField`, `TrafficLight` | earlier console building blocks     | see `packages/ui-kit/src/components/ui/`                                                                 | covered by `packages/ui-kit/test/ui.test.ts`                       |
+| Component                                                                                                | Purpose                             | Main props                                                                                     | Accessibility                                                      |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `AppShell`                                                                                               | sidebar, top bar and `main#content` | `brand`, `nav`, `user`, `context`, `search`, `actions`, `footer`                               | skip link, `aria-current`, a `<details>` menu below 64rem          |
+| `PageHeader`, `Breadcrumb`                                                                               | the page's only h1 with actions     | `title`, `eyebrow`, `description`, `actions`, `breadcrumb`                                     | breadcrumb is a labelled nav                                       |
+| `Button`, `ButtonLink`, `DownloadLink`                                                                   | actions                             | `variant` (primary, default, secondary, outline, ghost, link, approve, reject), `size`, `icon` | icon-only buttons need `label`                                     |
+| `Badge`, `StatusBadge`                                                                                   | labels and status words             | `tone`, `icon`; `status`, `label`                                                              | the word is always printed                                         |
+| `Callout`                                                                                                | messages                            | `tone` (info, ok, warn, bad), `title`                                                          | only `bad` uses `role="alert"`                                     |
+| `Card`, `CardHeader`, `CardBody`, `CardFooter`                                                           | the surface of every block          | `as`, `labelledBy`; `title`, `level`, `description`, `badge`, `actions`                        | heading level is chosen by the page                                |
+| `DataTable`, `Table`                                                                                     | captioned tables in a card          | `caption`, `columns`, `title`, `level`, `empty`, `footer`                                      | real `<table>` with `scope="col"`; hidden headers stay for readers |
+| `TabNav`                                                                                                 | links between pages of one area     | `label`, `items` (label, href, current, count), `variant`                                      | a nav with `aria-current`, not an ARIA tablist                     |
+| `EmptyState`                                                                                             | nothing to show yet                 | `title`, `text`, `icon`, `action`                                                              | says what is missing and what makes it appear                      |
+| `StatGrid`, `StatCard`, `KeyValue`, `CodeBlock`, `Field`, `CheckboxGroup`, `SearchField`, `TrafficLight` | earlier console building blocks     | see `packages/ui-kit/src/components/ui/`                                                       | covered by `packages/ui-kit/test/ui.test.ts`                       |
 
 Helpers: `formatCompact`, `formatNumber`, `formatPercent`, `formatDelta` (`src/format.ts`); `niceTicks`, `linePath`,
 `areaPath`, `barGeometry`, `stackedBarGeometry`, `barListWidths`, `donutArcs`, `arcPath` and the `describe*`

@@ -755,8 +755,10 @@ ${scaleSampleClasses()}
   background:var(--color-bg); color:var(--color-ink); font-size:var(--font-size-xs); text-decoration:none; }
 .ui-toc-list a:hover { border-color:var(--color-control); }
 .ui-anchor-target { scroll-margin-top:4.5rem; }
-.ui-principles { margin:0; padding-left:1.25rem; display:grid; gap:.375rem; }
+.ui-principles { list-style:none; margin:0 0 var(--space-lg); padding:0; border-bottom:1px solid var(--color-line); }
+.ui-principles-item { padding:.75rem 0; border-top:1px solid var(--color-line); font-size:var(--font-size-sm); }
 .ui-principles strong { font-weight:var(--weight-medium); }
+.ui-principles-detail { color:var(--color-muted); }
 .ui-shadow-sample-overlay { box-shadow:var(--shadow-overlay); border-radius:var(--radius); }
 @media (forced-colors: active) { .ui-swatch-chip { forced-color-adjust:none; } }
 `;

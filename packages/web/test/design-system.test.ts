@@ -16,6 +16,7 @@ import {
 } from '@legacy-bridge/ui-kit';
 import { describe, expect, it } from 'vitest';
 import { designSystemQuery } from '../src/server/design-system.tsx';
+import { APP_CSS } from '../src/server/assets.ts';
 import { BASE, login, recordingTarget, requestApproval, setup } from './helpers.ts';
 
 const withConsole = () => setup({ console: { root: mkdtempSync(join(tmpdir(), 'design-system-')) } });
@@ -200,22 +201,108 @@ describe('public design system page at /design-system', () => {
     for (const n of ['xs', 'sm', 'xl', 'full']) expect(UI_CSS).toContain(`.ui-radius-sample-${n} {`);
   });
 
-  it('explains itself with a principles card near the top', async () => {
+  it('explains itself with a plain principles list near the top, including the flat, gradient-free rules', async () => {
     const { app } = setup();
     for (const q of ['', '?mode=dark']) {
       const root = parseHtml((await get(app, q)).html);
-      const card = all(root, (e) => e.attrs.id === 'principles')[0];
-      expect(card, q).toBeDefined();
-      const items = all(card!, (e) => e.tag === 'li').map(textContent);
-      expect(items.length).toBeGreaterThanOrEqual(4);
-      expect(items.length).toBeLessThanOrEqual(5);
+      const section = all(root, (e) => e.attrs.id === 'principles')[0];
+      expect(section, q).toBeDefined();
+      // A simple list with hairline dividers, not a boxed numbered card.
+      expect(section!.tag, q).toBe('section');
+      expect(
+        all(section!, (e) => (e.attrs.class ?? '').split(' ').includes('ui-card')),
+        q,
+      ).toEqual([]);
+      expect(
+        all(section!, (e) => e.tag === 'ol'),
+        q,
+      ).toEqual([]);
+      const items = all(section!, (e) => e.tag === 'li').map(textContent);
+      expect(items.length).toBeGreaterThanOrEqual(5);
+      expect(items.length).toBeLessThanOrEqual(7);
       const joined = items.join(' ').toLowerCase();
-      for (const phrase of ['data and status', 'word', 'monochrome', 'one accent', 'tabular'])
+      for (const phrase of [
+        'no gradients anywhere',
+        'flat surfaces',
+        'hairline borders',
+        'no decorative shadows',
+        'status and data',
+        'word',
+        'monochrome',
+        'tabular',
+      ])
         expect(joined, phrase).toContain(phrase);
       // The principles come before the example dashboard.
       const ids = all(root, (e) => e.attrs.id !== undefined).map((e) => e.attrs.id);
       expect(ids.indexOf('principles')).toBeLessThan(ids.indexOf('dashboard'));
     }
+    expect(UI_CSS).toMatch(/\.ui-principles-item \{[^}]*border-top:1px solid var\(--color-line\)/);
+  });
+
+  it('opens with a plain h1 and one muted lead sentence: no badge eyebrow, no info callout', async () => {
+    const { app } = setup();
+    for (const q of ['', '?mode=dark']) {
+      const root = parseHtml((await get(app, q)).html);
+      const header = all(root, (e) => (e.attrs.class ?? '').split(' ').includes('ui-page-header'))[0];
+      expect(header, q).toBeDefined();
+      expect(
+        all(header!, (e) => (e.attrs.class ?? '').includes('ui-page-eyebrow')),
+        q,
+      ).toEqual([]);
+      expect(
+        all(header!, (e) => (e.attrs.class ?? '').split(' ').includes('ui-badge')),
+        q,
+      ).toEqual([]);
+      const lead = all(header!, (e) => (e.attrs.class ?? '').includes('ui-page-description')).map(textContent);
+      expect(lead, q).toHaveLength(1);
+      expect(lead[0]!.toLowerCase()).toContain('invented example data');
+      // The only callouts on the page are the specimens inside the component gallery.
+      const ids = all(root, (e) => e.attrs.id !== undefined).map((e) => e.attrs.id!);
+      const callouts = all(root, (e) => (e.attrs.class ?? '').split(' ').includes('ui-callout'));
+      const gallery = all(root, (e) => e.attrs.id === 'component-callout')[0]!;
+      const inGallery = all(gallery, (e) => (e.attrs.class ?? '').split(' ').includes('ui-callout'));
+      expect(callouts.length, q).toBe(inGallery.length);
+      expect(ids.indexOf('component-callout')).toBeGreaterThan(ids.indexOf('principles'));
+    }
+  });
+
+  it('has no gradient anywhere: no gradient class, no hero glow, no gradient Button variant, no gradient() in APP_CSS', async () => {
+    const { app } = setup();
+    expect(APP_CSS).not.toMatch(/gradient\(/i);
+    expect(APP_CSS).not.toMatch(/ui-button-gradient|ui-gradient-text|ui-hero-glow/);
+    for (const q of ['', '?mode=dark', '?range=24h&mode=dark']) {
+      const { html } = await get(app, q);
+      const root = parseHtml(html);
+      expect(html, q).not.toMatch(/gradient\(/i);
+      const classes = all(root, (e) => e.attrs.class !== undefined).map((e) => e.attrs.class!);
+      expect(
+        classes.filter((c) => /gradient|hero-glow/i.test(c)),
+        q,
+      ).toEqual([]);
+      const buttons = all(all(root, (e) => e.attrs.id === 'component-button')[0]!, (e) => e.tag === 'button');
+      expect(buttons.length, q).toBeGreaterThanOrEqual(6);
+      expect(buttons.map(textContent), q).not.toContain('gradient');
+      // The shadow foundation shows the one overlay shadow, not a sm/md/lg scale.
+      const shadow = all(root, (e) => e.attrs.id === 'foundation-shadow')[0]!;
+      expect(textContent(shadow), q).toContain('shadow-overlay');
+      expect(textContent(shadow), q).toMatch(/no gradients/i);
+      expect(html, q).not.toMatch(/ui-shadow-sample-(sm|md|lg)\b/);
+    }
+  });
+
+  it('the example dashboard uses plain stat cards: no icon tiles, medium-weight tabular numbers, chart-1 is ink', async () => {
+    const { app } = setup();
+    for (const mode of ['audit', 'dark'] as const) {
+      const root = parseHtml((await get(app, mode === 'dark' ? '?mode=dark' : '')).html);
+      const dashboard = all(root, (e) => e.tag === 'section' && e.attrs['aria-labelledby'] === 'dashboard')[0]!;
+      expect(
+        all(dashboard, (e) => (e.attrs.class ?? '').includes('ui-metric-icon')),
+        mode,
+      ).toEqual([]);
+      expect(all(dashboard, (e) => (e.attrs.class ?? '').includes('ui-metric-value')).length, mode).toBe(4);
+      expect(TOKENS[mode].chart.categorical[0]).toBe(TOKENS[mode].color.ink);
+    }
+    expect(UI_CSS).toMatch(/\.ui-metric-value \{[^}]*font-weight:var\(--weight-medium\)/);
   });
 
   it('lists every foundations block and component specimen in an "On this page" nav that resolves', async () => {

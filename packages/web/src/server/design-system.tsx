@@ -347,7 +347,6 @@ function ExampleDashboard(props: { q: DesignSystemQuery }) {
           delta={formatDelta(spec.approvals[0], spec.approvals[1], opts)}
           positive="down"
           hint="a second person must decide"
-          icon="clock"
         />
         <MetricCard
           label="Blocked calls"
@@ -357,12 +356,7 @@ function ExampleDashboard(props: { q: DesignSystemQuery }) {
           hint="denied by a Cedar policy or the kill switch"
           sparkline={d.blockedPerPoint}
         />
-        <MetricCard
-          label="Audit chain status"
-          value="Intact"
-          hint="example: verified 2 minutes ago"
-          icon="shield-check"
-        />
+        <MetricCard label="Audit chain status" value="Intact" hint="example: verified 2 minutes ago" />
       </MetricGrid>
       <DashboardGrid label="Example dashboard">
         <DashboardCell span={8}>
@@ -746,8 +740,9 @@ function foundationBlocks(mode: Mode): Block[] {
     },
     {
       id: 'foundation-shadow',
-      title: 'Shadow',
-      description: 'One shadow, for floating menus only. Cards, buttons and inputs use a hairline border.',
+      title: 'Shadow and gradients',
+      description:
+        'One shadow, for floating menus only. Cards, buttons and inputs use a hairline border. No gradients in any mode: no gradient fills, no gradient text, no glow; the stylesheet lint rejects them.',
       span: 4,
       body: (
         <div class="ui-shape-grid">
@@ -976,29 +971,37 @@ function Components() {
 
 const PRINCIPLES: Array<{ rule: string; detail: string }> = [
   {
-    rule: 'Colour is for data and status only.',
-    detail: 'Charts, deltas and status badges carry colour; nothing else.',
+    rule: 'No gradients anywhere.',
+    detail: 'No gradient fills, no gradient text and no glow, in light and dark mode alike.',
   },
-  { rule: 'Every status has a word.', detail: 'Tone and icon repeat the word; they never replace it.' },
-  { rule: 'The chrome stays monochrome.', detail: 'Surfaces, borders, navigation and text are greys.' },
-  { rule: 'There is one accent.', detail: 'It marks links, the current item and the primary action.' },
+  {
+    rule: 'Flat surfaces: hairline borders, no decorative shadows; colour only for status and data.',
+    detail: 'Cards, buttons and inputs are separated by a 1px line. Only floating menus carry a shadow.',
+  },
+  { rule: 'Every status has a word.', detail: 'Tone dot and icon repeat the word; they never replace it.' },
+  {
+    rule: 'The chrome stays monochrome.',
+    detail: 'Surfaces, borders, navigation and text are greys; the primary action is ink on white or white on ink.',
+  },
   { rule: 'Numbers are tabular.', detail: 'Figures use tabular digits and align right, so columns line up.' },
 ];
 
 function Principles() {
   return (
-    <Card id="principles" class="ui-anchor-target">
-      <CardHeader title="Principles" description="Five rules every screen follows. Details in docs/design-system.md." />
-      <CardBody>
-        <ol class="ui-principles">
-          {PRINCIPLES.map((p) => (
-            <li>
-              <strong>{p.rule}</strong> {p.detail}
-            </li>
-          ))}
-        </ol>
-      </CardBody>
-    </Card>
+    <section id="principles" class="ui-anchor-target" aria-labelledby="principles-title">
+      <SectionHeader
+        id="principles-title"
+        title="Principles"
+        description="Five rules every screen follows. Details in docs/design-system.md."
+      />
+      <ul class="ui-principles">
+        {PRINCIPLES.map((p) => (
+          <li class="ui-principles-item">
+            <strong>{p.rule}</strong> <span class="ui-principles-detail">{p.detail}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -1056,14 +1059,9 @@ export function DesignSystemPage(props: { query: DesignSystemQuery }) {
           }
         >
           <PageHeader
-            eyebrow={<Badge tone="accent">Read-only showcase</Badge>}
             title="Design system"
-            description="One design system for the console, the approval screen, the auditor view and the apps. Colour is for data and status only; the chrome stays monochrome."
+            description="One flat, monochrome design system for the console, the approval screen, the auditor view and the apps; every number, name and event on this page is invented example data, and personal values appear only as placeholders such as [[IBAN_20c2]]."
           />
-          <Callout tone="info" title="Example data">
-            Every number, name and event on this page is invented example data. The page reads no audit log, approval or
-            session, and personal values appear only as placeholders such as [[IBAN_20c2]].
-          </Callout>
           <Principles />
           <ExampleDashboard q={q} />
           <Foundations mode={q.mode} />
