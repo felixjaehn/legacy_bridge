@@ -165,31 +165,40 @@ with `bridge enrich field`. `buildDataMap(irs, { probe })` (CLI `bridge data map
 - `console: { root, adapterOverrides?, hosts? }` adds the console (`/projects`) and hosted endpoints (`/mcp/<id>`)
   through `HostRegistry` and `prepareTarget` from `@legacy-bridge/runtime` ([docs/hosted-console.md](hosted-console.md)).
 
-## A minimal app
+## A new app from a spec
 
-`bridge new app <name>` writes this template to `apps/<name>/` (run `pnpm install` afterwards to link the workspace
-packages). It refuses invalid names and existing folders.
+An app is one declarative file (`app.json`: targets, policies, settings, profile and tools as steps, conditions and
+actions) plus a small rules module (`src/rules.ts`). Describe the app with the spec template
+[.kiro/specs/app-template/requirements.md](../.kiro/specs/app-template/requirements.md) (example:
+[app.json](../.kiro/specs/app-template/app.json)), then create it:
+
+```sh
+bridge new app <name> --spec <app.json> [--profile read-only|read-write]   # without --spec: start from the example
+bridge new app --check <name>    # exit 0 when the template-owned files match, 1 naming each file that differs
+bridge new app --update <name>   # re-render the template-owned files, add missing starter files
+```
+
+Run `pnpm install` afterwards to link the workspace packages. The command refuses invalid names, existing folders and
+a spec whose `app.id` differs from `<name>`; exit code 2 means a usage error. `--profile read-only` writes that
+profile into `app.json` and leaves out `propose` and `apply` tools.
 
 ```text
 apps/<name>/
-  package.json            @legacy-bridge/<name>, depends on @legacy-bridge/runtime and @legacy-bridge/adapters
-  README.md
-  policies/<name>.cedar   comments only: default deny until you add permits
-  src/index.ts            createApp(generatedDir, { home?, hooks? }) using public APIs only
-  test/app.test.ts        checks that the app starts with default deny
+  app.json                the app spec (yours), validated by AppSpecSchema of @legacy-bridge/runtime
+  policies/<name>.cedar   comments only: default deny until you add permits (yours)
+  src/rules.ts            defineRules({...}): one stub per rule the spec names, each refuses until implemented (yours)
+  package.json            @legacy-bridge/<name>, depends on @legacy-bridge/runtime and @legacy-bridge/adapters (yours)
+  README.md               (yours)
+  test/app.test.ts        the spec loads, default deny (yours)
+  src/index.ts            template-owned: createApp(options) = createAppFromSpec(app.json, rules)
+  test/package.test.ts    template-owned: checkAppBoundary(appDir, { indexSha256 }) must report nothing
 ```
 
-```ts
-import '@legacy-bridge/adapters';
-import { BridgeEnvironment, createAdapter, createBridgeServerFactory, loadTarget } from '@legacy-bridge/runtime';
-
-export async function createApp(generatedDir: string) {
-  const target = loadTarget(generatedDir, [APP_POLICY_FILE]);
-  const env = BridgeEnvironment.open({ policies: target.policies, approvalBaseUrl: 'http://localhost:4747' });
-  const adapter = await createAdapter(target);
-  return createBridgeServerFactory({ ir: target.ir, adapter, env, requiresSecondApproval, evidence });
-}
-```
+The architecture test `checkAppBoundary` (from `@legacy-bridge/runtime`) fails when the app imports a deep path or
+leaves its folder, uses the MCP SDK v1, pins a skeleton package to anything but `workspace:*`, or when a file under
+`src/` registers tools by hand, builds an MCP server, calls the Gatekeeper or an adapter directly or constructs an
+adapter, and when `src/index.ts` differs from the rendered file. The render functions (`renderTemplateFiles`,
+`renderStarterFiles`) are exported by `@legacy-bridge/cli` and deterministic.
 
 ## The two apps
 

@@ -224,3 +224,30 @@ Differences the rebuild has to accept: query texts are built from the Gatekeeper
 price comparison text uses the raw value); every app tool waits for the known-values registration (today payroll's
 apply does not); the purchase-order `pending` result also carries `requiresSecondApproval` unless withheld; derived
 numbers in descriptions (for example a percentage) need their own setting.
+
+## 9. `bridge new app` and the architecture check
+
+`bridge new app <name> [--spec <app.json>] [--profile read-only|read-write]` (`packages/cli/src/new-app.ts`, render
+functions in `packages/cli/src/app-template.ts`, exported from `@legacy-bridge/cli`) creates `apps/<name>/` from a
+spec. Without `--spec` the example `.kiro/specs/app-template/app.json` is the starter (id, title, policy file and the
+tool-name prefix replaced). Relative paths of a copied spec (`targets.*.dir`, `adapterBaseDir`, `$schema`) are
+rebased so they still name the same files from the app folder. `--profile read-only` writes the profile and leaves
+out `propose` and `apply` tools (reported).
+
+Files are either template-owned or starters:
+
+- Template-owned (`TEMPLATE_FILES`): `src/index.ts` (identical for every app; `createApp(options)` calls
+  `createAppFromSpec` with `app.json` and `src/rules.ts`, re-exports the rules module's named exports and passes its
+  optional `settingsSchema`) and `test/package.test.ts` (calls `checkAppBoundary(appDir, { indexSha256 })`).
+  `bridge new app --check <name>` re-renders them from `app.json` and exits 1 naming each differing file;
+  `--update <name>` re-writes them and adds missing starter files.
+- Starters, written only when missing and then owned by the app: `app.json`, the policy files of `spec.policies`
+  (default deny with commented examples), `src/rules.ts` (one stub per referenced rule that throws
+  `ProposalRejected('Rule <x> is not implemented yet.')`), `package.json`, `README.md`, `test/app.test.ts`.
+  `package.json` is a starter because apps add their own dependencies (mocks for demos, zod, test tools); its
+  invariants are checked by `checkAppBoundary` instead.
+
+`checkAppBoundary` lives in `@legacy-bridge/runtime` (every app depends on it), so apps need no dependency on the
+CLI. The rendered test holds the SHA-256 of the rendered `src/index.ts`; the test file itself is covered by
+`--check`. All rendered files are in prettier format (`formatJson` reproduces prettier's JSON layout, checked by a
+property-based test against prettier).

@@ -1,0 +1,201 @@
+{
+  "$schema": "../../../packages/runtime/app.schema.json",
+  "specVersion": 1,
+  "app": {
+    "id": "parcel-desk",
+    "version": "0.1.0",
+    "title": "Parcel desk",
+    "description": "Example app of the spec template: look up shipments of the Parcel Tracking carrier and book a redelivery after a second person approved it.",
+    "profile": "read-write"
+  },
+  "targets": {
+    "parcels": {
+      "dir": "../../../generated/parcel-tracking",
+      "kind": "soap",
+      "expose": "none"
+    }
+  },
+  "policies": ["policies/parcel-desk.cedar"],
+  "settings": {
+    "maxDaysAhead": 14,
+    "maxShipments": 20
+  },
+  "tools": [
+    {
+      "kind": "operation",
+      "name": "parcel_desk_track_shipment",
+      "title": "Track one shipment",
+      "description": "Status, events and delivery estimate of one shipment by tracking number. Read only.",
+      "placeholderNote": true,
+      "input": [
+        {
+          "name": "trackingNumber",
+          "type": "string",
+          "pattern": "^PT\\d{10}$",
+          "description": "Tracking number, e.g. PT0000000001"
+        }
+      ],
+      "target": "parcels",
+      "operation": "parcel_tracking_track_shipment"
+    },
+    {
+      "kind": "query",
+      "name": "parcel_desk_list_shipments",
+      "title": "List the shipments of a customer",
+      "description": "The latest shipments of one customer (at most {$settings.maxShipments}), optionally of one status. Read only.",
+      "placeholderNote": true,
+      "input": [
+        {
+          "name": "customerId",
+          "type": "string",
+          "pattern": "^\\d{1,10}$",
+          "description": "Customer number, e.g. 1000"
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "enum": ["CREATED", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "RETURNED"],
+          "optional": true
+        }
+      ],
+      "steps": [
+        {
+          "read": {
+            "target": "parcels",
+            "operation": "parcel_tracking_list_shipments_by_customer",
+            "params": {
+              "customerId": "$input.customerId",
+              "status": "$input.status",
+              "maxResults": "$settings.maxShipments"
+            },
+            "as": "shipments"
+          }
+        }
+      ],
+      "output": "$steps.shipments",
+      "respond": {
+        "text": "Shipments of customer {$input.customerId}:",
+        "lines": {
+          "each": "$result.shipment",
+          "line": "  {$item.trackingNumber} {$item.status}, shipped {$item.shippedOn}",
+          "empty": "  none"
+        }
+      }
+    },
+    {
+      "kind": "propose",
+      "name": "parcel_desk_propose_redelivery",
+      "title": "Propose a redelivery",
+      "description": "Checks a redelivery date for one shipment (at most {$settings.maxDaysAhead} days ahead) and opens an approval request for a different person. Insured shipments need two approvers. It never books by itself.",
+      "input": [
+        {
+          "name": "trackingNumber",
+          "type": "string",
+          "pattern": "^PT\\d{10}$"
+        },
+        {
+          "name": "preferredDate",
+          "type": "date",
+          "description": "Redelivery date, YYYY-MM-DD, after today"
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "max": 200,
+          "optional": true
+        }
+      ],
+      "steps": [
+        {
+          "read": {
+            "target": "parcels",
+            "operation": "parcel_tracking_track_shipment",
+            "params": {
+              "trackingNumber": "$input.trackingNumber"
+            },
+            "as": "shipment"
+          }
+        },
+        {
+          "require": {
+            "that": {
+              "not": {
+                "in": ["$steps.shipment.status", ["DELIVERED", "RETURNED"]]
+              }
+            },
+            "otherwise": "Shipment {$input.trackingNumber} is already {$steps.shipment.status}. It cannot be redelivered."
+          }
+        },
+        {
+          "require": {
+            "that": {
+              "gt": ["$input.preferredDate", "$today"]
+            },
+            "otherwise": "The redelivery date {$input.preferredDate} is not after today. Pick a later date."
+          }
+        },
+        {
+          "rule": "redeliveryWindow",
+          "as": "window"
+        },
+        {
+          "check": {
+            "id": "window",
+            "label": "Redelivery date",
+            "when": {
+              "lte": ["$input.preferredDate", "$steps.window.latest"]
+            },
+            "status": "green",
+            "reason": "within {$settings.maxDaysAhead} days",
+            "otherwise": {
+              "status": "red",
+              "reason": "later than {$steps.window.latest}"
+            }
+          }
+        },
+        {
+          "check": {
+            "id": "insured",
+            "label": "Insurance",
+            "when": {
+              "eq": ["$steps.shipment.insured", true]
+            },
+            "status": "amber",
+            "reason": "insured shipment, a second approver is required",
+            "otherwise": {
+              "status": "green",
+              "reason": "not insured"
+            }
+          }
+        }
+      ],
+      "action": {
+        "target": "parcels",
+        "operation": "parcel_tracking_request_redelivery",
+        "kind": "parcel-redelivery",
+        "params": {
+          "trackingNumber": "$input.trackingNumber",
+          "preferredDate": "$input.preferredDate",
+          "note": "$input.note"
+        },
+        "requiresSecondApproval": {
+          "anyCheck": "amber"
+        },
+        "next": "parcel_desk_apply_redelivery",
+        "texts": {
+          "pending": "Not booked yet: a different person must approve this redelivery."
+        }
+      }
+    },
+    {
+      "kind": "apply",
+      "name": "parcel_desk_apply_redelivery",
+      "title": "Book an approved redelivery",
+      "description": "Books the approved redelivery. Only works after a different person approved it; the approved values are used.",
+      "target": "parcels",
+      "operation": "parcel_tracking_request_redelivery",
+      "accepts": ["parcel-redelivery"],
+      "done": "Redelivery booked. Confirmation number: {$data.confirmationNumber}"
+    }
+  ]
+}

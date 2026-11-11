@@ -17,6 +17,21 @@ import './web.ts';
 
 export { commands, register, stdIo, type Io };
 export { prepareServe } from './serve.ts';
+export * from './app-template.ts';
+export {
+  APP_TEMPLATE_SPEC,
+  checkApp,
+  newApp,
+  prepareSpec,
+  runNewApp,
+  scaffoldApp,
+  updateApp,
+  type AppProfile,
+  type CheckResult,
+  type NewAppOptions,
+  type NewAppResult,
+  type PreparedSpec,
+} from './new-app.ts';
 
 register('ir validate', 'Validate a Bridge IR JSON file', (args, io) => {
   const file = args[0];
