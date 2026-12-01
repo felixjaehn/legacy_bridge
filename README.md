@@ -9,7 +9,7 @@ _We bring COBOL and SAP back from the dead — without waking your Data Protecti
 <p>
   <a href="https://kiroween.devpost.com/"><img src="https://img.shields.io/badge/Kiroween_2026-Skeleton_Crew-111827?style=for-the-badge" alt="Kiroween 2026 Skeleton Crew" /></a>
   <a href="https://github.com/felixjaehn/legacy_bridge/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/felixjaehn/legacy_bridge/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="GitHub Actions CI" /></a>
-  <a href="#testing-instructions"><img src="https://img.shields.io/badge/Tests-1%2C337_passing_%C2%B7_79_PBT-16a34a?style=for-the-badge&logo=vitest&logoColor=white" alt="1,337 Tests passing, 79 PBT assertions" /></a>
+  <a href="#testing-instructions"><img src="https://img.shields.io/badge/Tests-1%2C338_passing_%C2%B7_79_PBT-16a34a?style=for-the-badge&logo=vitest&logoColor=white" alt="1,338 Tests passing, 79 PBT assertions" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-2563eb?style=for-the-badge&logo=apache&logoColor=white" alt="Apache-2.0 License" /></a>
 </p>
 
@@ -87,7 +87,7 @@ Legacy Bridge is a **Skeleton Crew template** for building AI apps on top of leg
 | Agent modifies ERP or payroll data unchecked        | **Gatekeeper:** Cedar default-deny policies; every write waits for a **second person** (self-approval refused; `unknown` = `critical`).                                         |
 | Names, IBANs and salaries leak to the LLM           | **PII Guard:** session-bound placeholders (`[[IBAN_20c2]]`) in every tool response; foreign placeholders rejected; reveals require Cedar `revealSensitive` and are audited.     |
 | No proof of who asked, who approved or what changed | **Audit log:** append-only SHA-256 hash chain (intent before call, outcome after) with Ed25519 daily anchors and crypto-shredding. `bridge verify` pinpoints any tampered line. |
-| Every new legacy app rebuilds security from scratch | **Thin-app template:** 31,048 lines in the shared skeleton; each app is ~1,200 lines (`~4%`) of `app.json` + pure rules, guarded by an architecture boundary test.              |
+| Every new legacy app rebuilds security from scratch | **Thin-app template:** 31,069 lines in the shared skeleton; each app is ~1,200 lines (`~4%`) of `app.json` + pure rules, guarded by an architecture boundary test.              |
 
 ---
 
@@ -181,7 +181,7 @@ table and the script disagree.
 | `apps/payroll`     |        232 |       66 |            504 | 365 (checks 238, demo 127)            |           **1167** |                77 | 1157 (payroll) + 265 (payee-check)    |
 | `apps/procurement` |        427 |       87 |            484 | 252 (checks 55, demo 116, pricing 81) |           **1250** |                77 | 2038 (inforecord) + 1790 (purchasing) |
 
-Template packages (`packages/*/src` and `packages/*/policies`, without tests): **31048** lines in 145 files across 14 packages.
+Template packages (`packages/*/src` and `packages/*/policies`, without tests): **31069** lines in 145 files across 14 packages.
 
 <!-- app-size:end -->
 
@@ -317,7 +317,7 @@ Requires **Node.js 22+** (`.nvmrc`) and **pnpm 10** (`corepack enable`).
 git clone https://github.com/felixjaehn/legacy_bridge.git && cd legacy_bridge
 corepack enable && pnpm install
 pnpm bootstrap          # creates local .bridge/ state dir and verifies Node >= 22
-pnpm check              # typecheck, lint, 1,337 tests, submission guard, security scan
+pnpm check              # typecheck, lint, 1,338 tests, submission guard, security scan
 pnpm format:check       # Prettier check
 pnpm test:conformance   # 35 MCP protocol conformance tests
 ```
@@ -329,7 +329,7 @@ Every check runs in GitHub Actions on every push and pull request ([`.github/wor
 | Type check        | `pnpm typecheck`                                                               |
 | Lint              | `pnpm lint`                                                                    |
 | Format            | `pnpm format:check`                                                            |
-| Full test suite   | `pnpm test` (121 files, 1,337 tests incl. 79 `fast-check` PBT assertions)      |
+| Full test suite   | `pnpm test` (121 files, 1,338 tests incl. 79 `fast-check` PBT assertions)      |
 | MCP conformance   | `pnpm test:conformance` ([`docs/mcp-conformance.md`](docs/mcp-conformance.md)) |
 | Submission guard  | `pnpm guard` (no secrets, SAP originals or ignored `.kiro/`)                   |
 | Security scan     | `pnpm security` + `pnpm audit --prod --audit-level high` in CI                 |
@@ -362,7 +362,7 @@ State lives in `.bridge/` (or `BRIDGE_HOME`). Erasing a person's data destroys t
 <summary><strong>Repository layout</strong></summary>
 
 ```text
-packages/         the template (31,048 lines across 14 packages)
+packages/         the template (31,069 lines across 14 packages)
   ir/               Bridge IR, the shared model of every interface
   adapter-*/        OData, SOAP, RFC/BAPI and COBOL copybook adapters
   generator/        bridge generate

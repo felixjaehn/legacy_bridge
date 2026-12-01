@@ -5,6 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { all, parseHtml } from '@legacy-bridge/ui-kit';
+import { examples } from '../../../scripts/demo-examples.ts';
 import { DemoSessions } from '../src/server/demo.ts';
 import { describe, expect, it } from 'vitest';
 import { BASE, setup } from './helpers.ts';
@@ -163,4 +164,42 @@ describe('public-demo mode', () => {
     expect(localHtml).not.toContain('public-demo-banner');
     expect(localHtml).not.toContain('https://quietdayventures.com/');
   });
+
+  it('rewrites localhost:4747 approval URLs to the public origin on step 3 (mcp.json) and step 4', async () => {
+    const sessions = new DemoSessions({
+      examples,
+      root: mkdtempSync(join(tmpdir(), 'public-demo-origin-')),
+    });
+    const { app } = setup({ publicDemo: true, demo: sessions });
+    const pubBase = 'https://legacy-bridge.quietdayventures.com';
+    const headers = { host: 'legacy-bridge.quietdayventures.com', 'x-forwarded-proto': 'https' };
+
+    const init = await app.request(`${pubBase}/demo`, { headers });
+    const cookie = init.headers.get('set-cookie')!.split(';')[0]!;
+    const session = sessions.get(cookie.split('=')[1]!)!;
+
+    const gen = await app.request(`${pubBase}/demo/pay-data/generate`, {
+      method: 'POST',
+      headers: { ...headers, cookie, origin: pubBase, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ csrf: session.csrf }),
+    });
+    expect(gen.status).toBe(303);
+    const resultHtml = await (
+      await app.request(`${pubBase}/demo/pay-data/result`, { headers: { ...headers, cookie } })
+    ).text();
+    expect(resultHtml).toContain(`&quot;BRIDGE_APPROVAL_URL&quot;: &quot;${pubBase}&quot;`);
+    expect(resultHtml).not.toContain('localhost:4747');
+
+    const run = await app.request(`${pubBase}/demo/pay-data/run`, {
+      method: 'POST',
+      headers: { ...headers, cookie, origin: pubBase, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ csrf: session.csrf }),
+    });
+    expect(run.status).toBe(303);
+    const guardedHtml = await (
+      await app.request(`${pubBase}/demo/pay-data/guarded`, { headers: { ...headers, cookie } })
+    ).text();
+    expect(guardedHtml).toContain(`${pubBase}/demo/pay-data/guarded#demo-dashboard`);
+    expect(guardedHtml).not.toContain('localhost:4747');
+  }, 60_000);
 });

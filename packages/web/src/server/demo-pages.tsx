@@ -305,9 +305,13 @@ const CLASS_TEXT = {
 } as const;
 const SOURCE_TEXT = { inferred: 'from the description', confirmed: 'confirmed by a person', unknown: 'unconfirmed' };
 
-function GeneratedView(props: { g: DemoGenerated }) {
+function GeneratedView(props: { g: DemoGenerated; origin?: string }) {
   const { g } = props;
   const personal = g.tools.filter((t) => t.personalFields.length);
+  const cleanOrigin = props.origin ? props.origin.replace(/\/+$/, '') : undefined;
+  const clientConfig = cleanOrigin
+    ? g.clientConfig.replaceAll('"http://localhost:4747"', JSON.stringify(cleanOrigin))
+    : g.clientConfig;
   return (
     <>
       <section class="demo-section" aria-labelledby="tools-title">
@@ -394,7 +398,7 @@ function GeneratedView(props: { g: DemoGenerated }) {
           live in <code>generated/</code>; the demo wrote them to a temporary folder of your demo session.
         </p>
         <pre class="demo-code" tabindex={0} aria-label="mcp.json">
-          <code>{g.clientConfig}</code>
+          <code>{clientConfig}</code>
         </pre>
       </section>
     </>
@@ -408,6 +412,7 @@ export function DemoResultPage(props: {
   error?: string;
   notice?: string;
   publicDemo?: boolean;
+  origin?: string;
 }) {
   const { ex } = props;
   return (
@@ -439,7 +444,7 @@ export function DemoResultPage(props: {
           {props.generated ? 'Generate again' : 'Generate'}
         </Button>
       </form>
-      {props.generated ? <GeneratedView g={props.generated} /> : ''}
+      {props.generated ? <GeneratedView g={props.generated} {...(props.origin ? { origin: props.origin } : {})} /> : ''}
       <Pager
         back={{ href: `/demo/${ex.id}/input`, label: 'Back' }}
         next={{ href: `/demo/${ex.id}/guarded`, label: 'Next: see it guarded' }}
@@ -1294,21 +1299,30 @@ export function mountDemo(
     return page(c, <DemoInputPage ex={ex} csrf={s.csrf} {...noticeProps} />);
   });
 
-  app.get('/demo/:example/result', (c) => {
-    const s = session(c);
-    if (!s) return full(c);
-    const ex = example(c);
-    if (!ex) return notFound(c, s);
-    const g = sessions.state(s, ex.id).generated;
-    return page(c, <DemoResultPage ex={ex} csrf={s.csrf} {...(g ? { generated: g } : {})} {...noticeProps} />);
-  });
-
   const publicOrigin = (c: Context): string => {
     const u = new URL(c.req.url);
     const proto = (c.req.header('x-forwarded-proto') ?? u.protocol.replace(/:$/, '')).split(',')[0]!.trim();
     const host = (c.req.header('x-forwarded-host') ?? c.req.header('host') ?? u.host).split(',')[0]!.trim();
     return `${proto}://${host}`;
   };
+
+  app.get('/demo/:example/result', (c) => {
+    const s = session(c);
+    if (!s) return full(c);
+    const ex = example(c);
+    if (!ex) return notFound(c, s);
+    const g = sessions.state(s, ex.id).generated;
+    return page(
+      c,
+      <DemoResultPage
+        ex={ex}
+        csrf={s.csrf}
+        origin={publicOrigin(c)}
+        {...(g ? { generated: g } : {})}
+        {...noticeProps}
+      />,
+    );
+  });
 
   app.get('/demo/:example/guarded', (c) => {
     const s = session(c);
@@ -1332,7 +1346,14 @@ export function mountDemo(
       const g = sessions.state(s, ex.id).generated;
       return page(
         c,
-        <DemoResultPage ex={ex} csrf={s.csrf} error={r.message} {...(g ? { generated: g } : {})} {...noticeProps} />,
+        <DemoResultPage
+          ex={ex}
+          csrf={s.csrf}
+          origin={publicOrigin(c)}
+          error={r.message}
+          {...(g ? { generated: g } : {})}
+          {...noticeProps}
+        />,
         r.status,
       );
     }
