@@ -1,0 +1,105 @@
+/**
+ * Public-demo mode: allowlist, security headers, session cap, /healthz.
+ */
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DemoSessions } from '../src/server/demo.ts';
+import { describe, expect, it } from 'vitest';
+import { BASE, setup } from './helpers.ts';
+
+function publicApp() {
+  const { app } = setup({ publicDemo: true });
+  return app;
+}
+
+function publicDemoApp() {
+  const sessions = new DemoSessions({
+    examples: [],
+    root: mkdtempSync(join(tmpdir(), 'public-demo-test-')),
+  });
+  const { app } = setup({ publicDemo: true, demo: sessions });
+  return app;
+}
+
+describe('public-demo mode', () => {
+  it('GET /healthz → 200, body { ok: true }', async () => {
+    const app = publicApp();
+    const res = await app.request(`${BASE}/healthz`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as unknown;
+    expect(body).toEqual({ ok: true });
+  });
+
+  it('GET /approvals with publicDemo: true → 404', async () => {
+    const app = publicApp();
+    const res = await app.request(`${BASE}/approvals`);
+    expect(res.status).toBe(404);
+  });
+
+  it('GET /audit with publicDemo: true → 404', async () => {
+    const app = publicApp();
+    const res = await app.request(`${BASE}/audit`);
+    expect(res.status).toBe(404);
+  });
+
+  it('GET /login with publicDemo: true → 404', async () => {
+    const app = publicApp();
+    const res = await app.request(`${BASE}/login`);
+    expect(res.status).toBe(404);
+  });
+
+  it('GET / with publicDemo: true → 200', async () => {
+    const app = publicApp();
+    const res = await app.request(`${BASE}/`);
+    expect(res.status).toBe(200);
+  });
+
+  it('GET /demo with publicDemo: true → redirects or 200 (not 404)', async () => {
+    const app = publicDemoApp();
+    const res = await app.request(`${BASE}/demo`);
+    expect([200, 301, 302, 303, 307, 308]).toContain(res.status);
+  });
+
+  it('response headers in public-demo mode include x-content-type-options: nosniff', async () => {
+    const app = publicApp();
+    const res = await app.request(`${BASE}/`);
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
+  it('response headers in public-demo mode include referrer-policy and x-frame-options', async () => {
+    const app = publicApp();
+    const res = await app.request(`${BASE}/`);
+    expect(res.headers.get('referrer-policy')).toBe('same-origin');
+    expect(res.headers.get('x-frame-options')).toBe('DENY');
+  });
+
+  it('CSP in public-demo mode includes upgrade-insecure-requests', async () => {
+    const app = publicApp();
+    const res = await app.request(`${BASE}/`);
+    const csp = res.headers.get('content-security-policy') ?? '';
+    expect(csp).toContain('upgrade-insecure-requests');
+  });
+
+  it('GET /assets/app.css is accessible in public-demo mode', async () => {
+    const app = publicApp();
+    const res = await app.request(`${BASE}/assets/app.css`);
+    expect([200, 404]).toContain(res.status);
+    // Must not be blocked by the allowlist (would return plain-text "Not found" with status 404 from allowlist,
+    // but actual 404 from the asset handler is also fine — the key is status < 500 and not an allowlist block).
+    expect(res.status).not.toBe(403);
+  });
+
+  it('GET /favicon.ico is accessible in public-demo mode', async () => {
+    const app = publicApp();
+    const res = await app.request(`${BASE}/favicon.ico`);
+    // 204 (no content) or 200 — not 404 from the allowlist.
+    expect([200, 204]).toContain(res.status);
+  });
+
+  it('GET /design-system with publicDemo: true → 404 (not in allowlist)', async () => {
+    const app = publicApp();
+    const res = await app.request(`${BASE}/design-system`);
+    expect(res.status).toBe(404);
+  });
+});

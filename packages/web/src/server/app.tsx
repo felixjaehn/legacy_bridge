@@ -63,6 +63,16 @@ export interface ApprovalAppOptions {
    * approval screen, the auditor view or the console.
    */
   demo?: DemoSessions | DemoOptions;
+  /**
+   * Public demo deployment mode. When true:
+   * - Only allowlisted paths are reachable (/, /demo/*, /healthz, /assets/*, /favicon.ico).
+   * - Additional security headers are added (X-Content-Type-Options, Referrer-Policy, X-Frame-Options,
+   *   upgrade-insecure-requests in CSP).
+   * - A global cap of 50 concurrent demo sessions is enforced (cleanup of sessions older than 30 min on each check).
+   * - GET /healthz returns { ok: true }.
+   * - Unhandled errors return a generic 500 without stack traces.
+   */
+  publicDemo?: boolean;
 }
 
 export const DEFAULT_REVEAL_RATE_LIMIT: RateLimitOptions = { burst: 10, perMinute: 6 };
@@ -72,6 +82,33 @@ type PageStatus = 200 | 400 | 403 | 404 | 409 | 410 | 429 | 500 | 503;
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; " +
   "form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+
+const CSP_PUBLIC_DEMO = CSP + '; upgrade-insecure-requests';
+
+/** Max concurrent demo sessions in public-demo mode. */
+const PUBLIC_DEMO_MAX_SESSIONS = 50;
+/** Session TTL for the public-demo cap (30 min in ms). */
+const PUBLIC_DEMO_SESSION_TTL_MS = 30 * 60_000;
+
+/**
+ * Module-level cap for public-demo mode: maps session id -> creation timestamp (ms).
+ * Cleaned up on every cap check (entries older than PUBLIC_DEMO_SESSION_TTL_MS are removed).
+ */
+const publicDemoSessions = new Map<string, number>();
+
+function checkPublicDemoCap(sessionId: string): boolean {
+  const now = Date.now();
+  for (const [id, ts] of publicDemoSessions) {
+    if (now - ts > PUBLIC_DEMO_SESSION_TTL_MS) publicDemoSessions.delete(id);
+  }
+  if (publicDemoSessions.has(sessionId)) return true;
+  if (publicDemoSessions.size >= PUBLIC_DEMO_MAX_SESSIONS) return false;
+  publicDemoSessions.set(sessionId, now);
+  return true;
+}
+
+/** Paths allowed in public-demo mode. */
+const DEMO_ALLOWLIST_RE = /^\/$|^\/demo(\/.*)?$|^\/healthz$|^\/assets\/.*$|^\/favicon\.ico$/;
 
 const NEXT_RE =
   /^\/(approvals|approve\/[0-9a-f-]{36}|audit|audit\/case\/[A-Za-z0-9._:-]{1,100}|audit\/line\/\d{1,9}|assistant|assistant\/[a-z][a-z0-9_-]{0,63}|projects|projects\/new|projects\/[a-z][a-z0-9_-]{0,63}(\/(data-map|host|audit|approve\/[0-9a-f-]{36}))?)$/;
@@ -153,17 +190,42 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   const hostRegistry = o.console ? (o.console.hosts ?? new HostRegistry({ allowedHosts: hosts })) : undefined;
   if (hostRegistry) app.all('/mcp/*', (c) => hostRegistry.fetch(c.req.raw));
 
+  // Public-demo mode: allowlist paths before all other middleware.
+  if (o.publicDemo) {
+    app.use('*', async (c, next) => {
+      if (!DEMO_ALLOWLIST_RE.test(c.req.path)) return c.text('Not found', 404);
+      await next();
+    });
+  }
+
   app.use('*', async (c, next) => {
     const problem = hostProblem(c.req.raw, hosts);
     if (problem) return problem;
     await next();
-    c.res.headers.set('content-security-policy', CSP);
+    c.res.headers.set('content-security-policy', o.publicDemo ? CSP_PUBLIC_DEMO : CSP);
     c.res.headers.set('x-content-type-options', 'nosniff');
     c.res.headers.set('referrer-policy', 'same-origin');
     c.res.headers.set('x-frame-options', 'DENY');
     // Pages and API answers are never cached; only the versioned photos set their own long cache.
     if (!c.res.headers.has('cache-control')) c.res.headers.set('cache-control', 'no-store');
   });
+
+  // Health check for load balancers and container orchestration.
+  app.get('/healthz', (c) => c.json({ ok: true }));
+
+  // Public-demo session cap: check after the allowlist and security headers but before demo routes.
+  if (o.publicDemo && demo) {
+    app.use('/demo/*', async (c, next) => {
+      const raw = c.req.header('cookie') ?? '';
+      const cookieMatch = /demo_session_[^=]+=([^;]+)/.exec(raw);
+      const sessionId =
+        cookieMatch?.[1] ?? `anon-${c.req.raw.headers.get('x-forwarded-for') ?? 'unknown'}-${Date.now()}`;
+      if (!checkPublicDemoCap(sessionId)) {
+        return c.text('Demo is at capacity, please try again in a few minutes.', 503);
+      }
+      await next();
+    });
+  }
 
   app.get('/assets/app.css', (c) => c.body(APP_CSS, 200, { 'content-type': 'text/css; charset=utf-8' }));
   app.get('/assets/approve.js', (c) => c.body(APPROVE_JS, 200, { 'content-type': 'text/javascript; charset=utf-8' }));
@@ -586,6 +648,14 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
     if (!r.ok) return c.json({ error: r.message }, r.status);
     return c.json({ ref: r.ref, label: r.label, field: r.field, value: r.value, notice: r.notice });
   });
+
+  // In public-demo mode: catch unhandled errors and return a generic 500 without stack traces.
+  if (o.publicDemo) {
+    app.onError((_err, c) => {
+      return c.text('An unexpected error occurred. Please try again.', 500);
+    });
+    app.notFound((c) => c.text('Not found', 404));
+  }
 
   return app;
 }

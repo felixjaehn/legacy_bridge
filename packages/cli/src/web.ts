@@ -52,7 +52,8 @@ export async function loadDemoExamples(file: string): Promise<DemoExample[]> {
 
 export async function startWeb(args: string[], io: Io): Promise<{ port: number; close: () => Promise<void> }> {
   const base = approvalBaseUrl();
-  const devLogin = !args.includes('--no-dev-login');
+  const publicDemo = args.includes('--public-demo') || process.env.BRIDGE_PUBLIC_DEMO === '1';
+  const devLogin = publicDemo ? false : !args.includes('--no-dev-login');
   // Decisions need no app policies; revealing masked values does (Cedar action revealSensitive, default deny).
   const policyFiles = args.flatMap((a, i) => (a === '--policies' && args[i + 1] ? [args[i + 1]!] : []));
   const policies = policyFiles.map((f) => {
@@ -68,7 +69,8 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
   if (ci >= 0 && (!consoleRoot || consoleRoot.startsWith('--')))
     throw new Error('Name the console folder after --console, e.g. --console .bridge/console.');
   const hosts = new HostRegistry();
-  const demoFile = demoModule(args, devLogin);
+  // In public-demo mode always use the default demo module; never load from args.
+  const demoFile = publicDemo ? undefined : demoModule(args, devLogin);
   const demo = demoFile ? new DemoSessions({ examples: await loadDemoExamples(demoFile) }) : undefined;
   const app = createApprovalApp({
     env,
@@ -76,36 +78,49 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
     assistant: { root: process.cwd() },
     ...(consoleRoot ? { console: { root: resolve(consoleRoot), hosts } } : {}),
     ...(demo ? { demo } : {}),
+    ...(publicDemo ? { publicDemo: true } : {}),
   });
-  const server = serve({ fetch: app.fetch, port: webPort(args, base), hostname: '127.0.0.1' });
+  const hostname = publicDemo ? '0.0.0.0' : '127.0.0.1';
+  const rawPort = process.env.PORT ? Number(process.env.PORT) : undefined;
+  const port =
+    rawPort !== undefined && Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535
+      ? rawPort
+      : webPort(args, base);
+  const server = serve({ fetch: app.fetch, port, hostname });
   await new Promise<void>((ok, fail) => {
     if (server.listening) ok();
     server.once('listening', () => ok());
     server.once('error', fail);
   });
-  const port = (server.address() as AddressInfo).port;
-  io.err(`approval screen at http://localhost:${port}/approvals (state ${env.paths.home})`);
+  const actualPort = (server.address() as AddressInfo).port;
+  if (publicDemo) {
+    io.err(`approval screen at http://0.0.0.0:${actualPort}/ (public demo mode, state ${env.paths.home})`);
+  } else {
+    io.err(`approval screen at http://localhost:${actualPort}/approvals (state ${env.paths.home})`);
+  }
   if (demo && demoFile)
     io.err(
-      `  demo mode at http://localhost:${port}/demo (${demo.examples.length} examples from ${relative(process.cwd(), demoFile) || demoFile}; per-visitor state in ${demo.root}). Use --no-demo to turn it off.`,
+      `  demo mode at http://localhost:${actualPort}/demo (${demo.examples.length} examples from ${relative(process.cwd(), demoFile) || demoFile}; per-visitor state in ${demo.root}). Use --no-demo to turn it off.`,
     );
-  io.err(`  generator assistant at http://localhost:${port}/assistant (drop folder ${process.cwd()}/legacy)`);
+  io.err(`  generator assistant at http://localhost:${actualPort}/assistant (drop folder ${process.cwd()}/legacy)`);
   if (consoleRoot)
     io.err(
-      `  console at http://localhost:${port}/projects (projects in ${resolve(consoleRoot)}), hosted MCP at http://localhost:${port}/mcp/<project>`,
+      `  console at http://localhost:${actualPort}/projects (projects in ${resolve(consoleRoot)}), hosted MCP at http://localhost:${actualPort}/mcp/<project>`,
     );
-  io.err(
-    devLogin
-      ? `  dev login is on: demo users from ${env.paths.users} sign in by name. Use --no-dev-login to require passwords.`
-      : `  users sign in with the passwordHash stored in ${env.paths.users}.`,
-  );
+  if (!publicDemo) {
+    io.err(
+      devLogin
+        ? `  dev login is on: demo users from ${env.paths.users} sign in by name. Use --no-dev-login to require passwords.`
+        : `  users sign in with the passwordHash stored in ${env.paths.users}.`,
+    );
+  }
   io.err(
     policyFiles.length
       ? `  ${policyFiles.length} policy file(s) loaded for revealing masked values (revealSensitive).`
       : '  sensitive values stay masked for everyone: no --policies file permits revealSensitive.',
   );
   return {
-    port,
+    port: actualPort,
     close: async () => {
       await hosts.closeAll();
       await new Promise<void>((ok) => server.close(() => ok()));
@@ -115,7 +130,7 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
 
 register(
   'web',
-  'Serve the approval screen (default http://localhost:4747, --port, --no-dev-login, --policies reveal.cedar, --console <dir>, --demo [module], --no-demo)',
+  'Serve the approval screen (default http://localhost:4747, --port, --no-dev-login, --policies reveal.cedar, --console <dir>, --demo [module], --no-demo, --public-demo / BRIDGE_PUBLIC_DEMO=1)',
   async (args, io) => {
     try {
       await startWeb(args, io);

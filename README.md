@@ -114,7 +114,7 @@ table and the script disagree.
 | `apps/payroll`     |        232 |       66 |            504 | 365 (checks 238, demo 127)            |           **1167** |                77 | 1157 (payroll) + 265 (payee-check)    |
 | `apps/procurement` |        423 |       87 |            459 | 252 (checks 55, demo 116, pricing 81) |           **1221** |                77 | 2038 (inforecord) + 1790 (purchasing) |
 
-Template packages (`packages/*/src` and `packages/*/policies`, without tests): **30048** lines in 145 files across 14 packages.
+Template packages (`packages/*/src` and `packages/*/policies`, without tests): **30133** lines in 145 files across 14 packages.
 
 <!-- app-size:end -->
 
