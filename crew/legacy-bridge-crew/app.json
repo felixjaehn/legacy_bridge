@@ -1,0 +1,30 @@
+{
+  "name": "legacy-bridge-crew",
+  "version": "0.1.0",
+  "displayName": "Legacy Bridge Crew",
+  "description": "Agents and skills for Legacy Bridge: onboard a legacy interface description into a guarded, audited MCP server, review pending approvals as an auditor and verify the hash-chained audit log. Works with SAP systems; not affiliated with SAP SE.",
+  "author": "Legacy Bridge contributors",
+  "license": "Apache-2.0",
+  "tags": ["legacy", "mcp", "audit", "sap", "odata", "soap", "rfc", "cobol", "cedar"],
+  "agents": ["agents/interface-analyst.json", "agents/auditor.json", "agents/bridge-operator.json"],
+  "skills": ["skills/onboard-legacy-system", "skills/review-pending-approval", "skills/verify-audit-log"],
+  "mcpServers": {
+    "bridge-inforecord": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "--import",
+        "${LEGACY_BRIDGE_HOME}/node_modules/tsx/dist/loader.mjs",
+        "${LEGACY_BRIDGE_HOME}/packages/cli/src/bin.ts",
+        "serve",
+        "${LEGACY_BRIDGE_HOME}/generated/inforecord"
+      ],
+      "env": {
+        "BRIDGE_PRINCIPAL": "${BRIDGE_PRINCIPAL}",
+        "BRIDGE_GROUPS": "${BRIDGE_GROUPS}",
+        "BRIDGE_HOME": "${LEGACY_BRIDGE_HOME}/.bridge",
+        "TSX_TSCONFIG_PATH": "${LEGACY_BRIDGE_HOME}/tsconfig.json"
+      }
+    }
+  }
+}
