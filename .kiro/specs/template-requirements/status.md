@@ -1,14 +1,17 @@
 # Status: Legacy Bridge application template (version 1.0)
 
-Checked on 2026-11-11 at commit `5b703bb` against [requirements.md](requirements.md). The previous check was at
-commit `2fc0c13` (same day); see [Changes since 2fc0c13](#changes-since-2fc0c13). The code review of the app kit ran
-at `b3e07ae` (docs only on top of `5b703bb`); its fixes are listed in
+Checked on 2026-11-11 (third check, on the code state after the CI security scan and MCP conformance suite were
+added) against [requirements.md](requirements.md). The previous check was earlier the same day, before the app kit;
+see [Changes since the second check](#changes-since-the-second-check). The code review of the app kit ran on a
+docs-only change on top of that code state; its fixes are listed in
 [Review round 1 of the app kit](#review-round-1-of-the-app-kit). Every status comes from reading
-or grepping the code at `5b703bb`. `met` means the repository does what the requirement says and a test or file
-shows it; `partial` means part of it exists; `missing` means nothing in the repository does it yet. A row whose gap
-column names a missing part of the requirement cannot be `met`.
+or grepping the code at the time of the third check. The development history was later squashed into one commit for
+publishing, so the checks are named by date and order instead of by commit. `met` means the repository does what
+the requirement says and a test or file shows it; `partial` means part of it exists; `missing` means nothing in the
+repository does it yet. A row whose gap column names a missing part of the requirement cannot be `met`. Ratings that
+changed after the third check are listed in [Changes after the third check](#changes-after-the-third-check).
 
-Checks at `5b703bb` (macOS sandbox, Node 22.18.0, no network): `pnpm typecheck` exit 0; `pnpm lint` exit 0;
+Checks at the time of the third check (macOS sandbox, Node 22.18.0, no network): `pnpm typecheck` exit 0; `pnpm lint` exit 0;
 `pnpm test` exit 0 with 112 of 112 test files passed and 1252 tests passed, 4 skipped (one contract test each in
 `generated/{inforecord,payee-check,parcel-tracking,purchasing}/tests/contract.test.ts`), 0 failed;
 `pnpm test:conformance` exit 0 (35 tests); `node --import tsx scripts/security-scan.ts` (`pnpm security`) exit 0;
@@ -36,8 +39,8 @@ never run on GitHub because the repository has no git remote.
 | KIRO                 |   8 |       1 |       1 |    10 |
 | CLI                  |   4 |       2 |       2 |     8 |
 | TEST                 |   9 |       3 |       0 |    12 |
-| DOC                  |   4 |       3 |       1 |     8 |
-| **All requirements** |  84 |      43 |      12 |   139 |
+| DOC                  |   6 |       2 |       0 |     8 |
+| **All requirements** |  86 |      42 |      11 |   139 |
 | Acceptance criteria  |   9 |       1 |       0 |    10 |
 
 The "thin app" promise is now kept: an app is an `app.json` (targets, settings, policies, tools as steps, conditions
@@ -56,7 +59,7 @@ tests. Open items are enterprise operations (OIDC, S3, metrics, health, circuit 
 1. **Acceptance 10 (all mandatory checks pass in CI).** `.github/workflows/ci.yml` defines every mandatory check
    (jobs `check`, `format`, `security`, `conformance`, `reproducibility`, `submission-guard`; `auditor-review` is
    optional and skips without `KIRO_API_KEY`), and `scripts/test/ci.test.ts` fails if one is removed. The workflow has
-   never run: the repository has no git remote. Locally every job command passes at `5b703bb` except the two that
+   never run: the repository has no git remote. Locally every job command passed at the third check except the two that
    need the network (`pnpm audit --prod --audit-level high` and the online `pnpm install --frozen-lockfile`).
    Next step: add a remote, push, and record the first green run. A hand-edited lockfile or an advisory could still
    fail that run.
@@ -83,18 +86,18 @@ No other acceptance criterion is blocked.
 - CLI 3 wider `verify`, CLI 6 `bridge certify`, CLI 7 `bridge doctor`, CLI 8 exit codes documented for every command
   (only `bridge new app` documents them).
 - TEST-02 shared adapter conformance suite, TEST-08 timeout simulation, TEST-11 clean rebuild of `generated/`.
-- DOC-01 timed quick start from a fresh clone, DOC-02 guide for a new legacy system, DOC-04 architecture diagram,
-  DOC-07 automatic line counts (the numbers in `docs/skeleton.md` are counted by hand).
+- DOC-01 timed quick start from a fresh clone, DOC-02 guide for a new legacy system.
 
 ## Verdict
 
 The acceptance rule in [requirements.md](requirements.md) reads: "The template counts as successfully implemented
 only when:" followed by the 10 mandatory acceptance criteria.
 
-**Not yet, by the letter of the rule; one step remains.** At `5b703bb` acceptance criteria 1 to 9 are met. Criterion
+**Not yet, by the letter of the rule; one step remains.** At the third check acceptance criteria 1 to 9 are met. Criterion
 10 is `partial`: every mandatory check is defined in CI and passes locally, but "pass in CI" needs a CI run, and
 there has been none (no remote). Rating it `met` would claim a result nobody has seen. Of the 139 requirements, 84
-are met, 43 partial and 12 missing.
+were met, 43 partial and 12 missing at the third check; with the changes after it, 86 are met, 42 partial and 11
+missing.
 
 For the Skeleton Crew category the template does what it promises: a new app is created from a spec with one
 command (`bridge new app --spec`), a read-only profile cannot write, the core holds no app vocabulary, and both
@@ -104,7 +107,7 @@ from the spec template) and runs it against the Parcel Tracking mock.
 
 ## Review round 1 of the app kit
 
-The review at `b3e07ae` found nine issues; all are fixed (response: `.agents/tasks/task-template-app-kit/`, not
+The review of the app kit (on the docs-only change after the third check) found nine issues; all are fixed (response: `.agents/tasks/task-template-app-kit/`, not
 committed). Checks after the fixes: `pnpm typecheck`, `pnpm lint`, `pnpm format:check` exit 0; `pnpm test` exit 0
 with 113 of 113 test files and 1262 tests passed, 4 skipped; `node --import tsx scripts/submission-guard.ts` and
 `node --import tsx scripts/security-scan.ts` exit 0; `bridge new app --check procurement` and `--check payroll` exit 0.
@@ -125,21 +128,35 @@ No rating in the summary changes; the closing rule (not counted) moves to `met`.
 
 ## Review round 2 of the app kit
 
-The review at `2d286e3` found two issues; both are fixed. A rule that names a resolved value in a rejection or an
+The second review (after the fixes of round 1) found two issues; both are fixed. A rule that names a resolved value in a rejection or an
 error no longer writes it into the Audit log: the engine masks the message before the Gatekeeper records the outcome
 entry. The masking leaves dates, URL hosts and ports, UUIDs and placeholders alone unless the whole token is a
 resolved value. Checks: `pnpm test` exit 0 with 113 of 113 test files and 1265 tests passed, 4 skipped; the other
 checks of round 1 exit 0 as well. No rating changes.
 
-## Changes since 2fc0c13
+## Changes after the third check
 
-The commits `2fc0c13..5b703bb`: `f4c3587` and `c1c0f6e` (this status, review round 1), `29024f3` (runtime app kit:
-`packages/runtime/src/app/`, `app.schema.json`, `.kiro/specs/app-kit/`), `a5f8850` (`bridge new app --spec`,
-`--profile`, `--check`, `--update`, `.kiro/specs/app-template/`, `checkAppBoundary`), `6cc28e3` (procurement rebuilt
-on `app.json` and rules; `src/server.ts`, `src/config.ts`, `bridge.config.json` deleted), `0e33fee` (payroll rebuilt
-the same way; MCP audience now `bridge:payroll-app`, settings `salaryLimitPercent`, `maxChanges`), `bc7e2b8`
-(domain-free approval summary and wording in the core, `packages/runtime/test/no-app-terms.test.ts`), `5b703bb`
-(security scan, MCP conformance suite, no-bypass test, CI jobs). Tests went from 97 files / 1077 passed to 112 files
+Two ratings changed after the third check, on 2026-11-11, with the history already squashed into one commit:
+
+| ID     | Before  | After | Why                                                                                                                                                        |
+| ------ | ------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DOC-04 | missing | met   | README.md "The template in 60 seconds" has a Mermaid diagram of the control and data flow, including the audit entries and the approval by a second person |
+| DOC-07 | partial | met   | `scripts/app-size.ts` evaluates the lines per app automatically; `scripts/test/app-size.test.ts` keeps the README table equal to its output                |
+
+DOC moves from 4/3/1 to 6/2/0, all requirements from 84/43/12 to 86/42/11. Also added since the third check, without
+a rating change: the Kiro Power `power/legacy-bridge` and the Kiro Crew app `crew/legacy-bridge-crew` with their
+validation tests (`scripts/test/power.test.ts`, `scripts/test/crew.test.ts`), and `scripts/demo-walkthrough.ts`
+(`pnpm demo:walkthrough`, run by `scripts/test/demo-walkthrough.test.ts`) for DOC-08.
+
+## Changes since the second check
+
+The changes between the second and the third check (2026-11-11), in order: this status and its review round 1; the
+runtime app kit (`packages/runtime/src/app/`, `app.schema.json`, `.kiro/specs/app-kit/`); `bridge new app --spec`,
+`--profile`, `--check`, `--update`, `.kiro/specs/app-template/`, `checkAppBoundary`; procurement rebuilt
+on `app.json` and rules (`src/server.ts`, `src/config.ts`, `bridge.config.json` deleted); payroll rebuilt
+the same way (MCP audience now `bridge:payroll-app`, settings `salaryLimitPercent`, `maxChanges`); a
+domain-free approval summary and wording in the core (`packages/runtime/test/no-app-terms.test.ts`); and finally the
+security scan, MCP conformance suite, no-bypass test and CI jobs. Tests went from 97 files / 1077 passed to 112 files
 / 1252 passed (4 skipped both times).
 
 Rating changes:
@@ -171,9 +188,11 @@ Acceptance 10 stays `partial` for a new reason: the missing checks exist now, bu
 
 Stale evidence removed: every reference to `apps/*/src/server.ts` and `apps/*/bridge.config.json` (both deleted).
 
-## Changes since dcb3ebd
+## Changes since the first check
 
-The commits `dcb3ebd..2fc0c13` (`git diff --name-only dcb3ebd 2fc0c13`) change `packages/ui-kit`,
+The first check ran on the code state of 2026-11-08 (after the policy auto-approval work), the second one on
+2026-11-11 before the app kit. The changes between them (listed with `git diff --name-only` at the time) touch
+`packages/ui-kit`,
 `packages/web/src/server/{app,assets,console,design-system,landing,pages}`, their tests, one assertion in
 `packages/cli/test/web.test.ts` (new sign-in text), `scripts/demo-screens.ts`, `README.md`, `KIRO_LOG.md`, `docs/`,
 and add `.kiro/specs/template-requirements/{requirements,design,status}.md`. No change in the gatekeeper, runtime,
@@ -181,7 +200,7 @@ audit log, PII Guard, generator, adapters, CLI sources, apps, mocks or `.github/
 
 Rating changes (one):
 
-- **ARCH-05 met -> partial.** The rating at `dcb3ebd` was inconsistent: the gap column named a missing part (no
+- **ARCH-05 met -> partial.** The rating at the first check was inconsistent: the gap column named a missing part (no
   import test for procurement and the app template), and acceptance criterion 7, which states the same obligation,
   was already `partial` because both apps re-implement template helpers. No code changed; the rating was corrected.
   ARCH moves from 6/4/0 to 5/5/0, all requirements from 75/49/15 to 74/50/15.
@@ -199,14 +218,14 @@ Evidence corrections (no rating change):
   `design-system.tsx` adds no app terms is withdrawn.
 - LEG-13: the quoted sentence is in `pages.tsx` line 951; `gatekeeper.ts` says "the target offers no dry run"
   (lines 330, 429).
-- TEST-03: `fast-check` is used in 39 test files at `2fc0c13`; the earlier count of 29 was already wrong at
-  `dcb3ebd` (35 files then).
+- TEST-03: `fast-check` is used in 39 test files at the second check; the earlier count of 29 was already wrong at
+  the first check (35 files then).
 - TEST-10: evidence now names `apps/*/test/demo.test.ts` instead of the claim "core has no app code paths", which
   ARCH-01 contradicts for wording.
 - LEG-04, MCP-05, SEC-10, WF-03, UI-10: gap column reworded to "None (...)" so that a `met` row names no missing part
   of its requirement; the noted limits (local RFC SDK, OIDC, test scope, branding, Playwright and axe) are tracked in
   other rows or are outside the requirement.
-- UI-04, UI-05, UI-07, UI-08, UI-10, acceptance 10, SEC-10: added evidence found at `2fc0c13` (new UI kit components
+- UI-04, UI-05, UI-07, UI-08, UI-10, acceptance 10, SEC-10: added evidence found at the second check (new UI kit components
   and tests, `ApprovalAppOptions` line range, local check results, app calls through `env.gatekeeper.execute`).
 
 ## Acceptance criteria
@@ -220,9 +239,9 @@ Evidence corrections (no rating change):
 | 5   | met     | `packages/audit-log/test/chain.test.ts` "detects any single-character change in any entry" (PBT); `packages/cli/test/verify.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | None                                                                      |
 | 6   | met     | `packages/pii-guard/test/session.test.ts` PBT (c) foreign placeholders rejected; `packages/gatekeeper/test/hardening.test.ts` `revealSensitive` denied by default                                                                                                                                                                                                                                                                                                                                                                                                                                     | None                                                                      |
 | 7   | met     | Every app has the template-owned `test/package.test.ts` running `checkAppBoundary` (`packages/runtime/src/app/boundary.ts`: package indexes only, no path out of the app, no `registerTool`, `new McpServer`, Gatekeeper or adapter calls, `workspace:*` pins, rendered `src/index.ts`), rendered by `bridge new app` for every new app; shared helpers come from `@legacy-bridge/runtime`; `packages/cli/test/new-app.test.ts` (one case per forbidden form); `packages/runtime/test/no-app-terms.test.ts`                                                                                           | None                                                                      |
-| 8   | met     | `apps/procurement` and `apps/payroll` are `app.json` + `src/rules.ts` + policies; `src/index.ts` and `test/package.test.ts` are rendered from `app.json`; `node --import tsx packages/cli/src/bin.ts new app --check procurement` and `--check payroll` exit 0 at `5b703bb`; CI job `reproducibility`; targets regenerate deterministically (`packages/generator/test/generate.test.ts` "is deterministic")                                                                                                                                                                                           | None (a clean rebuild of `generated/` is tracked under TEST-11)           |
+| 8   | met     | `apps/procurement` and `apps/payroll` are `app.json` + `src/rules.ts` + policies; `src/index.ts` and `test/package.test.ts` are rendered from `app.json`; `node --import tsx packages/cli/src/bin.ts new app --check procurement` and `--check payroll` exit 0 at the third check; CI job `reproducibility`; targets regenerate deterministically (`packages/generator/test/generate.test.ts` "is deterministic")                                                                                                                                                                                     | None (a clean rebuild of `generated/` is tracked under TEST-11)           |
 | 9   | met     | `pnpm demo:stack` (`scripts/demo-stack.ts`) on 127.0.0.1 with mocks only; `apps/*/test/demo.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | None                                                                      |
-| 10  | partial | `.github/workflows/ci.yml` jobs `check`, `format`, `security`, `conformance`, `reproducibility`, `submission-guard`, `auditor-review`; `scripts/test/ci.test.ts`; locally at `5b703bb` every job command passes except `pnpm audit` and the online install (see the header)                                                                                                                                                                                                                                                                                                                           | CI has never run (no git remote); push and record a green run (see gap 1) |
+| 10  | partial | `.github/workflows/ci.yml` jobs `check`, `format`, `security`, `conformance`, `reproducibility`, `submission-guard`, `auditor-review`; `scripts/test/ci.test.ts`; locally at the third check every job command passed except `pnpm audit` and the online install (see the header)                                                                                                                                                                                                                                                                                                                     | CI has never run (no git remote); push and record a green run (see gap 1) |
 
 ## Architecture principle and closing rule
 
@@ -374,7 +393,7 @@ These two rows are not counted in the summary.
 | UI-04 | partial | Console project page lists operations, classification and data map (`packages/web/src/server/console.tsx`); new `RankedTable`, `MetricCard` in `packages/ui-kit` show tool tables only with invented data on `/design-system`                                                                                                             | Only for console projects; no inspector for served targets or app tools                                              |
 | UI-05 | partial | `/approvals` (pending), case statuses on `/audit`; new `ActivityFeed` (`packages/ui-kit/src/components/ui/activity-feed.tsx`) is shown with invented data only                                                                                                                                                                            | No single view of running, pending, completed and failed operations                                                  |
 | UI-06 | missing | None                                                                                                                                                                                                                                                                                                                                      | Forms generated from tool input schemas                                                                              |
-| UI-07 | partial | Plain-English messages with a next step, `Callout`, `EmptyState` (`packages/ui-kit`); charts show an empty state instead of a broken chart (`packages/ui-kit/test/dashboard.test.ts`)                                                                                                                                                     | No shared error page or `onError` handler in `packages/web/src/server/app.tsx` (still none at `2fc0c13`)             |
+| UI-07 | partial | Plain-English messages with a next step, `Callout`, `EmptyState` (`packages/ui-kit`); charts show an empty state instead of a broken chart (`packages/ui-kit/test/dashboard.test.ts`)                                                                                                                                                     | No shared error page or `onError` handler in `packages/web/src/server/app.tsx` (still none at the second check)      |
 | UI-08 | partial | `AppShell` takes `brand` and nav sections; design tokens in `packages/ui-kit/src/tokens.ts`                                                                                                                                                                                                                                               | `ApprovalAppOptions` (`packages/web/src/server/app.tsx` lines 35-57) still has no brand, colour or navigation option |
 | UI-09 | partial | Apps extend screens through data (`evidence.summary`, `SourceResolver`)                                                                                                                                                                                                                                                                   | No slot for app-specific presentation components                                                                     |
 | UI-10 | met     | `checkHtml`, `focusOrder` (`packages/ui-kit/src/a11y.ts`); `approval-screen.test.ts` "every action is a native, labelled control"; new components checked in `packages/ui-kit/test/dashboard.test.ts` (screen-reader sentences, data tables, labelled meter) and `packages/web/test/design-system.test.ts` (`checkHtml` on every variant) | None for the requirement (browser checks with Playwright and axe from the tech steering are not installed offline)   |
@@ -413,26 +432,26 @@ These two rows are not counted in the summary.
 | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | TEST-01 | met     | `test/` in every package                                                                                                                                                                                                            | None                                                                                                                        |
 | TEST-02 | partial | Generated `contract.test.ts` per target; `packages/adapter-*/test/adapter.test.ts`                                                                                                                                                  | No shared conformance suite run against every adapter                                                                       |
-| TEST-03 | met     | `fast-check` in 43 test files at `5b703bb` (Gatekeeper, chain, PII Guard, codecs, generated contracts, app conditions, read-only profile)                                                                                           | None                                                                                                                        |
+| TEST-03 | met     | `fast-check` in 43 test files at the third check (Gatekeeper, chain, PII Guard, codecs, generated contracts, app conditions, read-only profile)                                                                                     | None                                                                                                                        |
 | TEST-04 | met     | `hardening.test.ts`, `approval-identity.test.ts`, `host.test.ts` "refuses missing tokens"                                                                                                                                           | None                                                                                                                        |
 | TEST-05 | met     | `packages/pii-guard/test/session.test.ts`, `packages/runtime/test/pii.test.ts`, `apps/payroll/test/privacy.test.ts`                                                                                                                 | None                                                                                                                        |
 | TEST-06 | met     | `packages/runtime/test/conformance.test.ts` against the documented protocol version (`docs/mcp-conformance.md`), own CI job `conformance`                                                                                           | None                                                                                                                        |
 | TEST-07 | met     | `apps/procurement/test/procurement.test.ts`, `apps/payroll/test/payroll.test.ts`, `apps/*/test/demo.test.ts`                                                                                                                        | None                                                                                                                        |
 | TEST-08 | partial | Audit failures (`auditability.test.ts` PBT "random book failures"), unreachable endpoint (`adapter-soap/test/adapter.test.ts`)                                                                                                      | No timeout simulation                                                                                                       |
 | TEST-09 | met     | `.github/workflows/ci.yml` on `push` and `pull_request`: typecheck, lint, tests, format, `pnpm security` (code and lockfile scan, `scripts/security-scan.ts`) and `pnpm audit --prod --audit-level high`; `scripts/test/ci.test.ts` | None (the workflow has never run; tracked under acceptance 10)                                                              |
-| TEST-10 | met     | Both apps are built from `app.json` and rules on the template; `apps/*/test/demo.test.ts` start each app; the core changes since `2fc0c13` passed all app tests                                                                     | None                                                                                                                        |
+| TEST-10 | met     | Both apps are built from `app.json` and rules on the template; `apps/*/test/demo.test.ts` start each app; the core changes since the second check passed all app tests                                                              | None                                                                                                                        |
 | TEST-11 | partial | Deterministic generator test                                                                                                                                                                                                        | No test that deletes `generated/` and compares a rebuild (generator output is not prettier-formatted, `docs/mvp-status.md`) |
 | TEST-12 | met     | `packages/runtime/test/no-bypass.test.ts` (every TypeScript file in `packages/`, `apps/`, `mocks/`, `scripts/`, `generated/`; stale allow-list entries fail; fixture with four bypass forms); `checkAppBoundary` per app            | None                                                                                                                        |
 
 ## DOC: Documentation and demo
 
-| ID     | Status  | Evidence                                                                                                                                                          | Gap / next step                                                                     |
-| ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| DOC-01 | partial | README Quickstart; `bridge stopwatch` measures time-to-MCP                                                                                                        | Not timed from a fresh clone                                                        |
-| DOC-02 | partial | Adapter contract in `docs/skeleton.md`                                                                                                                            | No step-by-step guide; `docs/build-your-own` named in `structure.md` does not exist |
-| DOC-03 | met     | `docs/apps.md` "Build your own app" (each command run once), `docs/skeleton.md` "App kit" and "A new app from a spec", `.kiro/specs/app-template/requirements.md` | None                                                                                |
-| DOC-04 | missing | Text flows in `.kiro/specs/gatekeeper/design.md`                                                                                                                  | Architecture diagram with data and control flows                                    |
-| DOC-05 | met     | `docs/threat-model.md`, out of scope in `product.md`, limits in `docs/mvp-status.md`                                                                              | None                                                                                |
-| DOC-06 | met     | `legacy/*`, `mocks/*`, `apps/*/app.json`, `.kiro/specs/app-template/app.json`                                                                                     | None                                                                                |
-| DOC-07 | partial | Hand-written, configured, template-rendered and generated lines per app in `docs/skeleton.md` "The two apps", counted with `wc -l`                                | No automatic evaluation (a script or CLI command that counts them)                  |
-| DOC-08 | met     | `pnpm demo:stack`, `docs/demo/storyboard.md`                                                                                                                      | None                                                                                |
+| ID     | Status  | Evidence                                                                                                                                                                                                                                                                                                                         | Gap / next step                                                                     |
+| ------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| DOC-01 | partial | README Quickstart; `bridge stopwatch` measures time-to-MCP                                                                                                                                                                                                                                                                       | Not timed from a fresh clone                                                        |
+| DOC-02 | partial | Adapter contract in `docs/skeleton.md`                                                                                                                                                                                                                                                                                           | No step-by-step guide; `docs/build-your-own` named in `structure.md` does not exist |
+| DOC-03 | met     | `docs/apps.md` "Build your own app" (each command run once), `docs/skeleton.md` "App kit" and "A new app from a spec", `.kiro/specs/app-template/requirements.md`                                                                                                                                                                | None                                                                                |
+| DOC-04 | met     | Mermaid diagram of the control and data flow in README.md "The template in 60 seconds" (description -> `bridge generate` -> runtime -> Gatekeeper -> PII Guard -> adapter -> legacy system, intent and outcome entries, approval by a second person, how an app plugs in); text flows in `.kiro/specs/gatekeeper/design.md`      | None                                                                                |
+| DOC-05 | met     | `docs/threat-model.md`, out of scope in `product.md`, limits in `docs/mvp-status.md`                                                                                                                                                                                                                                             | None                                                                                |
+| DOC-06 | met     | `legacy/*`, `mocks/*`, `apps/*/app.json`, `.kiro/specs/app-template/app.json`                                                                                                                                                                                                                                                    | None                                                                                |
+| DOC-07 | met     | `scripts/app-size.ts` (`pnpm app:size`, `--json`) counts configuration, rules, other hand-written, template-rendered and generated lines per app and the template packages; `scripts/test/app-size.test.ts` checks it against `wc -l` and fails when the table in README.md "How much code an app needs" differs from its output | None                                                                                |
+| DOC-08 | met     | `pnpm demo:stack`, demo mode at `/demo` (`bridge web`), `pnpm demo:walkthrough` (`scripts/demo-walkthrough.ts`, run in `pnpm test`), `docs/demo/storyboard.md`                                                                                                                                                                   | None                                                                                |
