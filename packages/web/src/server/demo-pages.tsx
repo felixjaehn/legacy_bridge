@@ -470,7 +470,9 @@ function TimelineStep(props: { s: DemoStep; n: number }) {
 function RunView(props: { run: DemoRun; ex: DemoExample }) {
   const { run, ex } = props;
   const caseRows = run.audit.filter((r) => r.correlationId === run.caseId);
+  const readStep = run.steps.find((s) => s.kind === 'read');
   const writeStep = run.steps.find((s) => s.kind === 'write');
+  const allPlaceholders = [...new Set(run.steps.flatMap((s) => s.placeholders ?? []))];
   return (
     <div class="demo-run-wrap" data-demo-run="1">
       <section class="demo-section" aria-labelledby="timeline-title">
@@ -500,58 +502,201 @@ function RunView(props: { run: DemoRun; ex: DemoExample }) {
             <div>
               <h3 class="demo-gate-title">Waiting for a human decision</h3>
               <p class="demo-gate-lead">
-                {ex.requester.name} proposed a write and was blocked from self-approving. Open the approval dashboard to
-                approve or disallow it with your own comment.
+                {ex.requester.name} proposed a write and was blocked from self-approving. Open the full approval
+                dashboard to inspect the request and approve or disallow it with your own comment.
               </p>
             </div>
             <button type="button" class="ui-button ui-button-primary" data-demo-open-dash>
               Open Demo Dashboard
             </button>
           </div>
-          <div class="demo-dashboard" data-demo-dash hidden>
-            <dl class="demo-dash-facts">
-              <div>
-                <dt>Example</dt>
-                <dd>{ex.title}</dd>
-              </div>
-              <div>
-                <dt>Requested by</dt>
-                <dd>{ex.requester.name} (cannot approve own request)</dd>
-              </div>
-              <div>
-                <dt>Pending write</dt>
-                <dd>{writeStep ? writeStep.title : ex.script.write.tool}</dd>
-              </div>
-              <div>
-                <dt>Summary</dt>
-                <dd>{writeStep ? writeStep.explain : ex.script.write.says}</dd>
-              </div>
-            </dl>
-            <div class="demo-dash-field">
-              <label for="demo-decision-reason">Decision comment (recorded in the audit log)</label>
-              <input
-                id="demo-decision-reason"
-                type="text"
-                maxlength={200}
-                placeholder="e.g. Verified dry run and approved for booking"
-                data-demo-reason
-              />
-            </div>
-            <div class="demo-dash-actions">
-              <button type="button" class="ui-button ui-button-approve" data-demo-decide="approve">
-                Approve as {ex.approver.name}
-              </button>
-              <button type="button" class="ui-button ui-button-reject" data-demo-decide="reject">
-                Disallow as {ex.approver.name}
-              </button>
-              <button type="button" class="ui-button ui-button-outline" data-demo-decide="self">
-                Try approving as {ex.requester.name}
-              </button>
-            </div>
-            <p class="demo-dash-feedback" data-demo-feedback hidden role="status" aria-live="polite" />
-          </div>
+          <p
+            class="demo-dash-feedback demo-gate-outcome"
+            data-demo-gate-feedback
+            hidden
+            role="status"
+            aria-live="polite"
+          />
         </div>
       </section>
+      <div class="demo-fs" data-demo-dash role="dialog" aria-modal="true" aria-labelledby="demo-fs-title" hidden>
+        <header class="demo-fs-bar">
+          <div class="demo-fs-bar-inner">
+            <div class="demo-fs-brand">
+              <span class="public-brand">Legacy Bridge</span>
+              <span class="demo-fs-sep" aria-hidden="true">
+                /
+              </span>
+              <span class="demo-fs-sub">Approval Dashboard</span>
+              <span class="demo-fs-pill" data-demo-pill data-state="pending">
+                Waiting for approval
+              </span>
+            </div>
+            <div class="demo-fs-bar-right">
+              <span class="demo-fs-user">Viewing as {ex.approver.name} · Approver</span>
+              <button type="button" class="ui-button ui-button-outline ui-button-sm" data-demo-close-dash>
+                Back to timeline
+              </button>
+            </div>
+          </div>
+        </header>
+        <div class="demo-fs-main">
+          <p class="demo-fs-kicker">
+            Demo approval · {ex.title} · case {run.caseId}
+          </p>
+          <h2 class="demo-fs-title" id="demo-fs-title">
+            {writeStep ? writeStep.title : ex.script.write.tool}
+          </h2>
+          <p class="demo-fs-lead">{writeStep ? writeStep.explain : ex.script.write.says}</p>
+
+          <div class="demo-fs-grid">
+            <div class="demo-fs-col">
+              <section class="demo-fs-card" aria-labelledby="demo-fs-facts-title">
+                <h3 class="demo-fs-card-title" id="demo-fs-facts-title">
+                  Request details
+                </h3>
+                <dl class="demo-dash-facts">
+                  <div>
+                    <dt>System &amp; protocol</dt>
+                    <dd>
+                      {ex.title} ({ex.inputLabel})
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Requested by</dt>
+                    <dd>
+                      {ex.requester.name} (<code>{ex.requester.groups.join(', ')}</code>)
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Approver</dt>
+                    <dd>{ex.approver.name} (second person — four-eyes policy)</dd>
+                  </div>
+                  <div>
+                    <dt>Commit tool</dt>
+                    <dd>
+                      <code>{ex.script.commit.tool}</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Case ID</dt>
+                    <dd>
+                      <code>{run.caseId}</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Guardrail policy</dt>
+                    <dd>Cedar default-deny · dry run required · self-approval refused</dd>
+                  </div>
+                </dl>
+              </section>
+
+              {writeStep?.output ? (
+                <section class="demo-fs-card" aria-labelledby="demo-fs-dryrun-title">
+                  <h3 class="demo-fs-card-title" id="demo-fs-dryrun-title">
+                    Proposed change &amp; dry-run checks
+                  </h3>
+                  <p class="demo-fs-card-text">
+                    Exact output from the Gatekeeper dry run before any real write is allowed. Nothing has changed in
+                    the legacy system yet.
+                  </p>
+                  <pre class="demo-code demo-code-small" tabindex={0} aria-label="Dry-run output">
+                    <code>
+                      <Marked text={writeStep.output} />
+                    </code>
+                  </pre>
+                </section>
+              ) : (
+                ''
+              )}
+
+              {readStep?.output ? (
+                <section class="demo-fs-card" aria-labelledby="demo-fs-context-title">
+                  <h3 class="demo-fs-card-title" id="demo-fs-context-title">
+                    {allPlaceholders.length ? 'What the AI agent saw (PII Guard)' : 'Prior read context'}
+                  </h3>
+                  <p class="demo-fs-card-text">
+                    {allPlaceholders.length
+                      ? `Personal values never reached the model in clear text. The agent saw ${allPlaceholders.length} session-bound placeholders only: ${allPlaceholders.join(' ')}`
+                      : readStep.explain}
+                  </p>
+                  <pre class="demo-code demo-code-small" tabindex={0} aria-label="Agent read output">
+                    <code>
+                      <Marked text={readStep.output} />
+                    </code>
+                  </pre>
+                </section>
+              ) : (
+                ''
+              )}
+
+              <section class="demo-fs-card" aria-labelledby="demo-fs-checks-title">
+                <h3 class="demo-fs-card-title" id="demo-fs-checks-title">
+                  Recorded guardrail checks
+                </h3>
+                <ul class="demo-fs-checks">
+                  <li>
+                    <span class="demo-fs-check-label">Intent recorded in SHA-256 hash chain</span>
+                    <span class="demo-outcome demo-outcome-ok">Recorded</span>
+                  </li>
+                  <li>
+                    <span class="demo-fs-check-label">Early commit attempt before approval</span>
+                    <span class="demo-outcome">Refused</span>
+                  </li>
+                  <li>
+                    <span class="demo-fs-check-label">Self-approval attempt by {ex.requester.name}</span>
+                    <span class="demo-outcome">Refused</span>
+                  </li>
+                </ul>
+              </section>
+            </div>
+
+            <aside class="demo-fs-col demo-fs-sticky" aria-label="Approval decision">
+              <section class="demo-fs-card demo-fs-decision" aria-labelledby="demo-fs-decide-title">
+                <div>
+                  <h3 class="demo-fs-card-title" id="demo-fs-decide-title">
+                    Your decision
+                  </h3>
+                  <p class="demo-fs-card-text">
+                    Decide as {ex.approver.name}. Your verdict and comment are written to the hash-chained audit log
+                    before the commit tool may run.
+                  </p>
+                </div>
+                <div class="demo-dash-field">
+                  <label for="demo-decision-reason">Decision comment</label>
+                  <textarea
+                    id="demo-decision-reason"
+                    rows={3}
+                    maxlength={240}
+                    placeholder="Add a short reason (required to disallow, optional to approve)…"
+                    data-demo-reason
+                  />
+                </div>
+                <div class="demo-dash-actions">
+                  <button type="button" class="ui-button ui-button-approve" data-demo-decide="approve">
+                    Approve as {ex.approver.name}
+                  </button>
+                  <button type="button" class="ui-button ui-button-reject" data-demo-decide="reject">
+                    Disallow as {ex.approver.name}
+                  </button>
+                </div>
+                <p class="demo-dash-feedback" data-demo-feedback hidden role="status" aria-live="polite" />
+                <button type="button" class="ui-button ui-button-primary demo-dash-return" data-demo-return hidden>
+                  Return to timeline
+                </button>
+                <div class="demo-dash-self">
+                  <p class="demo-dash-self-note">
+                    Test four-eyes enforcement: try approving as the original requester ({ex.requester.name}).
+                  </p>
+                  <button type="button" class="ui-button ui-button-outline" data-demo-decide="self">
+                    Try approving as {ex.requester.name}
+                  </button>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </div>
+      </div>
       <section class="demo-section" aria-labelledby="audit-title" data-demo-audit>
         <h2 class="demo-h2" id="audit-title">
           Audit log entries of the approved write
@@ -685,8 +830,12 @@ document.addEventListener('submit', function (e) {
   var replayBtn = wrap.querySelector('[data-demo-replay]');
   var showAllBtn = wrap.querySelector('[data-demo-showall]');
   var gate = wrap.querySelector('[data-demo-gate]');
+  var gateFeedback = wrap.querySelector('[data-demo-gate-feedback]');
   var openDashBtn = wrap.querySelector('[data-demo-open-dash]');
+  var closeDashBtn = wrap.querySelector('[data-demo-close-dash]');
+  var returnBtn = wrap.querySelector('[data-demo-return]');
   var dash = wrap.querySelector('[data-demo-dash]');
+  var pill = wrap.querySelector('[data-demo-pill]');
   var reasonInput = wrap.querySelector('[data-demo-reason]');
   var feedback = wrap.querySelector('[data-demo-feedback]');
   if (!steps.length || !gate || !dash) return;
@@ -694,11 +843,13 @@ document.addEventListener('submit', function (e) {
   var approveIdx = steps.findIndex(function (s) { return s.getAttribute('data-kind') === 'approve'; });
   if (approveIdx < 1) approveIdx = Math.min(4, steps.length);
   var timers = [];
+  var closeTimer = null;
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var stepDelay = reduced ? 0 : 620;
 
   function clearTimers() {
     while (timers.length) clearTimeout(timers.pop());
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
   }
 
   function removeComment() {
@@ -708,6 +859,25 @@ document.addEventListener('submit', function (e) {
 
   function setStatus(n) {
     if (statusEl) statusEl.textContent = 'Step ' + n + ' of ' + steps.length;
+  }
+
+  function setPill(state, label) {
+    if (!pill) return;
+    pill.setAttribute('data-state', state);
+    pill.textContent = label;
+  }
+
+  function openDash() {
+    dash.hidden = false;
+    document.body.classList.add('demo-dash-open');
+    dash.scrollTop = 0;
+    if (reasonInput) reasonInput.focus();
+  }
+
+  function closeDash() {
+    dash.hidden = true;
+    document.body.classList.remove('demo-dash-open');
+    if (openDashBtn && !gate.hidden) openDashBtn.focus();
   }
 
   function markActive(idx) {
@@ -736,6 +906,7 @@ document.addEventListener('submit', function (e) {
   function startPlayback() {
     clearTimers();
     removeComment();
+    closeDash();
     wrap.classList.add('demo-run-animated');
     if (controls) controls.hidden = false;
     steps.forEach(function (el) {
@@ -744,9 +915,10 @@ document.addEventListener('submit', function (e) {
     });
     if (audit) audit.classList.add('demo-audit-hidden');
     gate.hidden = true;
-    dash.hidden = true;
-    if (openDashBtn) openDashBtn.hidden = false;
+    if (gateFeedback) { gateFeedback.hidden = true; gateFeedback.textContent = ''; gateFeedback.removeAttribute('data-tone'); }
     if (feedback) { feedback.hidden = true; feedback.textContent = ''; feedback.removeAttribute('data-tone'); }
+    if (returnBtn) returnBtn.hidden = true;
+    setPill('pending', 'Waiting for approval');
     revealRange(0, approveIdx, function () {
       gate.hidden = false;
       if (statusEl) statusEl.textContent = 'Step ' + approveIdx + ' of ' + steps.length + ' · awaiting decision';
@@ -755,6 +927,7 @@ document.addEventListener('submit', function (e) {
 
   function showAll() {
     clearTimers();
+    closeDash();
     steps.forEach(function (el) {
       el.classList.remove('demo-event-hidden');
       el.classList.add('demo-event-shown');
@@ -765,13 +938,12 @@ document.addEventListener('submit', function (e) {
     if (audit) audit.classList.remove('demo-audit-hidden');
   }
 
-  if (openDashBtn) {
-    openDashBtn.addEventListener('click', function () {
-      dash.hidden = false;
-      openDashBtn.hidden = true;
-      if (reasonInput) reasonInput.focus();
-    });
-  }
+  if (openDashBtn) openDashBtn.addEventListener('click', openDash);
+  if (closeDashBtn) closeDashBtn.addEventListener('click', closeDash);
+  if (returnBtn) returnBtn.addEventListener('click', closeDash);
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && !dash.hidden) closeDash();
+  });
 
   if (replayBtn) replayBtn.addEventListener('click', startPlayback);
   if (showAllBtn) showAllBtn.addEventListener('click', showAll);
@@ -791,7 +963,8 @@ document.addEventListener('submit', function (e) {
         if (!comment) {
           feedback.hidden = false;
           feedback.setAttribute('data-tone', 'warn');
-          feedback.textContent = 'Enter a comment above before disallowing — the audit log always records why a write was rejected.';
+          feedback.textContent =
+            'Enter a comment above before disallowing — the audit log always records why a write was rejected.';
           if (reasonInput) reasonInput.focus();
           return;
         }
@@ -802,18 +975,31 @@ document.addEventListener('submit', function (e) {
           steps[j].classList.remove('demo-event-shown', 'demo-event-active');
         }
         if (audit) audit.classList.add('demo-audit-hidden');
+        setPill('rejected', 'Disallowed');
+        var msg =
+          'Disallowed · Comment recorded: "' +
+          comment +
+          '". The write was blocked — nothing changed in the legacy system.';
         feedback.hidden = false;
         feedback.setAttribute('data-tone', 'bad');
-        feedback.textContent =
-          'Disallowed · Comment recorded: "' + comment + '". The write was blocked — nothing changed in the legacy system. Click Approve to test the commit path.';
+        feedback.textContent = msg;
+        if (returnBtn) returnBtn.hidden = false;
+        if (gateFeedback) {
+          gateFeedback.hidden = false;
+          gateFeedback.setAttribute('data-tone', 'bad');
+          gateFeedback.textContent = msg + ' Open Demo Dashboard again to try approving instead.';
+        }
         if (statusEl) statusEl.textContent = 'Disallowed · write blocked';
         return;
       }
       if (action === 'approve') {
         var noteText = comment || 'Approved after reviewing dry run and parameters.';
+        setPill('approved', 'Approved');
         feedback.hidden = false;
         feedback.setAttribute('data-tone', 'ok');
-        feedback.textContent = 'Approved · Comment recorded: "' + noteText + '". Running commit and verifying audit chain…';
+        feedback.textContent =
+          'Approved · Comment recorded: "' + noteText + '". Returning to timeline to run commit & verify audit chain…';
+        if (returnBtn) returnBtn.hidden = false;
         removeComment();
         var approveStep = steps[approveIdx];
         if (approveStep) {
@@ -826,10 +1012,17 @@ document.addEventListener('submit', function (e) {
             body.appendChild(p);
           }
         }
-        revealRange(approveIdx, steps.length, function () {
-          if (audit) audit.classList.remove('demo-audit-hidden');
-          feedback.textContent = 'Approved & committed · Comment recorded: "' + noteText + '". Audit chain verified intact below.';
-        });
+        if (gateFeedback) {
+          gateFeedback.hidden = false;
+          gateFeedback.setAttribute('data-tone', 'ok');
+          gateFeedback.textContent = 'Approved · Comment recorded: "' + noteText + '".';
+        }
+        closeTimer = setTimeout(function () {
+          closeDash();
+          revealRange(approveIdx, steps.length, function () {
+            if (audit) audit.classList.remove('demo-audit-hidden');
+          });
+        }, reduced ? 0 : 850);
       }
     });
   });
