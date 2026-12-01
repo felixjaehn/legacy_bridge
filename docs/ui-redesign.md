@@ -11,8 +11,9 @@ so their structure and behaviour were re-implemented as server-rendered hono/jsx
 `components/ui/` folder. Every signed-in page now uses one app shell with a sidebar, and the audit log views show
 the chain status, cases and timelines in a clean form, while the security behaviour underneath is unchanged.
 
-Work: commits `62ba68e` (demo script without inline style), `bd372c4` (design system), `8ee01ba` (app shell,
-console, sign-in, approvals), `2617a27` (audit log views, assistant, landing page).
+Work, in four steps on 2026-11-08 (the history was later squashed into one commit): the demo script without inline
+style, the design system, the app shell with console, sign-in and approvals, then the audit log views, the
+assistant and the landing page.
 
 ## 2. What the templates do
 

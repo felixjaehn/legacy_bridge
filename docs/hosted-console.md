@@ -73,8 +73,8 @@ open the page polls `/projects/<id>/flow.json` every 3 seconds (statuses and cou
 the demo the last card turns done the moment the first audited call lands. `/projects` shows `n of 8 stages done`
 per project.
 
-The build flow is scene 5 of the demo video; the click path (upload as bob, confirm fields, start the endpoint,
-alice's token, first call) is in [docs/demo/storyboard.md](demo/storyboard.md#scene-5-old-systems-new-life-the-build-flow-200-to-240).
+The build flow is an optional live scene of the demo video; the click path (upload as bob, confirm fields, start the
+endpoint, alice's token, first call) is in [docs/demo/recording-checklist.md](demo/recording-checklist.md#build-flow-in-the-console).
 
 Client configuration (Kiro: `.kiro/settings/mcp.json`; set `BRIDGE_TOKEN_INFORECORD` in your environment):
 
@@ -139,4 +139,4 @@ public service needs (details in the [design](../.kiro/specs/hosted-console/desi
   contract.
 
 These are roadmap items; this repository does not deploy anything. The demo video states the offer in its last scene
-and says on the end card that nothing is deployed yet ([storyboard](demo/storyboard.md#scene-6-the-pitch-and-end-card-240-to-300)).
+and says on the end card that nothing is deployed yet ([storyboard](demo/storyboard.md#scene-8-end-card-242-to-255)).

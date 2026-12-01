@@ -1,245 +1,163 @@
 # Demo video storyboard
 
-**Story:** German companies find AI scary. Nobody understands what it does with their data. Legacy Bridge makes
-their old systems usable for AI agents again, with the data protection they insist on.
+**Target length: 2:55 (under 3:00).** Devpost videos are usually limited to about 3 minutes, and judges are not
+required to watch beyond that. Language: English. All names, IBANs, salaries, prices and suppliers are invented
+test data.
 
-**Target length: about 3 minutes.** Assumption: Devpost videos are usually limited to about 3 minutes, and judges
-are not required to watch beyond that. The scene timings below add up to 3:00. Language: English. The German word
-**DATENSCHUTZ** (German for data protection, said in capitals) is the one running gag; it always appears with its
-English explanation the first time.
+**Story:** Companies want AI agents on their old systems, but nobody trusts an agent with SAP purchasing or a COBOL
+payroll file. Legacy Bridge is a template that turns any legacy interface description into a guarded, audited MCP
+server, and two very different apps are built on it. The German word **DATENSCHUTZ** (German for data protection,
+said in capitals) appears once, with its English explanation, as the one running gag.
 
-**Screenshots appear only after you run `pnpm demo:screens` locally, before you record.** The script starts the whole demo stack, walks
-these scenes in headless Google Chrome and writes `docs/demo/screens/01-fear-sap-mock-ui.png` to
-`docs/demo/screens/34-narrow-audit-home.png` plus `docs/demo/screens/report.md`. They are not committed yet: in the
-build sandbox headless Chrome aborted before it opened (SIGABRT), so the scene code in `scripts/demo-screens.ts` has
-not run end to end yet. Read `report.md` after the first local run and fix any scene it lists with a failed request
-or a console error before recording. Set `CHROME_PATH` if Chrome is not at
-`/Applications/Google Chrome.app`. If bob gets no reveal button in scene 2, every file after
-`07-datenschutz-approval-masked-iban.png` is numbered one lower. Every scene therefore also names the page URL and
-the user to sign in as, so you can record from the live app. Recording tips and a fallback shot list:
-[recording-checklist.md](recording-checklist.md).
+**The video follows demo mode** (`/demo`): no sign-up, no MCP client, everything through the real generator,
+Gatekeeper, PII Guard and Audit log against in-process mocks. `pnpm demo:walkthrough` walks exactly these clicks
+without a browser and checks every page, link and asset on the way; run it before recording (see
+[recording-checklist.md](recording-checklist.md#before-you-record)).
 
-All names, IBANs, salaries, prices and suppliers are invented test data.
-
-## Skeleton Crew: one skeleton, two apps
-
-The video has to make the Skeleton Crew criterion visible: **one skeleton** (generator, Gatekeeper, PII Guard,
-Audit log, approval screen, auditor view), **two distinct apps** built only on its public package APIs, and the
-**generic console** that turns any description into a hosted endpoint.
-
-| Part            | Legacy interface                                                    | Shown in scenes |
-| --------------- | ------------------------------------------------------------------- | --------------- |
-| Procurement app | SAP OData `$metadata` and RFC/BAPI signatures, against the SAP mock | 1               |
-| Payroll app     | COBOL copybook (batch input) and SOAP verification of payee         | 1, 2, 3, 4      |
-| Console         | Any description; the demo uploads `legacy/inforecord.edmx`          | 5, 6            |
-
-## Before you record
+## Setup
 
 ```sh
 pnpm install
-pnpm demo:stack            # or DEMO_PORTS=0 pnpm demo:stack for free ports; then use the printed URLs
+pnpm bridge web --port 4747      # or: node --import tsx packages/cli/src/bin.ts web --port 4747
 ```
 
-`pnpm demo:stack` starts everything on 127.0.0.1 in one process with a fresh state folder under `.bridge/tmp/`
-(set `BRIDGE_HOME` to choose it). It prints every URL, a bearer token for alice for each app MCP server (shown once)
-and the state folder (`State in ...`). Stop it with Ctrl+C. Default URLs:
+Open <http://localhost:4747/> in a signed-out browser window at 1440x900. Have a terminal and Kiro (or an editor)
+with the repository open for scenes 6 and 7.
 
-| Surface                       | URL                                                        |
-| ----------------------------- | ---------------------------------------------------------- |
-| SAP mock, retro UI            | http://localhost:4710/ui                                   |
-| Procurement approval screen   | http://localhost:4747/approvals                            |
-| Procurement auditor view      | http://localhost:4747/audit                                |
-| Procurement MCP               | http://localhost:4760/mcp                                  |
-| Payee Check mock (WSDL)       | http://localhost:4730/payee-check/VerificationService?wsdl |
-| Payroll approval screen       | http://localhost:4748/approvals                            |
-| Payroll auditor view          | http://localhost:4748/audit                                |
-| Payroll MCP                   | http://localhost:4761/mcp                                  |
-| Console: projects, build flow | http://localhost:4749/projects                             |
+What the walkthrough saw on these pages (2026-11-11), so you know what to expect on screen:
 
-Dev-login users (sign in by name, no password): **alice** requester (her tokens: group `procurement-buyers` and
-`payroll-clerks`), **bob** and **carol** approvers, **erin** auditor. Kiro MCP configuration:
-[recording-checklist.md](recording-checklist.md#kiro-mcp-configuration).
+| Example    | Generate                                    | Guarded call ends with                                                |
+| ---------- | ------------------------------------------- | --------------------------------------------------------------------- |
+| Pay data   | 4 MCP tools in 2 servers: 3 read, 1 write   | `Committed · document PAYCHG-<timestamp>/000001-000001`, chain intact |
+| Purchasing | 13 MCP tools in 2 servers: 11 read, 2 write | `Committed · document 4500000002`, chain intact                       |
 
-In the commands below, `STATE` is the folder printed after `State in`:
+## Scenes
+
+### Scene 0: title (0:00 to 0:08)
+
+| Element    | Content                                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------------------------- |
+| On screen  | The landing page <http://localhost:4747/>: "Any legacy interface. One command. Every call on the record."       |
+| Action     | None. Hold, then slow scroll by one screen.                                                                     |
+| Voice-over | "Every company has old systems. SAP, SOAP services, COBOL files. AI agents want to use them. Nobody lets them." |
+| Caption    | "Legacy Bridge: a template for guarded AI access to legacy systems."                                            |
+
+### Scene 1: the demo, two examples (0:08 to 0:20)
+
+| Element    | Content                                                                                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| On screen  | Step 1 of 4, "Choose an example": two cards, **Purchasing** (SAP OData `$metadata` + RFC/BAPI signature) and **Pay data** (COBOL copybook + SOAP WSDL).    |
+| Action     | Click **Try the demo** in the hero. Point at both cards.                                                                                                   |
+| Voice-over | "Legacy Bridge is one skeleton with two apps on top. A purchasing app over SAP OData and BAPIs, and a payroll app over a COBOL copybook and a SOAP check." |
+| Caption    | "One skeleton. Two apps."                                                                                                                                  |
+
+### Scene 2: what you start with (0:20 to 0:32)
+
+| Element    | Content                                                                                                                                  |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| On screen  | Step 2 of 4, "What you start with": the excerpts "COBOL copybook (fixed-length record layout)" and "SOAP WSDL 1.1 with XSD".             |
+| Action     | Click **Start with Pay data**. Scroll once through both excerpts.                                                                        |
+| Voice-over | "You start from the description the old system already has. Here: the record layout of a payroll master, and the WSDL of a payee check." |
+| Caption    | "Input: the interface description. Nothing else."                                                                                        |
+
+### Scene 3: generate (0:32 to 0:52)
+
+| Element    | Content                                                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| On screen  | Step 3 of 4, "What you get": "4 MCP tools in 2 generated servers" with the class per tool (read, write), "Personal fields (data map)", "Client config".                                                                        |
+| Action     | Click **Next: generate**, then **Generate**. The page jumps to the tools table. Hover the `write` badge, then the personal fields.                                                                                             |
+| Voice-over | "One click runs the real generator. Every tool gets a class. Reads pass when a policy allows them, writes wait for a second person, and anything nobody confirmed counts as critical. The data map lists the personal fields." |
+| Caption    | "bridge generate: typed MCP tools, classified, with a data map."                                                                                                                                                               |
+
+### Scene 4: the guarded call, DATENSCHUTZ (0:52 to 1:30)
+
+| Element    | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| On screen  | Step 4 of 4, "See it guarded", section "What happened": 1 Read `payroll_find_employee` Allowed, with placeholders such as `[[PERSON_…]]` and `[[SALARY_…]]`; 2 Write `payroll_propose_bank_change` Waiting for approval; 3 Commit too early Refused; 4 Alice (demo) tries to approve the request Refused; 5 Approved by Bob (demo); 6 Commit Committed · document `PAYCHG-…`; 7 Audit log checked Intact. Then "Audit log entries of the approved write".                                |
+| Action     | Click **Next: see it guarded**, then **Run the guarded call**. Scroll slowly from step 1 to the audit table. Zoom in on one placeholder and on "Intact".                                                                                                                                                                                                                                                                                                                                 |
+| Voice-over | "Now a scripted agent works for Alice. In Germany we have a word for this: DATENSCHUTZ, data protection, said in capitals. The model never sees a name, an IBAN or a salary, only placeholders bound to this session. The bank change waits. The agent tries to commit too early: refused. Alice tries to approve her own request: refused. Bob approves. Only then is the change written, with a document number. Every step is in a hash-chained audit log, and the chain checks out." |
+| Caption    | "DATENSCHUTZ (German for data protection)". Then "No write without a second person." and "Every call on the record."                                                                                                                                                                                                                                                                                                                                                                     |
+
+### Scene 5: the second app (1:30 to 1:48)
+
+| Element    | Content                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| On screen  | Purchasing: "13 MCP tools in 2 generated servers", then the timeline ending in "Committed · document 4500000002" and "Intact".                               |
+| Action     | Click **Start over**, **Start with Purchasing**, **Next: generate**, **Generate**, **Next: see it guarded**, **Run the guarded call**. Cut the waiting time. |
+| Voice-over | "Same skeleton, different world: SAP price conditions and a purchase order through a BAPI test run. Same rules: the order waits for Bob, then commits once." |
+| Caption    | "Same template. SAP OData and RFC/BAPI."                                                                                                                     |
+
+### Scene 6: the template and a third app (1:48 to 2:10)
+
+| Element    | Content                                                                                                                                                                                                                                                                                                              |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| On screen  | The file tree: `packages/` (the template), `apps/procurement/` and `apps/payroll/` as separate folders, each with `app.json`, `policies/` and `src/rules.ts`. The README table "How much code an app needs" (1221 and 1167 hand-written lines against 30048 lines of template). A terminal running `bridge new app`. |
+| Action     | Open `apps/payroll/app.json` for two seconds. Show the README table. In the terminal run the two commands below.                                                                                                                                                                                                     |
+| Voice-over | "Each app is a declarative app.json, a rules file and Cedar policies, about four percent of the template it runs on. A third app is one command from a spec, and the check keeps the template-owned files untouched."                                                                                                |
+| Caption    | "An app = app.json + rules + policies."                                                                                                                                                                                                                                                                              |
 
 ```sh
-STATE="<folder printed by pnpm demo:stack after 'State in'>"
+SCRATCH="$(mktemp -d)"
+pnpm bridge new app parcel-desk --spec .kiro/specs/app-template/app.json --root "$SCRATCH"
+pnpm bridge new app --check parcel-desk --root "$SCRATCH"
 ```
 
-## Scene 0: cold open (0:00 to 0:10)
+`--root` writes the new app into a scratch folder, so the repository stays unchanged.
 
-| Element    | Content                                                                                                                             |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| On screen  | Black title card, white text, two lines appearing one after the other. Fade into the SAP mock retro UI (`01-fear-sap-mock-ui.png`). |
-| Action     | None. Slow fade.                                                                                                                    |
-| Voice-over | "German companies find AI scary. Nobody understands what it does with their data. And most of that data lives in old systems."      |
-| Caption    | "German companies find AI scary." then "Nobody understands what it does with their data."                                           |
+### Scene 7: built with Kiro (2:10 to 2:42)
 
-**Reproduce:** title card in your video editor. Live page: http://localhost:4710/ui, no sign-in.
+| Element    | Content                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| On screen  | In Kiro or an editor, 3 to 4 seconds each: `.kiro/specs/` (one folder per feature, e.g. `gatekeeper/requirements.md` in EARS), `.kiro/steering/security.md` rule 10 "Unknown means critical", `.kiro/hooks/legacy-generate.json`, `.kiro/agents/auditor.json`, `power/legacy-bridge/` and `crew/legacy-bridge-crew/`. Then the terminal with the end of `pnpm demo:walkthrough` ("✔ walkthrough passed"). |
+| Action     | Click through the files. Run `pnpm demo:walkthrough` beforehand and show only its last lines.                                                                                                                                                                                                                                                                                                             |
+| Voice-over | "We built it with Kiro. Specs for every feature, steering rules like 'unknown means critical' that the generated code follows, hooks that regenerate a server when a description lands in legacy, custom agents that propose and review but never confirm, and a Kiro Power and a Crew app that package it for others."                                                                                   |
+| Caption    | "Specs, steering, hooks, agents, a Power and a Crew app."                                                                                                                                                                                                                                                                                                                                                 |
 
-Optional opening shot: the public landing page at http://localhost:4749/ in a signed-out browser profile (dark hero
-"Any legacy interface. One command. Every call on the record." with a product preview). It is not part of
-`demo:screens`, so record it live. The screens are described in [docs/ui-redesign.md](../ui-redesign.md).
+### Scene 8: end card (2:42 to 2:55)
 
-## Scene 1: fear (0:10 to 0:35)
-
-| Element    | Content                                                                                                                                                                                                                                                                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| On screen  | The SAP mock UI (`01-fear-sap-mock-ui.png`), the fixed-length records of the COBOL payroll master (`02-fear-copybook-master.png`), the agent's price change request in Kiro (`03-fear-agent-request.png`), the resulting approval request on the Procurement approval screen as bob (`04-fear-procurement-approval.png`). |
-| Action     | Show `$STATE/payroll/PAYMAST.DAT` in an editor. In Kiro, send the price prompt below to `bridge-procurement`. Open the approval link from the answer, signed in as bob.                                                                                                                                                   |
-| Voice-over | "Here is an agent with two jobs. Change a purchasing price in SAP. Change bank details and salaries in a COBOL payroll file. Without guard rails, this is exactly what people are afraid of."                                                                                                                             |
-| Caption    | "An agent wants to write to SAP and to a COBOL payroll file."                                                                                                                                                                                                                                                             |
-
-**Reproduce**
-
-- SAP mock: http://localhost:4710/ui (no sign-in). Payroll master: `$STATE/payroll/PAYMAST.DAT` (a copy; the
-  committed file is never changed).
-- Kiro prompt (server `bridge-procurement`): "Propose 12.90 EUR per 100 PC for info record 5300000123 in org 1010 /
-  plant 1010 from 2026-12-01." The agent calls `procurement_propose_validity` and gets an approval link.
-- Open the link on http://localhost:4747 signed in as **bob**. Do not approve yet; the scene only shows that the
-  write is waiting.
-
-## Scene 2: DATENSCHUTZ (0:35 to 1:05)
-
-| Element    | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| On screen  | What the model sees: the employee search result with `[[PERSON_...]]`, `[[IBAN_...]]` and `[[SALARY_...]]` placeholders (`05-datenschutz-mcp-result-placeholders.png`). The bank change proposal with verification of payee MATCH and the approval link (`06-datenschutz-mcp-proposal.png`). The approval screen as bob with the IBAN masked (`07-datenschutz-approval-masked-iban.png`), then revealed by bob (`08-datenschutz-reveal-allowed-bob.png`). The same request as alice, no reveal button (`09-datenschutz-approval-as-alice.png`), and her refused reveal (`10-datenschutz-reveal-refused-alice.png`, HTTP 403). |
-| Action     | Send the two payroll prompts below. Open the approval link as bob, click the reveal button next to the new IBAN. Open the same link as alice in a second browser profile.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Voice-over | "In Germany we have a word for this. DATENSCHUTZ. You say it in capitals. Legacy Bridge takes it literally. The model never sees a name, an IBAN or a salary from the system. It sees placeholders, bound to this one session. The approver sees a masked IBAN. Bob may reveal it, because a policy allows it, and the reveal is recorded. Alice may not. Her attempt is recorded too."                                                                                                                                                                                                                                       |
-| Caption    | First: "DATENSCHUTZ (German for data protection, said in capitals)". Then: "The model sees placeholders, not people." and "Reveal only with permission. Every reveal is recorded."                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-
-**Reproduce**
-
-- Kiro prompt (server `bridge-payroll`): "Find Jane Example in the payroll master." The agent calls
-  `payroll_find_employee`.
-- Kiro prompt: "Jane Example has a new account: IBAN XX41TBNK000020000001, BIC TBNKXXP1XXX, from 2026-12-01. Propose
-  the change." The agent calls `payroll_propose_bank_change`: verification of payee MATCH, dry run of the change
-  record, one approval link.
-- Open the link on http://localhost:4748 as **bob** and click the reveal button next to the IBAN (Cedar
-  `revealSensitive` for approvers, rate limited, recorded as `pii-revealed`).
-- Open the same link as **alice** in a second browser profile: no reveal button. `demo:screens` also posts a reveal
-  for her by hand and gets 403, recorded as `pii-reveal-denied`.
-- Say only what is true: the IBAN the user types into the chat is visible to the model in that chat. The app never
-  echoes it back and stores only placeholders or keyed fingerprints.
-
-## Scene 3: control (1:05 to 1:35)
-
-| Element    | Content                                                                                                                                                                                                                                                                                            |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| On screen  | The salary change approval with one row per employee, values masked. Alice's own approval refused (`11-control-self-approval-refused.png`, HTTP 403). Bob approves (`12-control-approved-by-bob.png`). The agent applies it and the document number comes back (`13-control-document-number.png`). |
-| Action     | Send the salary prompt. Open the link as alice: there is no Approve button, the screen says a different person must decide, and an approve request she sends anyway is refused. Open it as bob, click Approve. Ask the agent to apply the change.                                                  |
-| Voice-over | "Now the agent proposes a raise for three employees. One request, one approval, one row per person. Alice asked for it, so alice cannot approve it. Bob can. Only then does the agent write the change records. A document number comes back for the audit trail."                                 |
-| Caption    | "No write without a second person." Stamp on the salary rows: "DATENSCHUTZ: salaries masked".                                                                                                                                                                                                      |
-
-**Reproduce**
-
-- Kiro prompt (server `bridge-payroll`): "Annual review: raise the salaries of everyone in cost center CC2000 and of
-  Jane Example by 3 % from 2027-01-01." The agent calls `payroll_propose_salary_changes`: three employees (two
-  active in CC2000 plus Jane Example), one approval request, within the limits, so one approver is enough.
-- Open the link on http://localhost:4748 as **alice**, click Approve: 403, a requester cannot approve her own
-  request. Then as **bob**, click Approve.
-- Kiro prompt: "Apply the approved salary change." The agent calls `payroll_apply_change`; the answer carries a
-  document number `PAYCHG-<timestamp>/<first>-<last>`, and the records are appended to `$STATE/payroll/PAYCHG.DAT`.
-- Optional, if time allows: the same prompt with 12 % for one employee needs two different approvers (bob, then
-  carol).
-- The screenshots 11 to 13 show the same control on the bank change from scene 2 (`demo:screens` approves that
-  one). Use them as the fallback for this scene.
-
-## Scene 4: traceability (1:35 to 2:00)
-
-| Element    | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| On screen  | The auditor view as erin: the chain integrity card printing "Chain intact", the KPI cards and the case list with a status badge per case (`14-traceability-audit-home.png`); one case as a timeline of intent, policy decision, approval and outcome, each step linked to its chain line (`15-traceability-audit-case.png`). A terminal: one line of a copy of the chain is changed. The auditor view of the copy, with an alert at the top naming the first broken line (`16-traceability-tampered-copy-audit.png`, `17-traceability-tampered-line.png`) and `bridge verify` naming the first broken entry (`18-traceability-bridge-verify.png`). |
-| Action     | Sign in as erin, open a case. Run the commands below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Voice-over | "Every call leaves two entries: what the agent intended, and what happened. They form a hash chain. Change one line, and bridge verify names the first broken entry. Personal data is not in the chain at all."                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Caption    | "Change one line. The chain names it." Stamp: "DATENSCHUTZ: no personal data in the chain".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-
-**Reproduce**
-
-- http://localhost:4748/audit as **erin**, then click a case.
-- Terminal, from the repository root (run after scenes 2 and 3, so the chain has entries):
-
-```sh
-BRIDGE_HOME="$STATE/payroll" node --import tsx packages/cli/src/bin.ts verify
-# ✔ Audit log intact: ... entries
-
-COPY="$STATE/payroll-tampered-copy"
-cp -R "$STATE/payroll" "$COPY"
-find "$COPY/audit-log" -name '*.lock' -delete
-node -e 'const fs=require("fs"),f=process.argv[1],l=fs.readFileSync(f,"utf8").split("\n"),i=l.findIndex((x,n)=>n>0&&x.includes("\"principal\":\"alice\""));l[i]=l[i].replace("\"principal\":\"alice\"","\"principal\":\"mallory\"");fs.writeFileSync(f,l.join("\n"));console.log("changed line "+(i+1))' "$COPY/audit-log/chain.jsonl"
-BRIDGE_HOME="$COPY" node --import tsx packages/cli/src/bin.ts verify
-# ✖ Audit log BROKEN at entry 2 (line 2): hash does not match entry content (modified)
-```
-
-- The tamper command replaces the first `"principal":"alice"` after line 1 with `mallory`, the same change
-  `demo:screens` makes. The entry number depends on the calls you made; in our run it was entry 2.
-- Auditor view of the copy, then open http://localhost:4750/audit as **erin**. Only ever tamper with the copy.
-
-```sh
-BRIDGE_APPROVAL_URL=http://localhost:4750 BRIDGE_HOME="$COPY" node --import tsx packages/cli/src/bin.ts web
-```
-
-## Scene 5: old systems, new life: the build flow (2:00 to 2:40)
-
-This is the startup scene: how a guarded MCP server is built from an interface description, as one visual flow.
-
-| Element    | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| On screen  | The console upload form as bob (`19-hosted-upload-form.png`). The build flow at `/projects/inforecord/flow?from=upload`: eight stage cards appear one after another, 300 ms each (`20-flow-animating-1.png` to `23-flow-animating-4.png`): interface description, parsed into Bridge IR, operations classified, data understood, guarded by policy, MCP tools generated, hosted endpoint, first audited call. A fresh upload shows 5 of 8 done. The Host page: endpoint started (`24-hosted-endpoint-started.png`), alice's token issued, blurred (`25-hosted-token-issued.png`). The flow waiting for the first call (`26-flow-waiting-for-first-call.png`), the first call's result in Kiro (`27-hosted-first-call-result.png`), card 8 turning done with the time-to-MCP value (`28-flow-first-call-done.png`). |
-| Action     | Upload, watch the cards. Confirm fields on the Overview. Start the endpoint. Issue alice's token. Make the first MCP call. Switch back to the build flow and wait up to 3 seconds.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Voice-over | "Old systems, new life. This is what we offer. Bob drops in the OData description of a purchasing service. Watch it become a guarded MCP server. Parsed. Classified. Data understood. Guarded by policy. Tools generated. Bob starts the hosted endpoint. Alice gets her own token. Her first call lands in the Audit log, and the stopwatch stops. Time to MCP: a few minutes."                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Caption    | "From interface description to a guarded MCP endpoint." On the data card: "DATENSCHUTZ built in". At the end: "time-to-MCP: from upload to the first audited call".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-
-**Reproduce** (two browser profiles: bob and alice)
-
-1. http://localhost:4749/projects/new as **bob**. File `legacy/inforecord.edmx`, project id `inforecord`, target
-   base URL `http://localhost:4710`, service path `/sap/opu/odata/sap/API_INFORECORD_PROCESS_SRV`. Click **Upload and
-   generate**. The console redirects to http://localhost:4749/projects/inforecord/flow?from=upload and the cards
-   animate (not with reduced motion). The time-to-MCP stopwatch starts at the upload.
-2. Card 4 "Data understood" says it needs a human. Open the Overview, http://localhost:4749/projects/inforecord, and
-   click **Confirm** on the fields waiting for a person. Each confirmation is recorded ("agent proposed X, human set
-   Y"). Skip this if time is short; the card then stays at "needs a human" and the flow ends at 7 of 8.
-3. http://localhost:4749/projects/inforecord/host as **bob**: click **Start endpoint** (`/mcp/inforecord`).
-4. The same page as **alice** (second profile): click **Issue token**, copy it into `BRIDGE_TOKEN_INFORECORD` (see
-   the [Kiro MCP configuration](recording-checklist.md#kiro-mcp-configuration)). Blur the token in the edit.
-5. Kiro prompt (server `bridge-inforecord`): "List three current price conditions." The agent calls
-   `inforecord_list_pur_info_recd_prcg_cndn_validity`.
-6. Back in bob's tab on http://localhost:4749/projects/inforecord/flow: the page polls every 3 seconds and card 8
-   turns done, showing `time-to-MCP: <n> s from upload to the first audited call.`
-
-## Scene 6: the pitch and end card (2:40 to 3:00)
-
-| Element    | Content                                                                                                                                                                |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| On screen  | The console project list with "n of 8 stages done" (`29-hosted-projects.png`), then a sober end card: white background, plain type, no logos.                          |
-| Action     | None.                                                                                                                                                                  |
-| Voice-over | "Open source skeleton. Two apps on it: Procurement and Payroll. We host it for you so your old interfaces become safe tools for any MCP client. DATENSCHUTZ included." |
-| Caption    | "Open source skeleton. Two apps: Procurement and Payroll. One console for any legacy interface." Then the end card.                                                    |
-
-**End card text**
+| Element    | Content                                                                           |
+| ---------- | --------------------------------------------------------------------------------- |
+| On screen  | Sober end card: plain type on a plain background, no logos, no music with lyrics. |
+| Voice-over | "Legacy Bridge. Any legacy interface. One command. Every call on the record."     |
 
 ```
 Legacy Bridge
 Any legacy interface. One command. Every call on the record.
 
-Open source: <repository URL>      License: Apache-2.0
-Hosted service: planned. Today everything runs locally on 127.0.0.1.
-Not affiliated with SAP SE.
+Open source, Apache-2.0: https://github.com/felixjaehn/legacy_bridge
+Runs locally on 127.0.0.1 with invented test data. A hosted service is planned, not deployed.
+Works with SAP systems. Not affiliated with SAP SE.
 ```
-
-- No SAP logos or other third-party logos. Write "for SAP systems" if a system needs naming.
-- The hosted service is a roadmap item ([docs/hosted-console.md](../hosted-console.md#hosted-service-roadmap)).
-  The voice-over states the offer; the end card says that nothing is deployed yet.
-- **Reproduce:** http://localhost:4749/projects as **bob**.
 
 ## Timing summary
 
-| Scene | Time         | Length | Main surface                                 |
-| ----- | ------------ | ------ | -------------------------------------------- |
-| 0     | 0:00 to 0:10 | 10 s   | Title card, SAP mock UI                      |
-| 1     | 0:10 to 0:35 | 25 s   | SAP mock, payroll master, Kiro, approval     |
-| 2     | 0:35 to 1:05 | 30 s   | Kiro, Payroll approval screen (bob, alice)   |
-| 3     | 1:05 to 1:35 | 30 s   | Kiro, Payroll approval screen (alice, bob)   |
-| 4     | 1:35 to 2:00 | 25 s   | Auditor view (erin), terminal                |
-| 5     | 2:00 to 2:40 | 40 s   | Console: upload, build flow, Host page, Kiro |
-| 6     | 2:40 to 3:00 | 20 s   | Console project list, end card               |
+| Scene | Time         | Length | Surface                                            |
+| ----- | ------------ | ------ | -------------------------------------------------- |
+| 0     | 0:00 to 0:08 | 8 s    | Landing page                                       |
+| 1     | 0:08 to 0:20 | 12 s   | `/demo` step 1                                     |
+| 2     | 0:20 to 0:32 | 12 s   | Pay data step 2                                    |
+| 3     | 0:32 to 0:52 | 20 s   | Pay data step 3, Generate                          |
+| 4     | 0:52 to 1:30 | 38 s   | Pay data step 4, Run                               |
+| 5     | 1:30 to 1:48 | 18 s   | Purchasing steps 2 to 4                            |
+| 6     | 1:48 to 2:10 | 22 s   | File tree, README table, `bridge new app` terminal |
+| 7     | 2:10 to 2:42 | 32 s   | `.kiro/`, `power/`, `crew/`, walkthrough output    |
+| 8     | 2:42 to 2:55 | 13 s   | End card                                           |
+|       |              | 175 s  | 2:55 in total                                      |
+
+## Rules for the video
+
+- No SAP logos or other third-party logos. Write "for SAP systems" if a system needs naming, and keep "Not affiliated
+  with SAP SE" on the end card.
+- No copyrighted music. Use silence or music you have the rights to.
+- Say only what the screen shows. The hosted service is a roadmap item
+  ([docs/hosted-console.md](../hosted-console.md#hosted-service-roadmap)); everything shown runs locally.
+- The demo session is per visitor and temporary: **Reset demo** (top right) clears it before each take.
+
+## Optional longer material (not in the 3-minute cut)
+
+The live flow with an MCP client, the approval screen with two browser profiles, the auditor view and a tampered
+copy of the chain is still available: `pnpm demo:stack` starts both apps, their mocks and the console, and
+[recording-checklist.md](recording-checklist.md#optional-live-scenes-with-an-mcp-client) has the Kiro MCP
+configuration and the tamper commands. `pnpm demo:screens` takes screenshots of those surfaces with headless Chrome
+on a Mac; it has not run end to end in the build sandbox (headless Chrome aborts there), so check its `report.md`
+before you use the images.

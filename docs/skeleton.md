@@ -269,8 +269,8 @@ both checks.
 | `apps/procurement` | SAP mock OData (price validities, scales) and RFC (purchase order BAPI with `TESTRUN`, then `BAPI_TRANSACTION_COMMIT`) | two targets (OData reads exposed, RFC hidden), `query` (price comparison), two `propose`/`apply` pairs, `operation` with an `after` rule, `requiresSecondApproval` (price deviation), `evidence.summary` with a comparison, dry run (`TESTRUN`), `facts` + `autoApprove` |
 | `apps/payroll`     | COBOL copybook payroll master (changes as fixed-length batch-input records), SOAP verification of payee                | two targets (copybook reads exposed, SOAP hidden), `knownValues` (employee names, account holders), `query` with `personal` input, two proposals with `requireValidDryRun`, one `apply` accepting both evidence kinds, `evidence.summary.rows`, `revealSensitive`        |
 
-Lines per app at the commit of this guide (counted with `wc -l`; there is no script for it yet, see DOC-07 in
-[status.md](../.kiro/specs/template-requirements/status.md)):
+Lines per app, counted by `scripts/app-size.ts` (`pnpm app:size`, the same numbers as `wc -l`; the tested current
+output is in the README section [How much code an app needs](../README.md#how-much-code-an-app-needs)):
 
 | App         | Hand-written TypeScript (`src/`, without the rendered files) | Configuration (`app.json`, policies) | Template-rendered (`src/index.ts`, `src/main.ts`, `test/package.test.ts`) | Generated targets (`generated/<id>/`, without human-owned files) |
 | ----------- | ------------------------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |

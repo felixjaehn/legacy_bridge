@@ -3,19 +3,20 @@
 > Commands and names were renamed after this check (2026-11-07, see `KIRO_LOG.md`); the recorded smoke below is
 > written with the new names. The measured results did not change.
 
-Checked on 2026-11-07 at commit 5bf24d4 plus the fixes of the same commit (prettier drift, stable display PBT,
-`.gitignore` wording). Everything ran locally with Node 22.18, offline, against the mocks in `mocks/`. There is no
+Checked on 2026-11-07, at the time of the check on the code state after review fix round 2 of the privacy core, plus
+the fixes of the same step (prettier drift, stable display PBT, `.gitignore` wording). The development history was
+later squashed into one commit for publishing, so this check is named by date, not by commit. Everything ran locally with Node 22.18, offline, against the mocks in `mocks/`. There is no
 real SAP system, no GnuCOBOL and no Docker in this environment.
 
 ## Baseline
 
-| Check               | Result                                                                                         |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| `pnpm typecheck`    | passes                                                                                         |
-| `pnpm lint`         | passes                                                                                         |
-| `pnpm test`         | 69 test files, 583 passed, 3 skipped                                                           |
-| `pnpm guard`        | passes                                                                                         |
-| `pnpm format:check` | failed on 11 files at 5bf24d4 (docs, specs, two web files, tsconfig); fixed with `pnpm format` |
+| Check               | Result                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `pnpm typecheck`    | passes                                                                                                       |
+| `pnpm lint`         | passes                                                                                                       |
+| `pnpm test`         | 69 test files, 583 passed, 3 skipped                                                                         |
+| `pnpm guard`        | passes                                                                                                       |
+| `pnpm format:check` | failed on 11 files at the time of the check (docs, specs, two web files, tsconfig); fixed with `pnpm format` |
 
 The suite needs Node 22 (`.nvmrc`). Under Node 20 about 47 tests fail because `Map.groupBy` is missing.
 
@@ -81,8 +82,10 @@ Notes on the smoke:
 
 ## Demo video
 
-The storyboard is [docs/demo/storyboard.md](demo/storyboard.md) (about 3 minutes, scenes 0 to 6), with a
-[recording checklist](demo/recording-checklist.md).
+The storyboard is [docs/demo/storyboard.md](demo/storyboard.md) (2:55, scenes 0 to 8), with a
+[recording checklist](demo/recording-checklist.md). It now follows demo mode (`/demo`), which
+`pnpm demo:walkthrough` checks end to end. The table below lists the scenes of the earlier, live cut with an MCP
+client; they are kept as optional live scenes in the recording checklist.
 
 | Shown in the video                                                                                | Status                                                                                                                                                                      |
 | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

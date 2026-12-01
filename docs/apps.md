@@ -268,7 +268,7 @@ outcome is shown next to it.
 
 1. **Generate the targets.** Each legacy system the app talks to is a generated server:
    `pnpm bridge generate legacy/<file> --system <id>` writes `generated/<id>/` (see the
-   [README quickstart](../README.md#quickstart)).
+   [README quickstart](../README.md#five-minute-quick-start)).
 2. **Write the spec.** Copy [.kiro/specs/app-template/requirements.md](../.kiro/specs/app-template/requirements.md) to
    `.kiro/specs/<name>/requirements.md` and answer its ten sections (purpose, users and groups, targets, tools,
    approval rules, auto-approval facts, personal data, profile, settings, demo data). Then write
