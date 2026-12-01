@@ -426,7 +426,9 @@ export function DemoResultPage(props: {
         lead={
           <>
             Generate runs the real generator (<code>bridge generate</code>) on the descriptions from step 2, here and
-            now.
+            now. It turns the legacy schemas into typed MCP tools, classifies every operation as read, write or
+            critical, flags personal fields for the PII Guard and creates a ready-to-use client config in an isolated
+            temporary folder.
           </>
         }
       />
