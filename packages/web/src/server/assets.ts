@@ -360,7 +360,8 @@ document.addEventListener('DOMContentLoaded', function () {
   var form = document.querySelector('form[data-approval]');
   if (!form) return;
   form.querySelectorAll('input[data-proposed]').forEach(function (input) {
-    var row = input.closest('tr');
+    var row = input.closest('tr, .ui-field');
+    if (!row) return;
     var mark = function () { row.classList.toggle('changed', input.value !== input.getAttribute('data-proposed')); };
     input.addEventListener('input', mark);
     mark();

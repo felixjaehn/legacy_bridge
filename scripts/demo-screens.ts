@@ -539,8 +539,11 @@ async function scenes(cdp: Cdp, stack: Stack, cleanups: Array<() => Promise<void
   await signIn(aliceC, c, 'alice', '/projects/inforecord/host');
   await aliceC.click('form[action="/projects/inforecord/tokens"] button');
   const token = await aliceC.eval<string>('document.querySelector("#issued-token").value');
-  // CSSOM assignment: the console's CSP (style-src 'self') blocks injected <style> elements, not element.style.
-  await aliceC.eval(`(() => { document.querySelector('#issued-token').style.filter = 'blur(5px)'; })()`);
+  // Redact the token value in place without inline styles so the strict CSP (style-src 'self') stays clean.
+  await aliceC.eval(`(() => {
+    const el = document.querySelector('#issued-token');
+    if (el) el.value = el.value.slice(0, 10) + '••••••••••••••••••••';
+  })()`);
   await aliceC.shot('hosted', 'token-issued');
   await bobC.goto(`${c}/projects/inforecord/flow`);
   await bobC.shot('flow', 'waiting-for-first-call');
@@ -595,6 +598,25 @@ async function scenes(cdp: Cdp, stack: Stack, cleanups: Array<() => Promise<void
   await visitor.setViewport(NARROW);
   await visitor.goto(`${c}/design-system?range=7d`);
   await visitor.shot('narrow', 'design-system');
+
+  // Public landing page and guided 4-step /demo flow (desktop + narrow 390px).
+  console.error('Landing and /demo flow');
+  const demoVisitor = await tab('demo@console');
+  await demoVisitor.goto(`${c}/`);
+  await demoVisitor.shot('demo', 'landing');
+  await demoVisitor.goto(`${c}/demo`);
+  await demoVisitor.shot('demo', 'step1-choose');
+  await demoVisitor.goto(`${c}/demo/pay-data/input`);
+  await demoVisitor.shot('demo', 'step2-input');
+  await demoVisitor.goto(`${c}/demo/pay-data/result`);
+  await demoVisitor.click('form[action="/demo/pay-data/generate"] button');
+  await demoVisitor.shot('demo', 'step3-result');
+  await demoVisitor.goto(`${c}/demo/pay-data/guarded`);
+  await demoVisitor.click('form[action="/demo/pay-data/run"] button');
+  await demoVisitor.shot('demo', 'step4-guarded');
+  await demoVisitor.setViewport(NARROW);
+  await demoVisitor.goto(`${c}/demo/pay-data/guarded`);
+  await demoVisitor.shot('narrow', 'demo-guarded');
 }
 
 function writeReport(chromeVersion: string) {
