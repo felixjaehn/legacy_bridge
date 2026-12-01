@@ -85,28 +85,6 @@ const CSP =
 
 const CSP_PUBLIC_DEMO = CSP + '; upgrade-insecure-requests';
 
-/** Max concurrent demo sessions in public-demo mode. */
-const PUBLIC_DEMO_MAX_SESSIONS = 50;
-/** Session TTL for the public-demo cap (30 min in ms). */
-const PUBLIC_DEMO_SESSION_TTL_MS = 30 * 60_000;
-
-/**
- * Module-level cap for public-demo mode: maps session id -> creation timestamp (ms).
- * Cleaned up on every cap check (entries older than PUBLIC_DEMO_SESSION_TTL_MS are removed).
- */
-const publicDemoSessions = new Map<string, number>();
-
-function checkPublicDemoCap(sessionId: string): boolean {
-  const now = Date.now();
-  for (const [id, ts] of publicDemoSessions) {
-    if (now - ts > PUBLIC_DEMO_SESSION_TTL_MS) publicDemoSessions.delete(id);
-  }
-  if (publicDemoSessions.has(sessionId)) return true;
-  if (publicDemoSessions.size >= PUBLIC_DEMO_MAX_SESSIONS) return false;
-  publicDemoSessions.set(sessionId, now);
-  return true;
-}
-
 /** Paths allowed in public-demo mode. */
 const DEMO_ALLOWLIST_RE = /^\/$|^\/demo(\/.*)?$|^\/healthz$|^\/assets\/.*$|^\/favicon\.ico$/;
 
@@ -199,8 +177,11 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   }
 
   app.use('*', async (c, next) => {
-    const problem = hostProblem(c.req.raw, hosts);
-    if (problem) return problem;
+    // Public-demo deployments serve arbitrary public hostnames unless BRIDGE_ALLOWED_HOSTS pins them.
+    if (!o.publicDemo || o.allowedHosts) {
+      const problem = hostProblem(c.req.raw, hosts);
+      if (problem) return problem;
+    }
     await next();
     c.res.headers.set('content-security-policy', o.publicDemo ? CSP_PUBLIC_DEMO : CSP);
     c.res.headers.set('x-content-type-options', 'nosniff');
@@ -212,20 +193,6 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
 
   // Health check for load balancers and container orchestration.
   app.get('/healthz', (c) => c.json({ ok: true }));
-
-  // Public-demo session cap: check after the allowlist and security headers but before demo routes.
-  if (o.publicDemo && demo) {
-    app.use('/demo/*', async (c, next) => {
-      const raw = c.req.header('cookie') ?? '';
-      const cookieMatch = /demo_session_[^=]+=([^;]+)/.exec(raw);
-      const sessionId =
-        cookieMatch?.[1] ?? `anon-${c.req.raw.headers.get('x-forwarded-for') ?? 'unknown'}-${Date.now()}`;
-      if (!checkPublicDemoCap(sessionId)) {
-        return c.text('Demo is at capacity, please try again in a few minutes.', 503);
-      }
-      await next();
-    });
-  }
 
   app.get('/assets/app.css', (c) => c.body(APP_CSS, 200, { 'content-type': 'text/css; charset=utf-8' }));
   app.get('/assets/approve.js', (c) => c.body(APPROVE_JS, 200, { 'content-type': 'text/javascript; charset=utf-8' }));
@@ -244,9 +211,9 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
 
   // Signed-in people go straight to their work; visitors see the public landing page.
   app.get('/', (c) =>
-    signedIn(c)
+    !o.publicDemo && signedIn(c)
       ? c.redirect(o.console ? '/projects' : '/approvals', 303)
-      : page(c, <LandingPage console={!!o.console} demo={!!demo} />),
+      : page(c, <LandingPage console={!!o.console} demo={!!demo} publicDemo={!!o.publicDemo} />),
   );
 
   // Public, read-only design system showcase. Rendered without the shell context on purpose: it reads no session,

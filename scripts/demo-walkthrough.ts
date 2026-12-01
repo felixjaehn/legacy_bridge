@@ -140,7 +140,9 @@ class Browser {
   }
 }
 
-export async function walkthrough(o: { log?: (line: string) => void } = {}): Promise<WalkthroughResult> {
+export async function walkthrough(
+  o: { log?: (line: string) => void; baseUrl?: string; publicDemo?: boolean } = {},
+): Promise<WalkthroughResult> {
   const transcript: string[] = [];
   const problems: string[] = [];
   const checked = { pages: 0, links: 0, assets: 0, forms: 0 };
@@ -154,12 +156,25 @@ export async function walkthrough(o: { log?: (line: string) => void } = {}): Pro
   };
   const expect = (ok: boolean, what: string) => (ok ? undefined : fail(what));
 
-  const home = mkdtempSync(join(tmpdir(), 'bridge-walkthrough-'));
-  const before = process.env.BRIDGE_HOME;
-  process.env.BRIDGE_HOME = home;
-  const quiet = { out: () => {}, err: () => {} };
-  const web = await startWeb(['--port', '0', '--demo', EXAMPLES_MODULE], quiet);
-  const base = `http://localhost:${web.port}`;
+  const external = o.baseUrl ?? process.env.WALKTHROUGH_URL;
+  const publicDemo = o.publicDemo ?? false;
+  let home: string | undefined;
+  let before: string | undefined;
+  let web: { port: number; close: () => Promise<void> } | undefined;
+  let base: string;
+  if (external) {
+    base = external.replace(/\/+$/, '');
+  } else {
+    home = mkdtempSync(join(tmpdir(), 'bridge-walkthrough-'));
+    before = process.env.BRIDGE_HOME;
+    process.env.BRIDGE_HOME = home;
+    const quiet = { out: () => {}, err: () => {} };
+    web = await startWeb(
+      publicDemo ? ['--port', '0', '--public-demo'] : ['--port', '0', '--demo', EXAMPLES_MODULE],
+      quiet,
+    );
+    base = `http://localhost:${web.port}`;
+  }
   const browser = new Browser(base);
   const resolved = new Map<string, number>();
 
@@ -253,7 +268,17 @@ export async function walkthrough(o: { log?: (line: string) => void } = {}): Pro
   };
 
   try {
-    say(`Demo walkthrough against ${base} (bridge web with demo mode, temporary BRIDGE_HOME)`);
+    say(
+      `Demo walkthrough against ${base} (${publicDemo ? 'public-demo mode' : 'bridge web with demo mode'}${external ? ', external server' : ', temporary BRIDGE_HOME'})`,
+    );
+
+    if (publicDemo) {
+      const hz = await browser.raw('/healthz');
+      const hzBody = await hz.text();
+      say(`GET /healthz -> ${hz.status} ${hzBody}`);
+      expect(hz.status === 200, `/healthz answered ${hz.status}, expected 200`);
+      expect(hzBody.includes('"ok":true'), `/healthz body was ${hzBody}`);
+    }
 
     // 1. Landing page and the "Try the demo" link.
     const landing = await browser.go('/');
@@ -383,21 +408,33 @@ export async function walkthrough(o: { log?: (line: string) => void } = {}): Pro
       );
     }
 
-    // 3. The other public pages.
-    say('\nOther public pages');
-    for (const path of ['/login', '/design-system']) {
-      const p = await browser.go(path);
-      say(`GET ${path} -> ${p.status} "${headingsOf(p, 'h1')[0] ?? ''}"`);
-      await check(p, path);
+    // 3. The other public pages (or blocked routes in public-demo mode).
+    if (publicDemo) {
+      say('\nBlocked routes in public-demo mode');
+      for (const path of ['/login', '/approvals', '/audit', '/design-system', '/projects', '/assistant']) {
+        const res = await browser.raw(path);
+        await res.arrayBuffer();
+        say(`GET ${path} -> ${res.status}`);
+        expect(res.status === 404, `public-demo: ${path} answered ${res.status}, expected 404`);
+      }
+    } else {
+      say('\nOther public pages');
+      for (const path of ['/login', '/design-system']) {
+        const p = await browser.go(path);
+        say(`GET ${path} -> ${p.status} "${headingsOf(p, 'h1')[0] ?? ''}"`);
+        await check(p, path);
+      }
     }
     const missing = await browser.go('/demo/no-such-example/input');
     say(`GET /demo/no-such-example/input -> ${missing.status} "${headingsOf(missing, 'h1')[0] ?? ''}"`);
     await check(missing, 'unknown example', 404);
   } finally {
-    await web.close();
-    if (before === undefined) delete process.env.BRIDGE_HOME;
-    else process.env.BRIDGE_HOME = before;
-    rmSync(home, { recursive: true, force: true });
+    if (web) await web.close();
+    if (home) {
+      if (before === undefined) delete process.env.BRIDGE_HOME;
+      else process.env.BRIDGE_HOME = before;
+      rmSync(home, { recursive: true, force: true });
+    }
   }
   say(
     `\n${problems.length ? `✖ ${problems.length} problem(s)` : '✔ walkthrough passed'}: ${checked.pages} pages, ${checked.links} links, ${checked.assets} assets, ${checked.forms} forms checked`,
@@ -407,7 +444,8 @@ export async function walkthrough(o: { log?: (line: string) => void } = {}): Pro
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  walkthrough({ log: (l) => console.log(l) }).then(
+  const publicDemo = process.argv.includes('--public-demo');
+  walkthrough({ publicDemo, log: (l) => console.log(l) }).then(
     (r) => {
       process.exitCode = r.problems.length ? 1 : 0;
     },

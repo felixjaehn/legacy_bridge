@@ -73,8 +73,8 @@ const STEPS = [
 
 const PHOTO_SIZES = '(min-width: 64rem) 55vw, 100vw';
 
-export function LandingPage(props: { console: boolean; demo?: boolean }) {
-  const start = props.console ? '/login?next=%2Fprojects%2Fnew' : '/login';
+export function LandingPage(props: { console: boolean; demo?: boolean; publicDemo?: boolean }) {
+  const start = props.publicDemo ? '/demo' : props.console ? '/login?next=%2Fprojects%2Fnew' : '/login';
   return (
     <html lang="en" data-mode="dark">
       <head>
@@ -111,9 +111,13 @@ export function LandingPage(props: { console: boolean; demo?: boolean }) {
                 ) : (
                   ''
                 )}
-                <li>
-                  <a href="/login">Sign in</a>
-                </li>
+                {props.publicDemo ? (
+                  ''
+                ) : (
+                  <li>
+                    <a href="/login">Sign in</a>
+                  </li>
+                )}
               </ul>
             </nav>
           </div>
@@ -143,9 +147,13 @@ export function LandingPage(props: { console: boolean; demo?: boolean }) {
                 ) : (
                   ''
                 )}
-                <ButtonLink href="/login" variant={props.demo ? 'outline' : 'primary'} size="lg">
-                  Sign in
-                </ButtonLink>
+                {props.publicDemo ? (
+                  ''
+                ) : (
+                  <ButtonLink href="/login" variant={props.demo ? 'outline' : 'primary'} size="lg">
+                    Sign in
+                  </ButtonLink>
+                )}
                 <ButtonLink href="#apps" variant="outline" size="lg">
                   Build your own app
                 </ButtonLink>
@@ -230,9 +238,21 @@ export function LandingPage(props: { console: boolean; demo?: boolean }) {
             <a class="public-brand" href="/">
               Legacy Bridge
             </a>
+            <p class="public-footer-kiroween" aria-label="Kiroween 2026 Skeleton Crew entry">
+              {/* Kiroween 2026 — Skeleton Crew. Subtle accent only; product names unchanged. */}
+              🦴 We bring COBOL and SAP back from the dead – safely.
+            </p>
             <p>
               Open source under Apache-2.0. Works with SAP systems; not affiliated with SAP SE. Every name and number
-              shown is invented demo data. <a href="/design-system">Design system</a>
+              shown is invented demo data.
+              {props.publicDemo ? (
+                ''
+              ) : (
+                <>
+                  {' '}
+                  <a href="/design-system">Design system</a>
+                </>
+              )}
             </p>
           </div>
         </footer>

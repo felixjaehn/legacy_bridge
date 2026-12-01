@@ -23,4 +23,16 @@ describe('demo walkthrough (pnpm demo:walkthrough)', () => {
     expect(r.checked.pages).toBeGreaterThanOrEqual(15);
     expect(r.checked.assets).toBeGreaterThanOrEqual(10);
   }, 120_000);
+
+  it('walks public-demo mode (--public-demo) end-to-end with /healthz 200 and non-demo routes 404', async () => {
+    const r = await walkthrough({ publicDemo: true });
+    expect(r.problems).toEqual([]);
+    const t = r.transcript.join('\n');
+    expect(t).toContain('GET /healthz -> 200');
+    expect(t).toContain('GET /login -> 404');
+    expect(t).toContain('GET /approvals -> 404');
+    expect(t).toContain('GET /design-system -> 404');
+    expect(t).toMatch(/Committed · document 45\d{8}/);
+    expect(t).toMatch(/Committed · document PAYCHG-/);
+  }, 120_000);
 });

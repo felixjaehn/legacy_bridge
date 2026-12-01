@@ -69,23 +69,32 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
   if (ci >= 0 && (!consoleRoot || consoleRoot.startsWith('--')))
     throw new Error('Name the console folder after --console, e.g. --console .bridge/console.');
   const hosts = new HostRegistry();
-  // In public-demo mode always use the default demo module; never load from args.
-  const demoFile = publicDemo ? undefined : demoModule(args, devLogin);
+  // In public-demo mode always load the default demo module; never accept arbitrary module paths or mount console/assistant.
+  const demoFile = publicDemo ? resolve(process.cwd(), DEFAULT_DEMO_MODULE) : demoModule(args, devLogin);
   const demo = demoFile ? new DemoSessions({ examples: await loadDemoExamples(demoFile) }) : undefined;
+  const envAllowedHosts = process.env.BRIDGE_ALLOWED_HOSTS?.split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
   const app = createApprovalApp({
     env,
     devLogin,
-    assistant: { root: process.cwd() },
-    ...(consoleRoot ? { console: { root: resolve(consoleRoot), hosts } } : {}),
+    ...(!publicDemo ? { assistant: { root: process.cwd() } } : {}),
+    ...(!publicDemo && consoleRoot ? { console: { root: resolve(consoleRoot), hosts } } : {}),
     ...(demo ? { demo } : {}),
     ...(publicDemo ? { publicDemo: true } : {}),
+    ...(envAllowedHosts && envAllowedHosts.length ? { allowedHosts: envAllowedHosts } : {}),
   });
   const hostname = publicDemo ? '0.0.0.0' : '127.0.0.1';
-  const rawPort = process.env.PORT ? Number(process.env.PORT) : undefined;
+  const hasPortFlag = args.includes('--port');
+  const rawPort = !hasPortFlag && process.env.PORT ? Number(process.env.PORT) : undefined;
   const port =
     rawPort !== undefined && Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535
       ? rawPort
-      : webPort(args, base);
+      : hasPortFlag
+        ? webPort(args, base)
+        : publicDemo
+          ? 4710
+          : webPort(args, base);
   const server = serve({ fetch: app.fetch, port, hostname });
   await new Promise<void>((ok, fail) => {
     if (server.listening) ok();
@@ -94,31 +103,31 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
   });
   const actualPort = (server.address() as AddressInfo).port;
   if (publicDemo) {
-    io.err(`approval screen at http://0.0.0.0:${actualPort}/ (public demo mode, state ${env.paths.home})`);
+    io.err(`public demo at http://0.0.0.0:${actualPort}/ (state ${env.paths.home})`);
   } else {
     io.err(`approval screen at http://localhost:${actualPort}/approvals (state ${env.paths.home})`);
   }
   if (demo && demoFile)
     io.err(
-      `  demo mode at http://localhost:${actualPort}/demo (${demo.examples.length} examples from ${relative(process.cwd(), demoFile) || demoFile}; per-visitor state in ${demo.root}). Use --no-demo to turn it off.`,
-    );
-  io.err(`  generator assistant at http://localhost:${actualPort}/assistant (drop folder ${process.cwd()}/legacy)`);
-  if (consoleRoot)
-    io.err(
-      `  console at http://localhost:${actualPort}/projects (projects in ${resolve(consoleRoot)}), hosted MCP at http://localhost:${actualPort}/mcp/<project>`,
+      `  demo mode at http://${publicDemo ? '0.0.0.0' : 'localhost'}:${actualPort}/demo (${demo.examples.length} examples from ${relative(process.cwd(), demoFile) || demoFile}; per-visitor state in ${demo.root}).${publicDemo ? '' : ' Use --no-demo to turn it off.'}`,
     );
   if (!publicDemo) {
+    io.err(`  generator assistant at http://localhost:${actualPort}/assistant (drop folder ${process.cwd()}/legacy)`);
+    if (consoleRoot)
+      io.err(
+        `  console at http://localhost:${actualPort}/projects (projects in ${resolve(consoleRoot)}), hosted MCP at http://localhost:${actualPort}/mcp/<project>`,
+      );
     io.err(
       devLogin
         ? `  dev login is on: demo users from ${env.paths.users} sign in by name. Use --no-dev-login to require passwords.`
         : `  users sign in with the passwordHash stored in ${env.paths.users}.`,
     );
+    io.err(
+      policyFiles.length
+        ? `  ${policyFiles.length} policy file(s) loaded for revealing masked values (revealSensitive).`
+        : '  sensitive values stay masked for everyone: no --policies file permits revealSensitive.',
+    );
   }
-  io.err(
-    policyFiles.length
-      ? `  ${policyFiles.length} policy file(s) loaded for revealing masked values (revealSensitive).`
-      : '  sensitive values stay masked for everyone: no --policies file permits revealSensitive.',
-  );
   return {
     port: actualPort,
     close: async () => {

@@ -4,6 +4,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { all, parseHtml } from '@legacy-bridge/ui-kit';
 import { DemoSessions } from '../src/server/demo.ts';
 import { describe, expect, it } from 'vitest';
 import { BASE, setup } from './helpers.ts';
@@ -101,5 +102,47 @@ describe('public-demo mode', () => {
     const app = publicApp();
     const res = await app.request(`${BASE}/design-system`);
     expect(res.status).toBe(404);
+  });
+
+  it('landing page in public-demo mode contains no links that return 404', async () => {
+    const app = publicDemoApp();
+    const res = await app.request(`${BASE}/`);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    const root = parseHtml(html);
+    const hrefs = all(root, (e) => e.tag === 'a' && typeof e.attrs.href === 'string')
+      .map((e) => e.attrs.href!)
+      .filter((h) => !h.startsWith('#'));
+    expect(hrefs).not.toContain('/login');
+    expect(hrefs).not.toContain('/design-system');
+    expect(hrefs).toContain('/demo');
+    for (const href of hrefs) {
+      const r = await app.request(`${BASE}${href}`);
+      expect(r.status, href).toBeLessThan(400);
+    }
+  });
+
+  it('accepts public Host headers in public-demo mode unless allowedHosts pins them', async () => {
+    const open = setup({ publicDemo: true }).app;
+    const resOpen = await open.request('https://demo.example.com/healthz', {
+      headers: { host: 'demo.example.com' },
+    });
+    expect(resOpen.status).toBe(200);
+
+    const pinned = setup({ publicDemo: true, allowedHosts: ['demo.example.com'] }).app;
+    expect(
+      (await pinned.request('https://demo.example.com/healthz', { headers: { host: 'demo.example.com' } })).status,
+    ).toBe(200);
+    expect((await pinned.request('https://evil.example/healthz', { headers: { host: 'evil.example' } })).status).toBe(
+      403,
+    );
+  });
+
+  it('blocks /projects, /assistant, /api/approvals and /mcp/foo with 404 in public-demo mode', async () => {
+    const app = publicApp();
+    for (const path of ['/projects', '/assistant', '/api/approvals', '/mcp/foo']) {
+      const res = await app.request(`${BASE}${path}`);
+      expect(res.status, path).toBe(404);
+    }
   });
 });
