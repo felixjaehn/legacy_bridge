@@ -43,3 +43,12 @@ WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEM
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+## Homepage photos
+
+The photos in `packages/web/assets/homepage/` (landing and sign-in pages) were generated with the image generation of
+the OpenAI Codex CLI, a third-party tool, and then converted to optimised JPEGs (see
+`packages/web/src/server/images.ts`). They contain no logos, text, product names or customer data; the person in `review-*.jpg` is generated and seen
+from behind.
+
+<!-- TODO(user): check the terms of use of the OpenAI image generation you used for these photos and add any required attribution here. -->
