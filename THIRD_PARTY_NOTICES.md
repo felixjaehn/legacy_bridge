@@ -52,3 +52,24 @@ the OpenAI Codex CLI, a third-party tool, and then converted to optimised JPEGs 
 from behind.
 
 <!-- TODO(user): check the terms of use of the OpenAI image generation you used for these photos and add any required attribution here. -->
+
+## Runtime dependencies
+
+The following runtime libraries are used by Legacy Bridge. Full licence texts are in `node_modules/<package>/LICENSE`
+after `pnpm install`.
+
+| Package | Version range | Licence |
+| ------- | ------------- | ------- |
+| `@cedar-policy/cedar-wasm` | ^4 | Apache-2.0 |
+| `@modelcontextprotocol/server` | ^2 | MIT |
+| `@modelcontextprotocol/client` | ^2 | MIT |
+| `@hono/node-server` | ^2 | MIT |
+| `hono` | ^4 | MIT |
+| `better-sqlite3` | ^11 | MIT |
+| `fast-check` | ^4 | MIT |
+| `vitest` | ^5 | MIT |
+| `zod` | ^3 | MIT |
+| `tsx` | ^4 | MIT |
+
+Concept for `packages/pii-guard` inspired by
+[watt-mind/pii-guard](https://github.com/watt-mind/pii-guard) (Apache-2.0). No code was copied.
