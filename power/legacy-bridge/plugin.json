@@ -1,0 +1,13 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "legacy-bridge",
+  "version": "0.1.0",
+  "description": "Turn a legacy interface description (SAP OData $metadata, SOAP WSDL, RFC/BAPI signatures, COBOL copybooks) into a guarded, audited MCP server: Cedar default deny, a second person for every write, pseudonymised personal data and a hash-chained audit log. Works with SAP systems; not affiliated with SAP SE.",
+  "author": {
+    "name": "Legacy Bridge contributors"
+  },
+  "keywords": ["odata", "wsdl", "soap", "bapi", "rfc", "cobol", "copybook", "legacy", "mcp", "sap", "audit", "cedar"],
+  "homepage": "https://github.com/felixjaehn/legacy_bridge",
+  "repository": "https://github.com/felixjaehn/legacy_bridge",
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "legacy-bridge-inforecord": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "--import",
+        "${LEGACY_BRIDGE_HOME}/node_modules/tsx/dist/loader.mjs",
+        "${LEGACY_BRIDGE_HOME}/packages/cli/src/bin.ts",
+        "serve",
+        "${LEGACY_BRIDGE_HOME}/generated/inforecord"
+      ],
+      "env": {
+        "BRIDGE_PRINCIPAL": "${BRIDGE_PRINCIPAL}",
+        "BRIDGE_GROUPS": "${BRIDGE_GROUPS}",
+        "BRIDGE_HOME": "${LEGACY_BRIDGE_HOME}/.bridge",
+        "TSX_TSCONFIG_PATH": "${LEGACY_BRIDGE_HOME}/tsconfig.json"
+      }
+    }
+  }
+}
