@@ -225,6 +225,39 @@ requirement:
 The behavioural bugs that the semantic reviewer found (above) were then pinned with new properties where a property
 fits, such as the auto-approval rule (f7).
 
+## Kiro surprises
+
+Five things that worked differently from what we expected, all sourced from KIRO_LOG.md.
+
+**`elicitInput` throws on the 2026-07-28 protocol** (2026-11-06, Task 5). The MCP SDK v2 `elicitInput` helper looked
+like the right way to ask an agent a question mid-call, but probing the SDK showed it throws at runtime on the
+2026-07-28 protocol version. The fix was to use `inputRequired` with URL elicitation (`inputRequired.elicitUrl`), so
+the agent gets an approval link instead of an inline form. The KIRO_LOG note says "Probed SDK first: `elicitInput`
+throws on 2026-07-28 → had to use input_required."
+
+**Node 20's missing `Map.groupBy`** (2026-11-06, Task 2). The first test run failed because Vitest 5 uses
+`Map.groupBy`, which does not exist in Node 20. The only fix was to pin Node 22 via `.nvmrc`. This is a silent
+incompatibility: nothing at install time warned about it, and the error appeared only on the first `pnpm test`. Every
+task description in the repository now starts with the nvm use line as a reminder.
+
+**PBT generated a price of `Infinity`** (2026-11-11, submission packaging). While preparing the submission, the
+read-only property in `packages/runtime/test/app-read-only.test.ts` failed with seed -2030002091: fast-check had
+generated a price of `Infinity`. Canonical JSON refuses non-finite numbers, so the audit log entry cannot be written
+and the call is refused fail-closed. The property now expects that refusal. MCP clients cannot send `Infinity` over
+JSON, so this is not reachable from outside, but the property found the code path that the MCP layer masks.
+
+**"bob approves bob" in 101 ms** (2026-11-06, Task 4). To verify that the security properties actually bite, we
+dropped `approver != principal.id` from the base Cedar policy on purpose and ran the Gatekeeper property test. The
+counterexample "bob approves bob" appeared in 101 ms across 1000 runs. The speed matters: fast-check exhausts the
+space of small principals quickly, so a mutation that breaks four-eyes enforcement is detected before the developer
+can move to the next line.
+
+**Kiro CLI 3.1 agent loader accepts JSON only** (2026-11-06, Task 8). When the `bridge-operator` agent was first
+written as a Markdown file (`.md`), `kiro-cli agent validate` rejected it. The agent loader in CLI 3.1 only accepts
+JSON agent files, not Markdown. The same session surfaced a second finding: `tools: ["@legacy-bridge-inforecord"]`
+resolves the tool list before the stdio MCP server connects, so the agent sees zero tools. Using `tools: ["*"]`
+instead makes the agent wait and pick up the server's tools correctly.
+
 ## Kiro Powers
 
 **Our own power:** [power/legacy-bridge](../power/legacy-bridge/README.md) packages Legacy Bridge in the Agent
