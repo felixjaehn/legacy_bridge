@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "spec-consistency",
+      "description": "When a requirements.md inside a spec folder is saved, check whether tasks.md has a task for every new requirement (WHEN/IF … SHALL) and whether status.md covers every new SHALL. Report any gaps as a bulleted list with the missing requirement IDs.",
+      "trigger": "PostFileSave",
+      "matcher": "\\.kiro/specs/.*/requirements\\.md$",
+      "action": {
+        "type": "prompt",
+        "prompt": "A requirements.md file was just saved. Do the following consistency check and report results.\n\n1. Read the saved requirements.md. Collect every requirement that contains a SHALL clause (lines matching WHEN …, IF …, or starting with a requirement ID like REQ-N.N or similar, where the sentence contains 'SHALL').\n\n2. Find tasks.md in the same spec folder (same directory as requirements.md). If it exists, check that every requirement ID or SHALL sentence from step 1 has at least one task that references it. List any requirement IDs that have no matching task.\n\n3. Find status.md in the same spec folder. If it exists, check that every requirement ID from step 1 appears in status.md (as 'met', 'partial' or 'missing'). List any requirement IDs absent from status.md.\n\n4. Report the results as a bulleted list. If there are no gaps, say 'No gaps found.' Use this format:\n\n**tasks.md gaps** (requirements with no task):\n- REQ-X.Y: <first few words of the SHALL sentence>\n\n**status.md gaps** (requirements not in status.md):\n- REQ-X.Y: <first few words of the SHALL sentence>\n\nIf tasks.md or status.md does not exist in that folder, note that instead of reporting gaps for it."
+      }
+    }
+  ]
+}
