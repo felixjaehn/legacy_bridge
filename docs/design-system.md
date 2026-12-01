@@ -237,15 +237,34 @@ The showcase page shows a short version of these rules as a plain list with hair
 
 ### Sign-in and home screens
 
-- **Sign-in (`/login`).** A full-viewport two-column grid: the form column first (brand row, "Sign in", one muted
-  line, one bordered person list whose rows are separated by hairlines, password, one full-width primary button),
-  then a `panel` side column with the promise, three hairline-divided points and what each role can do. No card
-  around the form and no boxes inside boxes; the checked person has a neutral fill and a 2px ink edge.
-- **Landing page (`/`).** Every block sits on one 72rem column. The hero is left-aligned: a tight-tracked headline
-  whose second line is muted, one sentence, a primary and an outline button, then the product preview inside a
-  hairline frame. Section heads are left-aligned. "How it works" is three columns divided by hairlines with small
-  mono step numbers (`01`, `02`, `03`); "Guarded by default" is one grid whose cells share 1px `line` borders (no
-  separate cards, no icons). The closing call to action is an open section under a hairline, not a box.
+- **Public pages (`/` and `/login`).** Dark mode, in the manner of documentary-photo sites such as helsing.ai: one
+  full-bleed photo per section, large calm headlines in regular weight with tight tracking (display sizes only on
+  `.public-hero-title`, `.public-statement` and `.public-title`), a small muted label above each title, 1px `line`
+  hairlines, generous vertical space (8rem to 11rem per section) and one or two sentences per block. Monochrome: no
+  accent colour, no icons, no cards, no gradients, no glow, no blur and no shadow. The styles live in
+  `packages/web/src/server/public-style.ts` (`PUBLIC_CSS`, section 7 of `APP_CSS`).
+- **Text on photos.** Text never sits on a bare photo and never on a gradient overlay. Every photo that carries text
+  gets one flat scrim, `rgba(0, 0, 0, .6)` (`SCRIM`), drawn by `.public-photo::after`; text on it uses only
+  `#ffffff` (`ON_SCRIM`) or `#ededed` (`ON_SCRIM_SOFT`), never `muted`. Under the scrim a pure white pixel becomes
+  `#666666`, so the worst case is 5.74:1 for `#ffffff` and 4.90:1 for `#ededed`. A property-based test in
+  `packages/web/test/public-pages.test.ts` checks 4.5:1 for both colours over any pixel colour. The three feature
+  photos carry no text; their text sits next to them on the solid canvas.
+- **Photos.** Optimised JPEGs in `packages/web/assets/homepage/` (a large and a small variant each, with `srcset` and
+  `sizes`), served by `GET /assets/images/:name` from a fixed table in `images.ts` (no path from the URL reaches the
+  file system), as `image/jpeg` with `cache-control: public, max-age=31536000, immutable` and a content hash in the
+  URL (`?v=`). Every `<img>` has `width` and `height`, a meaningful `alt` (`alt=""` for the decorative sign-in photo)
+  and `loading="lazy"` except the hero. The CSP stays `img-src 'self'`.
+- **Landing page (`/`).** A full-viewport hero photo (mainframe aisle) with the promise as the only h1, one sentence
+  and two buttons ("Sign in", "Build your own app"); one statement in display size; three photo-led sections that
+  alternate sides (vault: Gatekeeper, archive: Audit log, review desk: PII Guard); "How it works" as three numbered
+  steps under hairlines; the template message (one template, very different apps; the two example apps are described
+  by what they do, so the core holds no app terms); a quiet footer with "not affiliated with SAP SE". The navigation
+  scrolls with the page, so it needs no blurred backdrop.
+- **Sign-in (`/login`).** The same dark language: the form column first on the solid `bg` (brand link, "Sign in" in
+  regular weight, one muted line, one bordered person list, password, one full-width primary button), then the
+  review-desk photo under the scrim with the promise, one lead line and what each role can do. The checked person has
+  a neutral fill and a 2px ink edge. Form fields, `POST /login`, dev login and the error and password variants are
+  unchanged.
 - **Start page (`/projects`).** One page description (no second lead paragraph). Once projects exist, two stat cards
   without icons ("Running endpoints", "Open confirmations": label, large tabular value, muted hint) sit above the
   projects table; the table shows the project count, so there is no project-count card. Source and open confirmations are plain text;
@@ -263,8 +282,8 @@ printed on the showcase page.
 Both stylesheets (`UI_CSS` in `packages/ui-kit/src/css.ts` and `APP_CSS` in `packages/web/src/server/assets.ts`) are
 checked by `cssTokenFindings()` (`packages/ui-kit/src/css-lint.ts`): every `var()` must be defined, and font sizes,
 weights, radii, durations and z-index values must come from the tokens below, also inside the `font` shorthand. Only
-the four display sizes of the landing hero and the sign-in promise (2.25rem, 2.5rem, 3.5rem, 4.5rem) stay literal,
-and only on their own selectors. Transitions and animations must sit inside
+the four display sizes of the landing headlines (2.25rem, 2.5rem, 3.5rem, 4.5rem) stay literal, and only on
+`DISPLAY_SELECTORS`. Transitions and animations must sit inside
 `@media (prefers-reduced-motion: no-preference)`.
 
 ### 4.1 Neutral scale
@@ -346,7 +365,7 @@ Each status colour also has a tint (`okBg`, `warnBg`, `badBg`, `infoBg`) on whic
 
 Buttons: `default` and `secondary` keep the quiet `line` hairline (about 1.2:1, the label identifies the control),
 `outline` has a `control` border (3.45:1 on `bg`) that turns ink on hover, so the two variants look different
-without hovering. The current navigation item (sidebar and landing preview) has the `neutralBg` fill, ink text and a
+without hovering. The current navigation item (sidebar) has the `neutralBg` fill, ink text and a
 2px ink edge on its left; NON_TEXT_PAIRS checks ink against `neutralBg`, `sidebar` and `canvas` at 3:1.
 
 The background of untrusted legacy text (`untrustedBg`) is `#fafafa` in audit mode and `#111111` in dark mode, a pure
@@ -381,12 +400,12 @@ The text styles above are built from one font-size scale and four weights (`FONT
 they cannot drift. Use `var(--font-size-<name>)` and `var(--weight-<name>)` in CSS; never a literal size or weight,
 also not inside the `font` shorthand. The "Use" column comes from `FONT_SIZE_USE` and `WEIGHT_USE` in `tokens.ts`; a
 test checks it against this table and against the selectors that use each step. Pixel values assume the default 16px
-root size. The display sizes (2.25rem to 4.5rem) are allowed only on `.ui-hero-title` and `.ui-section-title`
-(`DISPLAY_SELECTORS`).
+root size. The display sizes (2.25rem to 4.5rem) are allowed only on `.ui-hero-title`, `.ui-section-title`,
+`.public-hero-title`, `.public-statement` and `.public-title` (`DISPLAY_SELECTORS`).
 
 | Token           | Value           | Use                                                                              |
 | --------------- | --------------- | -------------------------------------------------------------------------------- |
-| font-size-3xs   | .6875rem (11px) | labels in the miniature product preview only                                     |
+| font-size-3xs   | .6875rem (11px) | reserved for small print; no screen uses it                                      |
 | font-size-2xs   | .75rem (12px)   | navigation counts, user roles, swatch values                                     |
 | font-size-xs    | .8125rem (13px) | badges, table headers, navigation headings, stat labels, hints, meta text        |
 | font-size-sm    | .875rem (14px)  | buttons, navigation, tabs, secondary text, descriptions                          |
@@ -422,7 +441,7 @@ In-between weights such as 650 are not allowed: system fonts render them inconsi
 | shadow-overlay | audit `0 8px 24px -8px rgba(0, 0, 0, .12)` plus a 4% ring | floating menus only (mobile, site menu) |
 
 There is one shadow. In dark mode it is `0 8px 24px -8px rgba(0, 0, 0, .8)` with a 6% white ring. Cards, buttons,
-inputs, badges and the landing preview have no shadow; a 1px `line` border separates them. `flatSurfaceFindings()`
+inputs, badges and the public pages have no shadow; a 1px `line` border separates them. `flatSurfaceFindings()`
 allows only `none`, `var(--shadow-overlay)`, unblurred inset edges of at most 3px in a colour token and focus rings.
 It rejects every gradient, `background-clip: text` and glow: wider or blurred inset shadows (which fill a box with
 colour) and `filter: blur()` or `drop-shadow()` are findings, while `backdrop-filter: blur()` behind the fixed
@@ -449,8 +468,7 @@ preference nothing moves; `cssTokenFindings` reports any `transition` or `animat
 
 `TOKENS.audit` and `TOKENS.dark` share type, font sizes, weights, spacing, radius, motion and layers and differ only
 in colour and shadow. A page sets
-`data-mode` on `<html>`; a nested element may set its own (the landing page shows an audit-mode preview inside the
-dark page). The showcase validates `?mode=` against `audit` and `dark` and falls back to `audit`.
+`data-mode` on `<html>`; a nested element may set its own. The showcase validates `?mode=` against `audit` and `dark` and falls back to `audit`.
 
 ## 5. Component catalogue
 
@@ -513,7 +531,7 @@ font-size and weight specimens (`src/css.ts`).
   fixed `viewBox` that CSS stretches, series colours come from classes (`.ui-series-n`), and swatch colours come from
   one generated class per token (`.ui-swatch-chart-1 { background:var(--chart-1); }`) instead of inline backgrounds.
 - **No web fonts, no remote images.** The system font stack and inline SVG icons only; the stylesheet has no `url()`.
-  The landing page preview is HTML, not a screenshot.
+  The photos of the public pages are same-origin `<img>` elements from `/assets/images/`, never CSS backgrounds.
 - **No React, Tailwind, shadcn or chart library** (no npm registry access). Components are hono/jsx functions with
   plain CSS in `packages/ui-kit/src/css.ts`; scales, paths and arcs are small pure functions with property-based
   tests.

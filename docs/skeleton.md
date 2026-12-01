@@ -34,7 +34,7 @@ Optional steps between the two commands:
 | `bridge data map [generated/<id> …] [--json]`                 | which tool touches which data category, which fields are sensitive or unconfirmed, who may see clear values |
 | `bridge verify`, `bridge anchor`                              | recompute the hash chain, sign the daily anchor                                                             |
 | `bridge block <tool>` / `--writes`, `bridge release`          | kill switch for one tool or all writes                                                                      |
-| `bridge web [--policies reveal.cedar]`                        | approval screen and auditor view                                                                            |
+| `bridge web [--policies reveal.cedar]`                        | approval screen and auditor view; demo mode at `/demo` with dev login (`--demo <module>`, `--no-demo`)      |
 
 ## Extension points
 
@@ -171,6 +171,11 @@ comparison?: { label, field, reference?, threshold?, per? } }` renders a write a
 - Sensitive values are masked; reveals need `revealSensitive` and are recorded.
 - `console: { root, adapterOverrides?, hosts? }` adds the console (`/projects`) and hosted endpoints (`/mcp/<id>`)
   through `HostRegistry` and `prepareTarget` from `@legacy-bridge/runtime` ([docs/hosted-console.md](hosted-console.md)).
+- `demo: { examples, root?, ttlMs?, maxSessions?, rateLimit?, maxRunning? }` (or a `DemoSessions`) adds demo mode at
+  `/demo`. A `DemoExample` names its descriptions (file, format, excerpt, generator settings), the demo requester and
+  approver, a `start(home)` that returns the app's `factory` and `env` on in-process mocks, and a script of one read,
+  one write and its commit tool. The engine runs the real generator and plays the script through an in-process MCP
+  client; the app vocabulary stays in the examples module (`scripts/demo-examples.ts`).
 
 ### 7. App kit (`@legacy-bridge/runtime`, `packages/runtime/src/app/`)
 

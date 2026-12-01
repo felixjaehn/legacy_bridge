@@ -428,6 +428,12 @@ importers:
       '@legacy-bridge/ui-kit':
         specifier: workspace:*
         version: link:../ui-kit
+      '@modelcontextprotocol/client':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@modelcontextprotocol/server':
+        specifier: ^2.4.0
+        version: 2.4.0
       hono:
         specifier: ^4.13.16
         version: 4.13.16
@@ -441,9 +447,6 @@ importers:
       '@legacy-bridge/sap-mock':
         specifier: workspace:*
         version: link:../../mocks/sap-mock
-      '@modelcontextprotocol/client':
-        specifier: ^2.4.0
-        version: 2.4.0
 
 packages:
 

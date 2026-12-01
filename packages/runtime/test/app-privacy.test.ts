@@ -3,7 +3,8 @@
  * - a clear value a rule gets back from a placeholder (ctx.pii.resolve / clearOf) never reaches the agent in clear,
  *   whether the rule returns it as a number, as a string or inside a text, in a query or in a respond rule;
  * - a resolved value a rule names in a rejection or an error message reaches neither the agent nor the Audit log;
- * - the masking leaves dates, URL hosts and ids alone, so it cannot reveal a placeholder by rewriting known text;
+ * - a resolved value inside a URL host or port, a date or a timestamp is masked too; placeholders, UUIDs, the approval
+ *   screen URL and dates or URLs that hold no resolved value stay as they are;
  * - an undeclared input field is recorded in the Audit log only as a fingerprint, never in clear;
  * - a placeholder of another session is refused before any rule sees a clear value.
  */
@@ -63,7 +64,13 @@ const leakyRules = defineRules({
   leak: (ctx, input) => {
     const clear = ctx.pii.clearOf(String(input.ref));
     const all = ctx.pii.resolve({ nested: [input.ref] });
-    return { value: clear, list: all.nested, line: `the value is ${String(clear)}.`, asText: String(clear) };
+    return {
+      value: clear,
+      list: all.nested,
+      line: `the value is ${String(clear)}.`,
+      asText: String(clear),
+      shapes: `https://h:${String(clear)}/x ${String(clear)}T00:00:00Z ${String(clear)}-11-06`,
+    };
   },
   say: (_ctx, _input, steps) => {
     const r = steps.result as { value: unknown; line: string };
@@ -71,8 +78,9 @@ const leakyRules = defineRules({
   },
   refuse: (ctx, input) => {
     const clear = ctx.pii.clearOf(String(input.ref));
-    if (Number(clear) % 2 === 0) ctx.reject(`The salary ${String(clear)} is above the limit.`);
-    throw new Error(`Could not check ${String(clear)}: the limit table is missing.`);
+    if (Number(clear) % 2 === 0)
+      ctx.reject(`The salary ${String(clear)} is above the limit (see https://h:${String(clear)}/limits).`);
+    throw new Error(`Could not check ${String(clear)} on ${String(clear)}T00:00:00Z: the limit table is missing.`);
   },
 });
 
@@ -104,35 +112,72 @@ const personalValue = fc.oneof(
   fc.stringMatching(/^E\d{4,6}$/),
 );
 
-/** True when `v` occurs in `s` as a value of its own (not as part of a longer number or word). */
+/** True when `v` occurs in `s` as a value of its own (not as part of a longer number or word; `T10:20` ends it). */
 const containsValue = (s: string, v: string | number) => {
   const needle = String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?<![\\p{L}\\p{N}_])${needle}(?![\\p{L}\\p{N}_]|[.,]\\p{N})`, 'u').test(s);
+  return new RegExp(`(?<![\\p{L}\\p{N}_])${needle}(?!(?!T\\d{2}:\\d{2})[\\p{L}\\p{N}_]|[.,]\\p{N})`, 'u').test(s);
 };
 
-describe('app kit – masking does not rewrite dates, URL hosts or ids', () => {
+describe('app kit – masking re-masks resolved values in dates and URL hosts, keeps known text', () => {
+  const APPROVAL_BASE = 'http://localhost:4747';
   const masked = (value: string | number, s: unknown) => {
-    const r = new ResolvedValues();
+    const r = new ResolvedValues([APPROVAL_BASE]);
     r.note('[[SALARY_1028]]', value);
     return r.mask(s);
   };
 
-  it('leaves a resolved value inside a date, a timestamp, a URL authority or a UUID alone', () => {
-    expect(masked(2026, 'on 2026-11-06 ok')).toBe('on 2026-11-06 ok');
-    expect(masked(2026, 'at 2026-11-06T10:20:30Z')).toBe('at 2026-11-06T10:20:30Z');
-    expect(masked(4747, 'Approval screen: http://localhost:4747/approvals/1')).toBe(
-      'Approval screen: http://localhost:4747/approvals/1',
+  it('masks a resolved value that a rule wrote into a URL host or port, a date or a timestamp', () => {
+    expect(masked(48213, 'see https://h:48213/x')).toBe('see https://h:[[SALARY_1028]]/x');
+    expect(masked(48213, 'see https://48213.example.com/')).toBe('see https://[[SALARY_1028]].example.com/');
+    expect(masked(48213, 'http://a,48213,b')).toBe('http://a,[[SALARY_1028]],b');
+    expect(masked(48213, 'at 48213T00:00:00Z')).toBe('at [[SALARY_1028]]T00:00:00Z');
+    expect(masked(4821, 'on 4821-11-06T10:20:30Z')).toBe('on [[SALARY_1028]]-11-06T10:20:30Z');
+    expect(masked('1985-03-02', 'born 1985-03-02T00:00:00Z')).toBe('born [[SALARY_1028]]T00:00:00Z');
+    // A port that only starts like the approval screen's port is not the known text.
+    expect(masked(47470, 'http://localhost:47470/x')).toBe('http://localhost:[[SALARY_1028]]/x');
+  });
+
+  it('leaves placeholders, UUIDs, the approval screen URL and dates or URLs without a resolved value alone', () => {
+    expect(masked(4747, 'Approval screen: http://localhost:4747/approve/1')).toBe(
+      'Approval screen: http://localhost:4747/approve/1',
     );
     expect(masked(4747, 'id 4747abcd-0000-4000-8000-000000000000')).toBe('id 4747abcd-0000-4000-8000-000000000000');
+    expect(masked(1028, 'ref [[SALARY_1028]]')).toBe('ref [[SALARY_1028]]');
+    expect(masked(48213, 'on 2026-11-06 at https://h.example:8443/x')).toBe(
+      'on 2026-11-06 at https://h.example:8443/x',
+    );
   });
 
   it('still masks the value elsewhere, in a URL path or query, and a token that is the value itself', () => {
-    expect(masked(2026, 'paid 2026 on 2026-11-06')).toBe('paid [[SALARY_1028]] on 2026-11-06');
+    expect(masked(2026, 'paid 2026 on 2026-11-06')).toBe('paid [[SALARY_1028]] on [[SALARY_1028]]-11-06');
     expect(masked(48213, 'http://localhost:4747/x?salary=48213')).toBe(
       'http://localhost:4747/x?salary=[[SALARY_1028]]',
     );
     expect(masked('1985-03-02', 'born 1985-03-02.')).toBe('born [[SALARY_1028]].');
     expect(masked('1985-03-02', { birth: '1985-03-02' })).toEqual({ birth: '[[SALARY_1028]]' });
+  });
+
+  it('no resolved value embedded in a URL host, a port or a date shape stays in clear (PBT)', () => {
+    // Fixed parts hold no digit run longer than two and no word a value could be part of, so `includes` is exact.
+    const shapes: Array<(v: string) => string> = [
+      (v) => `https://${v}/path`,
+      (v) => `https://${v}.example.com/`,
+      (v) => `https://host.example:${v}/approvals`,
+      (v) => `ftp://user@${v}:21`,
+      (v) => `http://a,${v},b`,
+      (v) => `${v}-11-06`,
+      (v) => `${v}-11-06T10:20:30Z`,
+      (v) => `${v}T00:00:00Z`,
+      (v) => `${v}-03-02T00:00:00+01:00`,
+    ];
+    fc.assert(
+      fc.property(personalValue, fc.constantFrom(...shapes), (value, shape) => {
+        const out = String(masked(value, `see ${shape(String(value))} now`));
+        expect(out.replace(PLACEHOLDERS, ''), out).not.toContain(String(value));
+        expect(out).toContain('[[SALARY_1028]]');
+      }),
+      { numRuns: 300 },
+    );
   });
 });
 

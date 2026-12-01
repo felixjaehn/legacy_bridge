@@ -83,21 +83,30 @@ export const isPlaceholder = (v: unknown): boolean => typeof v === 'string' && !
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /**
- * Tokens the masking changes only as a whole: placeholders, UUIDs (correlation and approval ids), the scheme and
- * authority of URLs (host and port; path and query are masked as usual) and ISO dates or timestamps. A resolved
- * value inside one of them (a year in a date, a port in a URL) is left alone, so the masking cannot rewrite text
- * the agent already knows and thereby reveal what a placeholder stands for. A token that is itself a resolved value
- * (a resolved birth date) is still masked.
+ * Tokens the masking changes only as a whole: placeholders, UUIDs (correlation and approval ids) and the known texts
+ * the engine itself writes (the approval screen's base URL). A resolved value inside one of them (a port in the
+ * approval URL) is left alone, so the masking cannot break or rewrite text the agent already knows. Nothing else is
+ * shielded: a resolved value inside any other URL host or port, date or timestamp is masked (fail-closed), because
+ * the masking cannot tell whether a rule wrote it there. A token that is itself a resolved value is still masked.
  */
-const KEEP_RE = new RegExp(
-  [
-    PLACEHOLDER_RE.source,
-    '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
-    '[a-zA-Z][a-zA-Z0-9+.-]*://[^\\s/?#<>"\'`]+',
-    '\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?',
-  ].join('|'),
-  'g',
-);
+const KEEP_SHAPES = [
+  PLACEHOLDER_RE.source,
+  '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
+];
+/** A known text counts only where it ends as a URL authority would, so `:4747` does not shield `:47470`. */
+const keepRe = (known: readonly string[]): RegExp =>
+  new RegExp(
+    [
+      ...known
+        .filter((k) => k.length > 0)
+        .sort((a, b) => b.length - a.length)
+        .map((k) => `${escapeRe(k)}(?![^\\s/?#<>"'\`])`),
+      ...KEEP_SHAPES,
+    ].join('|'),
+    'g',
+  );
+/** After a value: not part of a longer word or number; a following ISO time (`T10:20`) still ends it. */
+const VALUE_END = '(?!(?!T\\d{2}:\\d{2})[\\p{L}\\p{N}_]|[.,]\\p{N})';
 
 /**
  * The clear values a request's rules got back from placeholders (ctx.pii.resolve / clearOf). The engine masks them
@@ -108,6 +117,12 @@ const KEEP_RE = new RegExp(
  */
 export class ResolvedValues {
   private readonly byText = new Map<string, string>();
+  private readonly keep: RegExp;
+
+  /** `known`: texts the engine writes itself (the approval base URL), kept as they are. */
+  constructor(known: readonly string[] = []) {
+    this.keep = keepRe(known);
+  }
 
   /** Records that `placeholder` stood for `value`. */
   note(placeholder: string, value: unknown): void {
@@ -124,14 +139,11 @@ export class ResolvedValues {
   mask<T>(data: T): T {
     if (!this.byText.size) return data;
     const needles = [...this.byText.keys()].sort((a, b) => b.length - a.length);
-    const re = new RegExp(
-      `(?<![\\p{L}\\p{N}_])(?:${needles.map(escapeRe).join('|')})(?![\\p{L}\\p{N}_]|[.,]\\p{N})`,
-      'gu',
-    );
+    const re = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${needles.map(escapeRe).join('|')})${VALUE_END}`, 'gu');
     const text = (s: string): string => {
       let out = '';
       let at = 0;
-      for (const m of s.matchAll(KEEP_RE)) {
+      for (const m of s.matchAll(this.keep)) {
         out += s.slice(at, m.index).replace(re, (v) => this.byText.get(v) ?? v) + (this.byText.get(m[0]) ?? m[0]);
         at = m.index + m[0].length;
       }

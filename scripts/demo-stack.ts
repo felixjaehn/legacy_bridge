@@ -2,7 +2,8 @@
  * `pnpm demo:stack` – every visual demo surface on 127.0.0.1 in one process and one temporary state directory:
  *   - Procurement demo: SAP mock (OData + RFC, retro UI /ui), its approval screen and auditor view, Procurement MCP
  *   - Payroll demo: Payee Check mock (SOAP), its approval screen and auditor view, Payroll MCP
- *   - Console (`bridge web --console`): upload, build flow, hosted MCP endpoints, generator assistant
+ *   - Console (`bridge web --console`): upload, build flow, hosted MCP endpoints, generator assistant, and demo mode
+ *     at /demo (the two reference examples on in-process mocks, see scripts/demo-examples.ts)
  * State lives in BRIDGE_HOME (default: a new folder under .bridge/tmp), one subfolder per surface, so the committed
  * payroll master and the repo's legacy/ drop folder are never touched.
  * Ports: DEMO_PORTS=0 picks free ports for everything; single ports via PROCUREMENT_SAP_PORT (4710),
@@ -21,7 +22,8 @@ import * as procurement from '@legacy-bridge/procurement/demo';
 import { SERVICE_PATH as SAP_SERVICE_PATH } from '@legacy-bridge/sap-mock';
 import { SERVICE_PATH as PAYEE_SERVICE_PATH } from '@legacy-bridge/payee-check';
 import { BridgeEnvironment, HostRegistry } from '@legacy-bridge/runtime';
-import { createApprovalApp } from '@legacy-bridge/web';
+import { DemoSessions, createApprovalApp } from '@legacy-bridge/web';
+import { examples as demoExamples } from './demo-examples.ts';
 import { repoRoot } from './guard-lib.ts';
 
 export interface StackPorts {
@@ -47,7 +49,7 @@ export interface Stack {
   home: string;
   procurement: procurement.Demo;
   payroll: payroll.Demo;
-  console: { url: string; root: string; workspace: string; home: string; hosts: HostRegistry };
+  console: { url: string; root: string; workspace: string; home: string; hosts: HostRegistry; demo: DemoSessions };
   /** Every URL a person opens in the demo, by label. */
   urls: Array<[label: string, url: string]>;
   close(): Promise<void>;
@@ -96,17 +98,23 @@ export async function startStack(o: StackOptions = {}): Promise<Stack> {
     const env = BridgeEnvironment.open({ home: consoleHome, policies: [], approvalBaseUrl: 'http://localhost' });
     const hosts = new HostRegistry();
     closers.push(() => hosts.closeAll());
+    // Demo mode: per-visitor folders inside the stack's state directory, so they go with it.
+    const demoRoot = join(consoleHome, 'demo');
+    mkdirSync(demoRoot, { recursive: true });
+    const demo = new DemoSessions({ examples: demoExamples, root: demoRoot });
     const app = createApprovalApp({
       env,
       devLogin: true,
       assistant: { root: workspace },
       console: { root, hosts },
+      demo,
     });
     const web = await listen(app.fetch, p.console ?? 4749);
     closers.push(web.close);
     const consoleUrl = `http://localhost:${web.port}`;
 
     const urls: Array<[string, string]> = [
+      ['Demo mode (start here)', `${consoleUrl}/demo`],
       ['Console: projects (upload, build flow, host)', `${consoleUrl}/projects`],
       ['Console: generator assistant', `${consoleUrl}/assistant`],
       ['SAP mock: retro UI', `${proc.sapUrl}/ui`],
@@ -123,7 +131,7 @@ export async function startStack(o: StackOptions = {}): Promise<Stack> {
       home,
       procurement: proc,
       payroll: pay,
-      console: { url: consoleUrl, root, workspace, home: consoleHome, hosts },
+      console: { url: consoleUrl, root, workspace, home: consoleHome, hosts, demo },
       urls,
       close: async () => {
         while (closers.length) await closers.pop()!();

@@ -174,9 +174,10 @@ What the template guarantees for personal values, whatever a rule returns: every
 placeholder in everything the agent is told (text and structured content, as a whole value or inside a text). This
 covers numbers, which the PII session does not track. The engine also masks the message of any error a step throws
 inside the local Gatekeeper read before the Gatekeeper records it, so a rejection such as "The salary 48213 is
-above the limit" reaches neither the agent nor the Audit log in clear. Placeholders, UUIDs, URL scheme and
-authority, and ISO dates or timestamps are masked only as a whole token, so the masking cannot rewrite a year in a
-date or a port in the approval URL and thereby reveal a placeholder. Values shorter than three characters are too generic to
+above the limit" reaches neither the agent nor the Audit log in clear. Placeholders, UUIDs and the approval screen's
+base URL are masked only as a whole token, so the masking cannot break the approval URL. A resolved value inside any
+other URL host or port, ISO date or timestamp is masked (fail-closed), because the masking cannot tell whether a rule
+wrote it there. Values shorter than three characters are too generic to
 recognise and are skipped, like in the PII Guard. A value a rule **computes** (a sum, a delta, a reformatted
 amount) was never behind a placeholder and cannot be recognised: rules mint those with `pii.pseudonymise(value,
 label, subject)` (the payroll rules do this for new salaries and totals). Proven by

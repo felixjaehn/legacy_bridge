@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
+import { pathToFileURL } from 'node:url';
 import { serve } from '@hono/node-server';
 import { HostRegistry, BridgeEnvironment } from '@legacy-bridge/runtime';
 import '@legacy-bridge/adapters';
-import { createApprovalApp } from '@legacy-bridge/web';
+import { DemoSessions, createApprovalApp, type DemoExample } from '@legacy-bridge/web';
 import { approvalBaseUrl } from './serve.ts';
 import { register, type Io } from './registry.ts';
 
@@ -16,6 +17,37 @@ export function webPort(args: string[], baseUrl: string): number {
   if (!Number.isInteger(port) || port < 0 || port > 65535)
     throw new Error(`"${raw}" is not a valid port. Use a number like 4747.`);
   return port;
+}
+
+/** Demo examples module used by default when dev login is on (relative to the working directory). */
+export const DEFAULT_DEMO_MODULE = join('scripts', 'demo-examples.ts');
+
+/**
+ * Which demo examples module to load: `--no-demo` none, `--demo <module>` that one, `--demo` alone or dev login with
+ * the default module present the default. Without dev login the demo stays off unless `--demo` asks for it.
+ */
+export function demoModule(args: string[], devLogin: boolean, cwd = process.cwd()): string | undefined {
+  if (args.includes('--no-demo')) return undefined;
+  const i = args.indexOf('--demo');
+  const given = i >= 0 && args[i + 1] && !args[i + 1]!.startsWith('--') ? args[i + 1]! : undefined;
+  if (given) return resolve(cwd, given);
+  const fallback = resolve(cwd, DEFAULT_DEMO_MODULE);
+  if (i >= 0) {
+    if (!existsSync(fallback))
+      throw new Error(`--demo needs a module with demo examples. Name it after --demo or add ${DEFAULT_DEMO_MODULE}.`);
+    return fallback;
+  }
+  return devLogin && existsSync(fallback) ? fallback : undefined;
+}
+
+/** Loads the `examples` (or default) export of a demo examples module. */
+export async function loadDemoExamples(file: string): Promise<DemoExample[]> {
+  if (!existsSync(file)) throw new Error(`Cannot find the demo examples module ${file}. Check the path after --demo.`);
+  const mod = (await import(pathToFileURL(file).href)) as { examples?: unknown; default?: unknown };
+  const examples = mod.examples ?? mod.default;
+  if (!Array.isArray(examples) || !examples.length)
+    throw new Error(`${file} must export \`examples\`, an array of demo examples. See scripts/demo-examples.ts.`);
+  return examples as DemoExample[];
 }
 
 export async function startWeb(args: string[], io: Io): Promise<{ port: number; close: () => Promise<void> }> {
@@ -36,11 +68,14 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
   if (ci >= 0 && (!consoleRoot || consoleRoot.startsWith('--')))
     throw new Error('Name the console folder after --console, e.g. --console .bridge/console.');
   const hosts = new HostRegistry();
+  const demoFile = demoModule(args, devLogin);
+  const demo = demoFile ? new DemoSessions({ examples: await loadDemoExamples(demoFile) }) : undefined;
   const app = createApprovalApp({
     env,
     devLogin,
     assistant: { root: process.cwd() },
     ...(consoleRoot ? { console: { root: resolve(consoleRoot), hosts } } : {}),
+    ...(demo ? { demo } : {}),
   });
   const server = serve({ fetch: app.fetch, port: webPort(args, base), hostname: '127.0.0.1' });
   await new Promise<void>((ok, fail) => {
@@ -50,6 +85,10 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
   });
   const port = (server.address() as AddressInfo).port;
   io.err(`approval screen at http://localhost:${port}/approvals (state ${env.paths.home})`);
+  if (demo && demoFile)
+    io.err(
+      `  demo mode at http://localhost:${port}/demo (${demo.examples.length} examples from ${relative(process.cwd(), demoFile) || demoFile}; per-visitor state in ${demo.root}). Use --no-demo to turn it off.`,
+    );
   io.err(`  generator assistant at http://localhost:${port}/assistant (drop folder ${process.cwd()}/legacy)`);
   if (consoleRoot)
     io.err(
@@ -76,7 +115,7 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
 
 register(
   'web',
-  'Serve the approval screen (default http://localhost:4747, --port, --no-dev-login, --policies reveal.cedar, --console <dir>)',
+  'Serve the approval screen (default http://localhost:4747, --port, --no-dev-login, --policies reveal.cedar, --console <dir>, --demo [module], --no-demo)',
   async (args, io) => {
     try {
       await startWeb(args, io);

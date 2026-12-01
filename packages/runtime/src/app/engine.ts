@@ -498,7 +498,8 @@ export function createAppServerFactory(o: AppServerOptions): (identity: Identity
           const problem = await ready();
           if (problem) return fail(problem);
           // Clear values the rules resolved from placeholders are masked again in the whole answer.
-          const resolved = new ResolvedValues();
+          // The approval screen's base URL is engine text and stays intact; nothing else is shielded.
+          const resolved = new ResolvedValues([env.approvalBaseUrl]);
           const r = await handler(args, ctx, resolved);
           return resolved.size
             ? {

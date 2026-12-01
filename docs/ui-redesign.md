@@ -2,6 +2,10 @@
 
 The dashboard design system and its reference research are documented in [design-system.md](design-system.md).
 
+This report describes an earlier state of the public pages. The landing page and the sign-in page were later
+redesigned as dark, photo-led pages without `SiteNav`, `Hero`, `FeatureGrid`, `Steps` or the product preview; see
+"Public pages" in [design-system.md](design-system.md#sign-in-and-home-screens).
+
 ## 1. Summary
 
 The web UI of Legacy Bridge was rebuilt on a new design system in `packages/ui-kit`, inspired by apollo.io and by two
