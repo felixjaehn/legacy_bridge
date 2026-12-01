@@ -491,7 +491,7 @@ function RunView(props: { run: DemoRun; ex: DemoExample }) {
   const approval = run.approval;
   const checks = (approval?.checks ?? []).map(parseCheck).filter((c): c is NonNullable<typeof c> => !!c);
   return (
-    <div class="demo-run-wrap" data-demo-run="1">
+    <div class="demo-run-wrap" data-demo-run="1" data-demo-approver={ex.approver.name}>
       <section class="demo-section" aria-labelledby="timeline-title">
         <div class="demo-timeline-head">
           <h2 class="demo-h2" id="timeline-title">
@@ -501,6 +501,9 @@ function RunView(props: { run: DemoRun; ex: DemoExample }) {
             <span class="demo-play-status" data-demo-status aria-live="polite">
               Step 1 of {run.steps.length}
             </span>
+            <button type="button" class="ui-button ui-button-outline ui-button-sm" data-demo-open-dash-top hidden>
+              Demo Dashboard
+            </button>
             <button type="button" class="ui-button ui-button-outline ui-button-sm" data-demo-replay>
               Replay
             </button>
@@ -517,8 +520,10 @@ function RunView(props: { run: DemoRun; ex: DemoExample }) {
         <div class="demo-gate-box" data-demo-gate hidden>
           <div class="demo-gate-head">
             <div>
-              <h3 class="demo-gate-title">Waiting for a human decision</h3>
-              <p class="demo-gate-lead">
+              <h3 class="demo-gate-title" data-demo-gate-title>
+                Waiting for a human decision
+              </h3>
+              <p class="demo-gate-lead" data-demo-gate-lead>
                 {ex.requester.name} proposed a write and was blocked from self-approving. Open the full approval
                 dashboard to inspect the request and approve or disallow it with your own comment.
               </p>
@@ -937,8 +942,10 @@ document.addEventListener('submit', function (e) {
   var replayBtn = wrap.querySelector('[data-demo-replay]');
   var showAllBtn = wrap.querySelector('[data-demo-showall]');
   var gate = wrap.querySelector('[data-demo-gate]');
+  var gateTitle = wrap.querySelector('[data-demo-gate-title]');
   var gateFeedback = wrap.querySelector('[data-demo-gate-feedback]');
   var openDashBtn = wrap.querySelector('[data-demo-open-dash]');
+  var openDashTopBtn = wrap.querySelector('[data-demo-open-dash-top]');
   var closeDashBtn = wrap.querySelector('[data-demo-close-dash]');
   var returnBtn = wrap.querySelector('[data-demo-return]');
   var dash = wrap.querySelector('[data-demo-dash]');
@@ -1028,6 +1035,8 @@ document.addEventListener('submit', function (e) {
     });
     if (audit) audit.classList.add('demo-audit-hidden');
     gate.hidden = true;
+    if (gateTitle) gateTitle.textContent = 'Waiting for a human decision';
+    if (openDashTopBtn) openDashTopBtn.hidden = true;
     if (gateFeedback) { gateFeedback.hidden = true; gateFeedback.textContent = ''; gateFeedback.removeAttribute('data-tone'); }
     if (feedback) { feedback.hidden = true; feedback.textContent = ''; feedback.removeAttribute('data-tone'); }
     if (returnBtn) returnBtn.hidden = true;
@@ -1048,11 +1057,13 @@ document.addEventListener('submit', function (e) {
     });
     markActive(steps.length - 1);
     setStatus(steps.length);
-    gate.hidden = false;
+    gate.hidden = true;
+    if (openDashTopBtn) openDashTopBtn.hidden = false;
     if (audit) audit.classList.remove('demo-audit-hidden');
   }
 
   if (openDashBtn) openDashBtn.addEventListener('click', openDash);
+  if (openDashTopBtn) openDashTopBtn.addEventListener('click', openDash);
   if (closeDashBtn) closeDashBtn.addEventListener('click', closeDash);
   if (returnBtn) returnBtn.addEventListener('click', closeDash);
   document.addEventListener('keydown', function (ev) {
@@ -1098,6 +1109,9 @@ document.addEventListener('submit', function (e) {
         feedback.setAttribute('data-tone', 'bad');
         feedback.textContent = msg;
         if (returnBtn) returnBtn.hidden = false;
+        if (gateTitle) gateTitle.textContent = 'Write disallowed — nothing changed';
+        gate.hidden = false;
+        if (openDashTopBtn) openDashTopBtn.hidden = true;
         if (gateFeedback) {
           gateFeedback.hidden = false;
           gateFeedback.setAttribute('data-tone', 'bad');
@@ -1107,12 +1121,17 @@ document.addEventListener('submit', function (e) {
         return;
       }
       if (action === 'approve') {
+        var approverName = wrap.getAttribute('data-demo-approver') || 'Approver';
         var noteText = comment || 'Approved after reviewing dry run and parameters.';
-        setPill('approved', 'Approved');
+        setPill('approved', 'Approved by ' + approverName);
         feedback.hidden = false;
         feedback.setAttribute('data-tone', 'ok');
         feedback.textContent =
-          'Approved · Comment recorded: "' + noteText + '". Returning to timeline to run commit & verify audit chain…';
+          'Approved by ' +
+          approverName +
+          ' · Comment recorded: "' +
+          noteText +
+          '". Returning to timeline to run commit & verify audit chain…';
         if (returnBtn) returnBtn.hidden = false;
         removeComment();
         var approveStep = steps[approveIdx];
@@ -1122,15 +1141,12 @@ document.addEventListener('submit', function (e) {
             var p = document.createElement('p');
             p.className = 'demo-dash-comment';
             p.setAttribute('data-demo-comment-note', '1');
-            p.textContent = 'Approver comment: "' + noteText + '"';
+            p.textContent = 'Approved by ' + approverName + ' · Comment: "' + noteText + '"';
             body.appendChild(p);
           }
         }
-        if (gateFeedback) {
-          gateFeedback.hidden = false;
-          gateFeedback.setAttribute('data-tone', 'ok');
-          gateFeedback.textContent = 'Approved · Comment recorded: "' + noteText + '".';
-        }
+        gate.hidden = true;
+        if (openDashTopBtn) openDashTopBtn.hidden = false;
         closeTimer = setTimeout(function () {
           closeDash();
           revealRange(approveIdx, steps.length, function () {

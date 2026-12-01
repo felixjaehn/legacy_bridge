@@ -87,7 +87,7 @@ Legacy Bridge is a **Skeleton Crew template** for building AI apps on top of leg
 | Agent modifies ERP or payroll data unchecked        | **Gatekeeper:** Cedar default-deny policies; every write waits for a **second person** (self-approval refused; `unknown` = `critical`).                                         |
 | Names, IBANs and salaries leak to the LLM           | **PII Guard:** session-bound placeholders (`[[IBAN_20c2]]`) in every tool response; foreign placeholders rejected; reveals require Cedar `revealSensitive` and are audited.     |
 | No proof of who asked, who approved or what changed | **Audit log:** append-only SHA-256 hash chain (intent before call, outcome after) with Ed25519 daily anchors and crypto-shredding. `bridge verify` pinpoints any tampered line. |
-| Every new legacy app rebuilds security from scratch | **Thin-app template:** 30,941 lines in the shared skeleton; each app is ~1,200 lines (`~4%`) of `app.json` + pure rules, guarded by an architecture boundary test.              |
+| Every new legacy app rebuilds security from scratch | **Thin-app template:** 30,957 lines in the shared skeleton; each app is ~1,200 lines (`~4%`) of `app.json` + pure rules, guarded by an architecture boundary test.              |
 
 ---
 
@@ -181,7 +181,7 @@ table and the script disagree.
 | `apps/payroll`     |        232 |       66 |            504 | 365 (checks 238, demo 127)            |           **1167** |                77 | 1157 (payroll) + 265 (payee-check)    |
 | `apps/procurement` |        427 |       87 |            484 | 252 (checks 55, demo 116, pricing 81) |           **1250** |                77 | 2038 (inforecord) + 1790 (purchasing) |
 
-Template packages (`packages/*/src` and `packages/*/policies`, without tests): **30941** lines in 145 files across 14 packages.
+Template packages (`packages/*/src` and `packages/*/policies`, without tests): **30957** lines in 145 files across 14 packages.
 
 <!-- app-size:end -->
 
@@ -362,7 +362,7 @@ State lives in `.bridge/` (or `BRIDGE_HOME`). Erasing a person's data destroys t
 <summary><strong>Repository layout</strong></summary>
 
 ```text
-packages/         the template (30,941 lines across 14 packages)
+packages/         the template (30,957 lines across 14 packages)
   ir/               Bridge IR, the shared model of every interface
   adapter-*/        OData, SOAP, RFC/BAPI and COBOL copybook adapters
   generator/        bridge generate

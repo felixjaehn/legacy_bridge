@@ -65,7 +65,7 @@ tool call, verified by `bridge stopwatch` from the audit log. The 1337 tests inc
 counterexample in 101 ms when the four-eyes rule was removed on purpose. The full audit chain is intact across
 both apps: every tool call produces an intent entry before the call and an outcome entry after it, the chain
 verifies with `bridge verify`, and the PII Guard means the agent only ever sees placeholders in its answers. The
-two apps, procurement and payroll, share the same 30941-line skeleton and each adds around 1200 lines of
+two apps, procurement and payroll, share the same 30957-line skeleton and each adds around 1200 lines of
 app-specific configuration and rules — about 4% of the template they run on.
 
 ## What we learned
