@@ -113,7 +113,25 @@ describe('read-only profile', () => {
         fc.boolean(),
         async (params, id, groups, approved) => {
           let approvalId: string | undefined;
-          if (approved) {
+          // A non-finite number (Infinity) cannot be recorded in the audit log (canonical JSON), so no approval can
+          // be opened for it: the store refuses before it saves anything (fail-closed). Found by this property
+          // (seed -2030002091, counterexample price Infinity with an approval); the run below must still refuse.
+          const recordable = Object.values(params).every((v) => typeof v !== 'number' || Number.isFinite(v));
+          if (approved && !recordable) {
+            const before = app.env.approvals.list().length;
+            expect(() =>
+              app.env.approvals.create({
+                correlationId: `pbt-${Math.random()}`,
+                system: 'stock',
+                tool: 'stock_set_price',
+                principal: id,
+                params,
+                sensitivity: {},
+                requiresSecondApproval: false,
+              }),
+            ).toThrow(/finite/);
+            expect(app.env.approvals.list()).toHaveLength(before);
+          } else if (approved) {
             const a = app.env.approvals.create({
               correlationId: `pbt-${Math.random()}`,
               system: 'stock',

@@ -27,7 +27,9 @@
     "demo:procurement": "pnpm --filter @legacy-bridge/procurement demo",
     "demo:payroll": "pnpm --filter @legacy-bridge/payroll demo",
     "demo:stack": "tsx scripts/demo-stack.ts",
-    "demo:screens": "tsx scripts/demo-screens.ts"
+    "demo:screens": "tsx scripts/demo-screens.ts",
+    "demo:walkthrough": "tsx scripts/demo-walkthrough.ts",
+    "app:size": "tsx scripts/app-size.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
