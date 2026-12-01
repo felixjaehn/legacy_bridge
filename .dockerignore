@@ -1,0 +1,12 @@
+node_modules
+.bridge
+.git
+.pnpm-store
+.agents
+coverage
+playwright-report
+test-results
+*.log
+.DS_Store
+docs/demo/screens
+deploy
