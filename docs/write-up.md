@@ -15,8 +15,8 @@ Counted on 2026-12-01 in this repository.
 
 | What                          | Number                                                                                       | How it was counted                                                     |
 | ----------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Template packages             | 14 packages, 30785 lines in 145 files                                                        | `pnpm app:size` (`packages/*/src`, `packages/*/policies`, no tests)    |
-| Procurement app, hand-written | 1221 lines: `app.json` 423, policies 87, `src/rules.ts` 459, helpers and demo wiring 252     | `pnpm app:size`                                                        |
+| Template packages             | 14 packages, 30941 lines in 145 files                                                        | `pnpm app:size` (`packages/*/src`, `packages/*/policies`, no tests)    |
+| Procurement app, hand-written | 1250 lines: `app.json` 427, policies 87, `src/rules.ts` 484, helpers and demo wiring 252     | `pnpm app:size`                                                        |
 | Payroll app, hand-written     | 1167 lines: `app.json` 232, policies 66, `src/rules.ts` 504, helpers and demo wiring 365     | `pnpm app:size`                                                        |
 | Tests                         | 121 test files, 1337 tests passed, 4 skipped                                                 | `pnpm test`                                                            |
 | Property-based tests          | 38 test files use `fast-check`, with 79 `fc.assert` calls                                    | `grep -rl fast-check` and `grep -o "fc\.assert"` over the test folders |

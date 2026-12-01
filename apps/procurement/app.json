@@ -351,7 +351,11 @@
           "POITEM": "$steps.order.poItems"
         },
         "checks": { "$concat": ["$steps.order.checks", "$checks"] },
-        "evidence": { "checks": { "$concat": ["$steps.order.checks", "$checks"] }, "items": "$steps.order.lines" },
+        "evidence": {
+          "checks": { "$concat": ["$steps.order.checks", "$checks"] },
+          "items": "$steps.order.lines",
+          "summary": "$steps.order.summary"
+        },
         "facts": {
           "amount": "$steps.order.amountCents",
           "currency": "$steps.order.currency",

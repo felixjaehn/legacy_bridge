@@ -364,6 +364,7 @@ export default defineRules({
     const checks: Check[] = [];
     const poItems: Array<Record<string, unknown>> = [];
     const lines: Array<Record<string, unknown>> = [];
+    const summaryRows: Array<Record<string, unknown>> = [];
     const currencies: string[] = [];
     let total = 0;
     for (const [i, it] of input.items.entries()) {
@@ -431,7 +432,26 @@ export default defineRules({
         ...(p.line ? { scaleFrom: p.line.quantity } : {}),
         value: money(value),
       });
+      const baseRate = row.validity.price;
+      const baseValue = (baseRate * it.quantity) / row.priceUnit;
+      const savings = baseValue - value;
+      const pct = baseRate > 0 ? ((p.rate - baseRate) / baseRate) * 100 : 0;
+      summaryRows.push({
+        position: [
+          { label: 'Item', value: `${itemNo} · ${row.material}` },
+          { label: 'Plant', value: `${row.plant} (org ${input.purchasingOrganization})` },
+          { label: 'Info record', value: row.infoRecord },
+          ...(it.deliveryDate ? [{ label: 'Delivery', value: it.deliveryDate }] : []),
+        ],
+        oldValue: `${money(baseRate)} ${row.currency} / ${row.priceUnit} ${row.quantityUnit} (base price)`,
+        newValue: `${money(p.rate)} ${row.currency} / ${row.priceUnit} ${row.quantityUnit} · ${it.quantity} ${row.quantityUnit} = ${money(value)} ${row.currency}`,
+        change: p.line
+          ? `${pct.toFixed(1)} % scale price (from ${p.line.quantity} ${row.quantityUnit}, saves ${money(savings)} ${row.currency})`
+          : 'Base price (no quantity scale)',
+        status: 'green',
+      });
     }
+    const currency = currencies[0] ?? '';
     return {
       checks,
       poItems,
@@ -439,6 +459,11 @@ export default defineRules({
       currencies,
       currency: currencies[0],
       total: money(total),
+      summary: {
+        title: `Purchase order (${input.items.length} item${input.items.length === 1 ? '' : 's'} · supplier ${input.supplier} · org ${input.purchasingOrganization})`,
+        rows: summaryRows,
+        total: { label: 'Total order value', value: `${money(total)} ${currency}`.trim() },
+      },
       // Order value in cents for Cedar autoApprove rules, priced from the info records above.
       amountCents: Math.round(total * 100),
       count: input.items.length,

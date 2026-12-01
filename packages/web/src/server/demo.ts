@@ -20,6 +20,8 @@ import { effectiveClassification } from '@legacy-bridge/ir';
 import { PLACEHOLDER_RE } from '@legacy-bridge/pii-guard';
 import type { BridgeEnvironment, Identity } from '@legacy-bridge/runtime';
 import { decideApproval } from './decide.ts';
+import { approvalLookup } from './sensitive.ts';
+import { approvalView, type ApprovalView } from './view.ts';
 
 /** One interface description an example starts from. */
 export interface DemoDescription {
@@ -152,6 +154,8 @@ export interface DemoRun {
   documentNumber?: string;
   /** Correlation id of the approved write: its intent, approval and outcome entries form one audit case. */
   caseId?: string;
+  /** Structured, PII-masked approval view of the pending write for the demo approval dashboard. */
+  approval?: ApprovalView;
   at: string;
 }
 
@@ -322,6 +326,12 @@ export async function runExample(ex: DemoExample, dir: string): Promise<DemoRun>
     });
     if (!approvalId || pending?.status !== 'pending')
       throw new DemoStop(`The write did not wait for an approval: ${w.text}`);
+    const approval = approvalView(
+      pending,
+      false,
+      approvalLookup(target.env.piiGuard, pending),
+      target.env.piiGuard.fingerprint,
+    );
 
     const early = await call(commit.tool, { approvalId });
     steps.push({
@@ -398,6 +408,7 @@ export async function runExample(ex: DemoExample, dir: string): Promise<DemoRun>
       chain: { ok: v.ok, count: v.count, message },
       ...(documentNumber ? { documentNumber } : {}),
       caseId: pending.correlationId,
+      approval,
       at: new Date().toISOString(),
     };
   } catch (e) {

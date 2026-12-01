@@ -245,6 +245,37 @@ body.demo-dash-open { overflow:hidden; }
 .demo-fs-checks li:first-child { border-top:0; padding-top:0; }
 .demo-fs-checks li:last-child { padding-bottom:0; }
 .demo-fs-check-label { color:var(--color-ink); }
+.demo-fs-check-row { display:grid; gap:.25rem; min-width:0; flex:1 1 16rem; }
+.demo-fs-check-reason { color:var(--color-muted); font-size:var(--font-size-xs); line-height:1.5; overflow-wrap:anywhere; }
+.demo-fs-change { width:100%; border-collapse:collapse; font-size:var(--font-size-sm); }
+.demo-fs-change th { padding:.625rem .875rem; border-bottom:1px solid var(--color-line); color:var(--color-muted);
+  font-weight:var(--weight-medium); text-align:left; font-size:var(--font-size-xs); white-space:nowrap; }
+.demo-fs-change td { padding:.875rem .875rem; border-bottom:1px solid var(--color-line); vertical-align:top; line-height:1.5; }
+.demo-fs-change tbody tr:last-child td { border-bottom:0; }
+.demo-fs-change tfoot th, .demo-fs-change tfoot td { padding:.875rem .875rem; border-top:1px solid var(--color-control);
+  background:var(--color-canvas); color:var(--color-ink); font-size:var(--font-size-sm); }
+.demo-fs-change tfoot th { font-weight:var(--weight-medium); text-align:left; }
+.demo-fs-change tfoot td { font-weight:var(--weight-medium); text-align:right; white-space:nowrap; }
+.demo-fs-pos { display:grid; gap:.25rem; }
+.demo-fs-pos-k { color:var(--color-muted); font-size:var(--font-size-xs); }
+.demo-fs-pos-v { color:var(--color-ink); font-weight:var(--weight-medium); }
+.demo-fs-old { color:var(--color-muted); }
+.demo-fs-new { color:var(--color-ink); font-weight:var(--weight-medium); }
+.demo-fs-badge { display:inline-block; padding:.0625rem .4375rem; border:1px solid var(--color-line);
+  border-radius:var(--radius-full); font-size:var(--font-size-xs); font-weight:var(--weight-medium); white-space:nowrap; }
+.demo-fs-badge-green { border-color:var(--color-ok); background:var(--color-ok-bg); color:var(--color-ok); }
+.demo-fs-badge-amber { border-color:var(--color-warn); background:var(--color-warn-bg); color:var(--color-warn); }
+.demo-fs-badge-red { border-color:var(--color-bad); background:var(--color-bad-bg); color:var(--color-bad); }
+.demo-fs-quote { margin:0 0 1rem; padding:.75rem 1rem; border-left:2px solid var(--color-control);
+  background:var(--color-canvas); color:var(--color-ink); font-size:var(--font-size-sm); line-height:1.5; }
+.demo-fs-quote-label { display:block; margin-bottom:.25rem; color:var(--color-muted); font-size:var(--font-size-xs); }
+.demo-fs-details { border:1px solid var(--color-line); border-radius:var(--radius-lg); background:var(--color-bg);
+  padding:1rem 1.5rem; }
+.demo-fs-details summary { cursor:pointer; font-size:var(--font-size-sm); font-weight:var(--weight-medium);
+  color:var(--color-muted); list-style:none; }
+.demo-fs-details summary:hover { color:var(--color-ink); }
+.demo-fs-details[open] summary { margin-bottom:1rem; color:var(--color-ink); }
+.demo-fs-details-body { display:grid; gap:1rem; }
 .demo-fs-decision { display:grid; gap:1.125rem; }
 .demo-dash-field { display:grid; gap:.5rem; }
 .demo-dash-field label { font-size:var(--font-size-sm); color:var(--color-ink); font-weight:var(--weight-medium); }

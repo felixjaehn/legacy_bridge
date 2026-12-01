@@ -467,12 +467,29 @@ function TimelineStep(props: { s: DemoStep; n: number }) {
   );
 }
 
+function parseCheck(raw: unknown): { label: string; status: 'green' | 'amber' | 'red'; reason: string } | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const label = typeof r.label === 'string' ? r.label : typeof r.id === 'string' ? r.id : '';
+  const reason = typeof r.reason === 'string' ? r.reason : '';
+  const status = r.status === 'green' || r.status === 'amber' || r.status === 'red' ? r.status : 'green';
+  return label || reason ? { label: label || 'Check', status, reason } : undefined;
+}
+
+const CHECK_WORD: Record<'green' | 'amber' | 'red', string> = {
+  green: 'Passed',
+  amber: 'Review',
+  red: 'Failed',
+};
+
 function RunView(props: { run: DemoRun; ex: DemoExample }) {
   const { run, ex } = props;
   const caseRows = run.audit.filter((r) => r.correlationId === run.caseId);
   const readStep = run.steps.find((s) => s.kind === 'read');
   const writeStep = run.steps.find((s) => s.kind === 'write');
   const allPlaceholders = [...new Set(run.steps.flatMap((s) => s.placeholders ?? []))];
+  const approval = run.approval;
+  const checks = (approval?.checks ?? []).map(parseCheck).filter((c): c is NonNullable<typeof c> => !!c);
   return (
     <div class="demo-run-wrap" data-demo-run="1">
       <section class="demo-section" aria-labelledby="timeline-title">
@@ -551,10 +568,121 @@ function RunView(props: { run: DemoRun; ex: DemoExample }) {
 
           <div class="demo-fs-grid">
             <div class="demo-fs-col">
+              {approval?.rows ? (
+                <section class="demo-fs-card" aria-labelledby="demo-fs-change-title">
+                  <h3 class="demo-fs-card-title" id="demo-fs-change-title">
+                    {approval.rows.title ?? 'Change to approve'}
+                  </h3>
+                  <p class="demo-fs-card-text">
+                    Server-computed breakdown from the target system (never taken from the AI agent).
+                    {allPlaceholders.length ? ' Personal values are shown as session-bound placeholders.' : ''}
+                  </p>
+                  <div class="demo-scroll" tabindex={0} role="region" aria-label="Structured change breakdown">
+                    <table class="demo-fs-change">
+                      <thead>
+                        <tr>
+                          <th scope="col">Position</th>
+                          <th scope="col">Before / Base</th>
+                          <th scope="col">Proposed</th>
+                          <th scope="col">Change</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {approval.rows.rows.map((row) => (
+                          <tr>
+                            <td>
+                              <div class="demo-fs-pos">
+                                {row.position.map((p) => (
+                                  <div>
+                                    <span class="demo-fs-pos-k">{p.label}:</span>{' '}
+                                    <span class="demo-fs-pos-v">
+                                      <Marked text={p.value} />
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </td>
+                            <td class="demo-fs-old">
+                              <Marked text={row.oldValue ?? '(none)'} />
+                            </td>
+                            <td class="demo-fs-new">
+                              <Marked text={row.newValue} />
+                            </td>
+                            <td>
+                              {row.status ? (
+                                <>
+                                  <span class={`demo-fs-badge demo-fs-badge-${row.status}`}>
+                                    {CHECK_WORD[row.status]}
+                                  </span>{' '}
+                                </>
+                              ) : (
+                                ''
+                              )}
+                              <Marked text={row.change ?? ''} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      {approval.rows.total ? (
+                        <tfoot>
+                          <tr>
+                            <th scope="row" colspan={3}>
+                              {approval.rows.total.label}
+                            </th>
+                            <td>
+                              <Marked text={approval.rows.total.value} />
+                            </td>
+                          </tr>
+                        </tfoot>
+                      ) : (
+                        ''
+                      )}
+                    </table>
+                  </div>
+                </section>
+              ) : (
+                ''
+              )}
+
+              {checks.length ? (
+                <section class="demo-fs-card" aria-labelledby="demo-fs-appchecks-title">
+                  <h3 class="demo-fs-card-title" id="demo-fs-appchecks-title">
+                    Automated policy &amp; dry-run checks
+                  </h3>
+                  <ul class="demo-fs-checks">
+                    {checks.map((c) => (
+                      <li>
+                        <div class="demo-fs-check-row">
+                          <span class="demo-fs-check-label">{c.label}</span>
+                          {c.reason ? (
+                            <span class="demo-fs-check-reason">
+                              <Marked text={c.reason} />
+                            </span>
+                          ) : (
+                            ''
+                          )}
+                        </div>
+                        <span class={`demo-fs-badge demo-fs-badge-${c.status}`}>{CHECK_WORD[c.status]}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : (
+                ''
+              )}
+
               <section class="demo-fs-card" aria-labelledby="demo-fs-facts-title">
                 <h3 class="demo-fs-card-title" id="demo-fs-facts-title">
                   Request details
                 </h3>
+                {approval?.agentStatement ? (
+                  <blockquote class="demo-fs-quote">
+                    <span class="demo-fs-quote-label">{approval.agentStatement.label}</span>
+                    <Marked text={approval.agentStatement.text} />
+                  </blockquote>
+                ) : (
+                  ''
+                )}
                 <dl class="demo-dash-facts">
                   <div>
                     <dt>System &amp; protocol</dt>
@@ -585,70 +713,49 @@ function RunView(props: { run: DemoRun; ex: DemoExample }) {
                     </dd>
                   </div>
                   <div>
-                    <dt>Guardrail policy</dt>
-                    <dd>Cedar default-deny · dry run required · self-approval refused</dd>
+                    <dt>Guardrails</dt>
+                    <dd>Intent logged · early commit refused · self-approval by {ex.requester.name} refused</dd>
                   </div>
                 </dl>
               </section>
 
-              {writeStep?.output ? (
-                <section class="demo-fs-card" aria-labelledby="demo-fs-dryrun-title">
-                  <h3 class="demo-fs-card-title" id="demo-fs-dryrun-title">
-                    Proposed change &amp; dry-run checks
-                  </h3>
-                  <p class="demo-fs-card-text">
-                    Exact output from the Gatekeeper dry run before any real write is allowed. Nothing has changed in
-                    the legacy system yet.
-                  </p>
-                  <pre class="demo-code demo-code-small" tabindex={0} aria-label="Dry-run output">
-                    <code>
-                      <Marked text={writeStep.output} />
-                    </code>
-                  </pre>
-                </section>
+              {writeStep?.output || readStep?.output ? (
+                <details class="demo-fs-details">
+                  <summary>Technical details: raw dry-run &amp; agent read output</summary>
+                  <div class="demo-fs-details-body">
+                    {writeStep?.output ? (
+                      <div>
+                        <p class="demo-fs-card-text">Raw Gatekeeper dry-run output:</p>
+                        <pre class="demo-code demo-code-small" tabindex={0} aria-label="Dry-run output">
+                          <code>
+                            <Marked text={writeStep.output} />
+                          </code>
+                        </pre>
+                      </div>
+                    ) : (
+                      ''
+                    )}
+                    {readStep?.output ? (
+                      <div>
+                        <p class="demo-fs-card-text">
+                          {allPlaceholders.length
+                            ? `What the AI agent saw (${allPlaceholders.length} session-bound placeholders, zero clear PII):`
+                            : 'Prior read tool output:'}
+                        </p>
+                        <pre class="demo-code demo-code-small" tabindex={0} aria-label="Agent read output">
+                          <code>
+                            <Marked text={readStep.output} />
+                          </code>
+                        </pre>
+                      </div>
+                    ) : (
+                      ''
+                    )}
+                  </div>
+                </details>
               ) : (
                 ''
               )}
-
-              {readStep?.output ? (
-                <section class="demo-fs-card" aria-labelledby="demo-fs-context-title">
-                  <h3 class="demo-fs-card-title" id="demo-fs-context-title">
-                    {allPlaceholders.length ? 'What the AI agent saw (PII Guard)' : 'Prior read context'}
-                  </h3>
-                  <p class="demo-fs-card-text">
-                    {allPlaceholders.length
-                      ? `Personal values never reached the model in clear text. The agent saw ${allPlaceholders.length} session-bound placeholders only: ${allPlaceholders.join(' ')}`
-                      : readStep.explain}
-                  </p>
-                  <pre class="demo-code demo-code-small" tabindex={0} aria-label="Agent read output">
-                    <code>
-                      <Marked text={readStep.output} />
-                    </code>
-                  </pre>
-                </section>
-              ) : (
-                ''
-              )}
-
-              <section class="demo-fs-card" aria-labelledby="demo-fs-checks-title">
-                <h3 class="demo-fs-card-title" id="demo-fs-checks-title">
-                  Recorded guardrail checks
-                </h3>
-                <ul class="demo-fs-checks">
-                  <li>
-                    <span class="demo-fs-check-label">Intent recorded in SHA-256 hash chain</span>
-                    <span class="demo-outcome demo-outcome-ok">Recorded</span>
-                  </li>
-                  <li>
-                    <span class="demo-fs-check-label">Early commit attempt before approval</span>
-                    <span class="demo-outcome">Refused</span>
-                  </li>
-                  <li>
-                    <span class="demo-fs-check-label">Self-approval attempt by {ex.requester.name}</span>
-                    <span class="demo-outcome">Refused</span>
-                  </li>
-                </ul>
-              </section>
             </div>
 
             <aside class="demo-fs-col demo-fs-sticky" aria-label="Approval decision">
@@ -886,6 +993,11 @@ document.addEventListener('submit', function (e) {
     });
   }
 
+  function scrollToEl(el) {
+    if (!el || typeof el.scrollIntoView !== 'function') return;
+    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+  }
+
   function revealRange(fromIdx, toIdx, onDone) {
     clearTimers();
     for (var i = fromIdx; i < toIdx; i++) {
@@ -895,6 +1007,7 @@ document.addEventListener('submit', function (e) {
           steps[idx].classList.add('demo-event-shown');
           markActive(idx);
           setStatus(idx + 1);
+          scrollToEl(steps[idx]);
           if (idx === toIdx - 1 && onDone) onDone();
         }, offset * stepDelay);
         timers.push(t);
@@ -922,6 +1035,7 @@ document.addEventListener('submit', function (e) {
     revealRange(0, approveIdx, function () {
       gate.hidden = false;
       if (statusEl) statusEl.textContent = 'Step ' + approveIdx + ' of ' + steps.length + ' · awaiting decision';
+      setTimeout(function () { scrollToEl(gate); }, reduced ? 0 : 220);
     });
   }
 
