@@ -23,11 +23,12 @@ packages/
   ui-kit/           design tokens and shared components (audit mode + dark mode)
 mocks/              sap-mock (OData + RFC), parcel-tracking (SOAP), cobol-batch (GnuCOBOL)
 apps/               procurement, payroll – the two Skeleton Crew applications (public package APIs only)
-power/              Kiro Power "legacy-bridge" (Agent Plugins format)
+power/legacy-bridge/ Kiro Power "legacy-bridge" (Agent Plugins format: plugin.json, mcp.json, skills/)
+crew/legacy-bridge-crew/ Kiro Crew app (app.json manifest, agents/, skills/; no UI bundle; not an apps/* app)
 legacy/             drop folder for interface descriptions (triggers the legacy-generate hook)
 generated/          output of `bridge generate` – readable, committed, reviewed
-docs/               architecture, threat model, write-up, build-your-own
-scripts/            setup, submission guard, hook runners
+docs/               architecture, threat model, write-up (docs/write-up.md), app guide, demo script
+scripts/            setup, submission guard, security scan, hook runners, demo walkthrough, app-size
 ```
 
 ## Adapter contract (the skeleton)

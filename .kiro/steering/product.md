@@ -36,17 +36,18 @@ Legacy Bridge turns a legacy interface description into a guarded, audited MCP s
 
 ## Glossary
 
-| Term                 | Meaning                                                                                                                                 |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Gatekeeper           | policy enforcement layer (`packages/gatekeeper`)                                                                                        |
-| Audit log            | hash-chained, append-only audit log (`packages/audit-log`)                                                                              |
-| SAP mock             | writable SAP mock for purchasing info records (`mocks/sap-mock`)                                                                        |
-| Parcel Tracking mock | SOAP shipment-tracking mock of an invented carrier (`mocks/parcel-tracking`)                                                            |
-| Interface Analyst    | custom agent that explains legacy descriptions and proposes tool names (`.kiro/agents/interface-analyst.json`)                          |
-| Auditor              | custom agent that reviews new tools and policies for security/audit gaps                                                                |
-| Contract Test Writer | custom agent that writes contract tests (part of the Crew app)                                                                          |
-| PII Guard            | reversible pseudonymisation of personal data in tool results (`packages/pii-guard`)                                                     |
-| Data map             | per tool: data categories, sensitive and unconfirmed fields, policies that unmask (`bridge data map`)                                   |
-| Procurement app      | `apps/procurement`: purchasing over MCP (price validities, scales, PO via BAPI test run -> approval -> commit)                          |
-| Payroll app          | `apps/payroll`: payroll master changes (IBAN, salaries) across COBOL copybook and SOAP verification of payee, pseudonymised and audited |
-| Crew app             | Kiro Crew app that bundles the bridge, agents and audit dashboard                                                                       |
+| Term                 | Meaning                                                                                                                                                  |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gatekeeper           | policy enforcement layer (`packages/gatekeeper`)                                                                                                         |
+| Audit log            | hash-chained, append-only audit log (`packages/audit-log`)                                                                                               |
+| SAP mock             | writable SAP mock for purchasing info records (`mocks/sap-mock`)                                                                                         |
+| Parcel Tracking mock | SOAP shipment-tracking mock of an invented carrier (`mocks/parcel-tracking`)                                                                             |
+| Interface Analyst    | custom agent that explains legacy descriptions and proposes tool names (`.kiro/agents/interface-analyst.json`)                                           |
+| Auditor              | custom agent that reviews new tools and policies for security/audit gaps (`.kiro/agents/auditor.json`), read-only                                        |
+| Contract Test Writer | planned custom agent for contract tests; not built: `bridge generate` writes the contract tests (`generated/<id>/tests/`)                                |
+| PII Guard            | reversible pseudonymisation of personal data in tool results (`packages/pii-guard`)                                                                      |
+| Data map             | per tool: data categories, sensitive and unconfirmed fields, policies that unmask (`bridge data map`)                                                    |
+| Procurement app      | `apps/procurement`: purchasing over MCP (price validities, scales, PO via BAPI test run -> approval -> commit)                                           |
+| Payroll app          | `apps/payroll`: payroll master changes (IBAN, salaries) across COBOL copybook and SOAP verification of payee, pseudonymised and audited                  |
+| Crew app             | Kiro Crew app `crew/legacy-bridge-crew` (manifest `app.json`, agents interface-analyst, auditor, bridge-operator, three skills, no UI bundle)            |
+| Kiro Power           | `power/legacy-bridge` in the Agent Plugins format: the generated info-record MCP server and skills (generate, connect, new app, operate, security rules) |
