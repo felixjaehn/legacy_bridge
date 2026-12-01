@@ -158,3 +158,34 @@ describe('Auditor agent, hook and CI review', () => {
     expect(job).toMatch(/--agent auditor/);
   });
 });
+
+describe('spec-consistency prompt hook', () => {
+  it('validates v1 prompt hook schema, matches spec requirements.md and checks tasks.md and status.md', () => {
+    const raw = JSON.parse(readFileSync(join(root, '.kiro/hooks/spec-consistency.json'), 'utf8')) as {
+      version: string;
+      hooks: Array<{
+        name: string;
+        description: string;
+        trigger: string;
+        matcher: string;
+        action: { type: string; prompt: string };
+      }>;
+    };
+    expect(raw.version).toBe('v1');
+    expect(raw.hooks).toHaveLength(1);
+    const hook = raw.hooks[0]!;
+    expect(hook.name).toBe('spec-consistency');
+    expect(hook.trigger).toBe('PostFileSave');
+    expect(hook.action.type).toBe('prompt');
+    expect(hook.action.prompt).toContain('tasks.md');
+    expect(hook.action.prompt).toContain('status.md');
+    expect(hook.action.prompt).toContain('SHALL');
+
+    const re = new RegExp(hook.matcher);
+    expect(re.test('.kiro/specs/gatekeeper/requirements.md')).toBe(true);
+    expect(re.test('.kiro/specs/submission-finalization/requirements.md')).toBe(true);
+    expect(re.test('.kiro/specs/gatekeeper/tasks.md')).toBe(false);
+    expect(re.test('docs/requirements.md')).toBe(false);
+    expect(re.test('packages/web/src/server/app.tsx')).toBe(false);
+  });
+});
