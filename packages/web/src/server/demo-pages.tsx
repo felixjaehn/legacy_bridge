@@ -97,6 +97,7 @@ function DemoLayout(props: {
   ex?: DemoExample;
   csrf: string;
   persona?: string;
+  notice?: string;
   children?: Child;
 }) {
   return (
@@ -112,6 +113,13 @@ function DemoLayout(props: {
         <a class="ui-skip" href="#content">
           Skip to content
         </a>
+        {props.notice ? (
+          <div class="public-demo-banner" role="note">
+            <p>{props.notice}</p>
+          </div>
+        ) : (
+          ''
+        )}
         <header class="demo-top">
           <div class="demo-top-inner">
             <a class="public-brand" href="/">
@@ -169,9 +177,14 @@ function ErrorNote(props: { message?: string }) {
   );
 }
 
-export function DemoChoosePage(props: { examples: DemoExample[]; csrf: string }) {
+export function DemoChoosePage(props: { examples: DemoExample[]; csrf: string; notice?: string }) {
   return (
-    <DemoLayout title="Choose an example" step={1} csrf={props.csrf}>
+    <DemoLayout
+      title="Choose an example"
+      step={1}
+      csrf={props.csrf}
+      {...(props.notice ? { notice: props.notice } : {})}
+    >
       <Heading
         step={1}
         title="Choose an example"
@@ -197,7 +210,7 @@ export function DemoChoosePage(props: { examples: DemoExample[]; csrf: string })
   );
 }
 
-export function DemoInputPage(props: { ex: DemoExample; csrf: string }) {
+export function DemoInputPage(props: { ex: DemoExample; csrf: string; notice?: string }) {
   const { ex } = props;
   return (
     <DemoLayout
@@ -206,6 +219,7 @@ export function DemoInputPage(props: { ex: DemoExample; csrf: string }) {
       ex={ex}
       csrf={props.csrf}
       persona={ex.requester.name}
+      {...(props.notice ? { notice: props.notice } : {})}
     >
       <Heading
         step={2}
@@ -345,10 +359,23 @@ function GeneratedView(props: { g: DemoGenerated }) {
   );
 }
 
-export function DemoResultPage(props: { ex: DemoExample; csrf: string; generated?: DemoGenerated; error?: string }) {
+export function DemoResultPage(props: {
+  ex: DemoExample;
+  csrf: string;
+  generated?: DemoGenerated;
+  error?: string;
+  notice?: string;
+}) {
   const { ex } = props;
   return (
-    <DemoLayout title={`${ex.title}: what you get`} step={3} ex={ex} csrf={props.csrf} persona={ex.requester.name}>
+    <DemoLayout
+      title={`${ex.title}: what you get`}
+      step={3}
+      ex={ex}
+      csrf={props.csrf}
+      persona={ex.requester.name}
+      {...(props.notice ? { notice: props.notice } : {})}
+    >
       <Heading
         step={3}
         title="What you get"
@@ -481,10 +508,23 @@ function RunView(props: { run: DemoRun }) {
   );
 }
 
-export function DemoGuardedPage(props: { ex: DemoExample; csrf: string; run?: DemoRun; error?: string }) {
+export function DemoGuardedPage(props: {
+  ex: DemoExample;
+  csrf: string;
+  run?: DemoRun;
+  error?: string;
+  notice?: string;
+}) {
   const { ex } = props;
   return (
-    <DemoLayout title={`${ex.title}: see it guarded`} step={4} ex={ex} csrf={props.csrf} persona={ex.requester.name}>
+    <DemoLayout
+      title={`${ex.title}: see it guarded`}
+      step={4}
+      ex={ex}
+      csrf={props.csrf}
+      persona={ex.requester.name}
+      {...(props.notice ? { notice: props.notice } : {})}
+    >
       <Heading
         step={4}
         title="See it guarded"
@@ -503,9 +543,9 @@ export function DemoGuardedPage(props: { ex: DemoExample; csrf: string; run?: De
   );
 }
 
-export function DemoMessagePage(props: { title: string; message: string; csrf: string }) {
+export function DemoMessagePage(props: { title: string; message: string; csrf: string; notice?: string }) {
   return (
-    <DemoLayout title={props.title} step={1} csrf={props.csrf}>
+    <DemoLayout title={props.title} step={1} csrf={props.csrf} {...(props.notice ? { notice: props.notice } : {})}>
       <div class="demo-heading">
         <h1 class="public-title">{props.title}</h1>
         <p class="public-text">{props.message}</p>
@@ -528,7 +568,8 @@ document.addEventListener('submit', function (e) {
 `;
 
 /** Mounts /demo on the approval app. */
-export function mountDemo(app: Hono, sessions: DemoSessions): void {
+export function mountDemo(app: Hono, sessions: DemoSessions, options?: { notice?: string }): void {
+  const noticeProps = options?.notice ? { notice: options.notice } : {};
   const page = (c: Context, el: JSX.Element, status: 200 | 400 | 403 | 404 | 409 | 429 | 500 | 503 = 200) =>
     c.html(html`<!doctype html>${el}`, status);
 
@@ -556,6 +597,7 @@ export function mountDemo(app: Hono, sessions: DemoSessions): void {
         title="The demo is full"
         message={`${sessions.maxSessions} visitors are using the demo right now. Try again in a few minutes.`}
         csrf=""
+        {...noticeProps}
       />,
       503,
     );
@@ -570,6 +612,7 @@ export function mountDemo(app: Hono, sessions: DemoSessions): void {
         title="No such example"
         message="Pick one of the two examples on the first step."
         csrf={s.csrf}
+        {...noticeProps}
       />,
       404,
     );
@@ -585,7 +628,7 @@ export function mountDemo(app: Hono, sessions: DemoSessions): void {
   app.get('/demo', (c) => {
     const s = session(c);
     if (!s) return full(c);
-    return page(c, <DemoChoosePage examples={sessions.examples} csrf={s.csrf} />);
+    return page(c, <DemoChoosePage examples={sessions.examples} csrf={s.csrf} {...noticeProps} />);
   });
 
   app.get('/demo/:example/input', (c) => {
@@ -593,7 +636,7 @@ export function mountDemo(app: Hono, sessions: DemoSessions): void {
     if (!s) return full(c);
     const ex = example(c);
     if (!ex) return notFound(c, s);
-    return page(c, <DemoInputPage ex={ex} csrf={s.csrf} />);
+    return page(c, <DemoInputPage ex={ex} csrf={s.csrf} {...noticeProps} />);
   });
 
   app.get('/demo/:example/result', (c) => {
@@ -602,7 +645,7 @@ export function mountDemo(app: Hono, sessions: DemoSessions): void {
     const ex = example(c);
     if (!ex) return notFound(c, s);
     const g = sessions.state(s, ex.id).generated;
-    return page(c, <DemoResultPage ex={ex} csrf={s.csrf} {...(g ? { generated: g } : {})} />);
+    return page(c, <DemoResultPage ex={ex} csrf={s.csrf} {...(g ? { generated: g } : {})} {...noticeProps} />);
   });
 
   app.get('/demo/:example/guarded', (c) => {
@@ -611,7 +654,7 @@ export function mountDemo(app: Hono, sessions: DemoSessions): void {
     const ex = example(c);
     if (!ex) return notFound(c, s);
     const run = sessions.state(s, ex.id).run;
-    return page(c, <DemoGuardedPage ex={ex} csrf={s.csrf} {...(run ? { run } : {})} />);
+    return page(c, <DemoGuardedPage ex={ex} csrf={s.csrf} {...(run ? { run } : {})} {...noticeProps} />);
   });
 
   app.post('/demo/:example/generate', async (c) => {
@@ -624,7 +667,7 @@ export function mountDemo(app: Hono, sessions: DemoSessions): void {
       const g = sessions.state(s, ex.id).generated;
       return page(
         c,
-        <DemoResultPage ex={ex} csrf={s.csrf} error={r.message} {...(g ? { generated: g } : {})} />,
+        <DemoResultPage ex={ex} csrf={s.csrf} error={r.message} {...(g ? { generated: g } : {})} {...noticeProps} />,
         r.status,
       );
     }
@@ -639,7 +682,11 @@ export function mountDemo(app: Hono, sessions: DemoSessions): void {
     const r = await sessions.run(s, ex);
     if (!r.ok) {
       const run = sessions.state(s, ex.id).run;
-      return page(c, <DemoGuardedPage ex={ex} csrf={s.csrf} error={r.message} {...(run ? { run } : {})} />, r.status);
+      return page(
+        c,
+        <DemoGuardedPage ex={ex} csrf={s.csrf} error={r.message} {...(run ? { run } : {})} {...noticeProps} />,
+        r.status,
+      );
     }
     return c.redirect(`/demo/${ex.id}/guarded#timeline-title`, 303);
   });
@@ -648,7 +695,12 @@ export function mountDemo(app: Hono, sessions: DemoSessions): void {
     const s = existing(c);
     if (!s || !(await csrfOk(c, s))) return refused(c);
     const r = sessions.reset(s);
-    if (!r.ok) return page(c, <DemoMessagePage title="Not reset yet" message={r.message} csrf={s.csrf} />, r.status);
+    if (!r.ok)
+      return page(
+        c,
+        <DemoMessagePage title="Not reset yet" message={r.message} csrf={s.csrf} {...noticeProps} />,
+        r.status,
+      );
     return c.redirect('/demo', 303);
   });
 }

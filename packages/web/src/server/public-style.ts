@@ -31,6 +31,11 @@ export const PUBLIC_CSS = `
 :root { --public-scrim:${rgba(SCRIM)}; --public-on-scrim:${ON_SCRIM}; --public-on-scrim-soft:${ON_SCRIM_SOFT};
   --public-on-scrim-line:rgba(255, 255, 255, .28); }
 .public-body { margin:0; background:var(--color-canvas); color:var(--color-ink); }
+.public-demo-banner { background:var(--color-warn-bg); border-bottom:1px solid var(--color-warn); color:var(--color-ink);
+  font-size:var(--font-size-xs); font-weight:var(--weight-medium); line-height:1.45; text-align:center;
+  padding:.5rem 1.25rem; }
+.public-demo-banner p { margin:0 auto; max-width:80rem; }
+.public-stage { position:relative; }
 main.public { max-width:none; margin:0; padding:0; }
 main.public:focus { outline:none; }
 .public-photo { position:absolute; inset:0; margin:0; }

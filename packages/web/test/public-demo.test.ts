@@ -145,4 +145,19 @@ describe('public-demo mode', () => {
       expect(res.status, path).toBe(404);
     }
   });
+
+  it('shows the top QuietDayVentures demo disclaimer banner on / and /demo in public-demo mode only', async () => {
+    const expected = 'This is not an official QuietDayVentures product and is solely used for demo purposes.';
+    const pub = publicDemoApp();
+    for (const path of ['/', '/demo']) {
+      const html = await (await pub.request(`${BASE}${path}`)).text();
+      expect(html, path).toContain('class="public-demo-banner"');
+      expect(html, path).toContain(expected);
+      expect(html.indexOf('public-demo-banner'), path).toBeLessThan(html.indexOf('<header'));
+    }
+
+    const local = setup().app;
+    const localHtml = await (await local.request(`${BASE}/`)).text();
+    expect(localHtml).not.toContain('public-demo-banner');
+  });
 });

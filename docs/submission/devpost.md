@@ -42,7 +42,7 @@ on file drop), `auditor-review`, `cedar-policy-tests`, `audit-log-tests` and the
 (checks `tasks.md` and `status.md` whenever a spec's `requirements.md` changes). Three custom agents ran in the Kiro
 CLI — `interface-analyst`, `auditor` and `bridge-operator` — with their guarantees encoded in their prompts and
 tested. The runtime uses the MCP TypeScript SDK v2, Cedar via `@cedar-policy/cedar-wasm` for policies, Hono for the
-web server, `fast-check` for 79 property-based assertions and Vitest for 1336 tests across 121 test files. We
+web server, `fast-check` for 79 property-based assertions and Vitest for 1337 tests across 121 test files. We
 wrote 21 specs covering every component from the Bridge IR to the submission package itself.
 
 ## Challenges
@@ -59,13 +59,13 @@ encoding modes before it was trustworthy enough to ship.
 ## Accomplishments
 
 The first measured time-to-MCP was 14.3 seconds from dropping a description into `legacy/` to the first audited
-tool call, verified by `bridge stopwatch` from the audit log. The 1336 tests include 79 `fc.assert` calls across
+tool call, verified by `bridge stopwatch` from the audit log. The 1337 tests include 79 `fc.assert` calls across
 38 property-based test files, and those properties caught real issues that unit tests did not: a price of
 `Infinity` in the read-only property, a masking edge case with whitespace-only values, and a "bob approves bob"
 counterexample in 101 ms when the four-eyes rule was removed on purpose. The full audit chain is intact across
 both apps: every tool call produces an intent entry before the call and an outcome entry after it, the chain
 verifies with `bridge verify`, and the PII Guard means the agent only ever sees placeholders in its answers. The
-two apps, procurement and payroll, share the same 30130-line skeleton and each adds around 1200 lines of
+two apps, procurement and payroll, share the same 30212-line skeleton and each adds around 1200 lines of
 app-specific configuration and rules — about 4% of the template they run on.
 
 ## What we learned
@@ -115,7 +115,7 @@ Requires Node.js 22 or newer and pnpm 10.
 git clone https://github.com/felixjaehn/legacy_bridge.git
 cd legacy_bridge
 corepack enable && pnpm install
-pnpm check          # typecheck, lint, 1336 tests, submission guard, security scan
+pnpm check          # typecheck, lint, 1337 tests, submission guard, security scan
 pnpm bridge web --port 4747   # then open http://localhost:4747/demo
 ```
 

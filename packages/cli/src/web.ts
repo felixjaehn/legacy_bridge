@@ -75,6 +75,7 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
   const envAllowedHosts = process.env.BRIDGE_ALLOWED_HOSTS?.split(',')
     .map((h) => h.trim().toLowerCase())
     .filter(Boolean);
+  const demoNotice = process.env.BRIDGE_DEMO_NOTICE?.trim() || undefined;
   const app = createApprovalApp({
     env,
     devLogin,
@@ -82,6 +83,7 @@ export async function startWeb(args: string[], io: Io): Promise<{ port: number; 
     ...(!publicDemo && consoleRoot ? { console: { root: resolve(consoleRoot), hosts } } : {}),
     ...(demo ? { demo } : {}),
     ...(publicDemo ? { publicDemo: true } : {}),
+    ...(demoNotice ? { demoNotice } : {}),
     ...(envAllowedHosts && envAllowedHosts.length ? { allowedHosts: envAllowedHosts } : {}),
   });
   const hostname = publicDemo ? '0.0.0.0' : '127.0.0.1';

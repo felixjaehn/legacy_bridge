@@ -10,3 +10,5 @@ services:
         value: '1'
       - key: BRIDGE_HOME
         value: /app/.bridge
+      - key: BRIDGE_DEMO_NOTICE
+        value: 'This is not an official QuietDayVentures product and is solely used for demo purposes.'

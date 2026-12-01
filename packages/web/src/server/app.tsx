@@ -73,7 +73,12 @@ export interface ApprovalAppOptions {
    * - Unhandled errors return a generic 500 without stack traces.
    */
   publicDemo?: boolean;
+  /** Optional top disclaimer banner shown on / and /demo/* (defaults to the public-demo notice when publicDemo is true). */
+  demoNotice?: string;
 }
+
+export const DEFAULT_PUBLIC_DEMO_NOTICE =
+  'This is not an official QuietDayVentures product and is solely used for demo purposes.';
 
 export const DEFAULT_REVEAL_RATE_LIMIT: RateLimitOptions = { burst: 10, perMinute: 6 };
 
@@ -110,6 +115,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
 
   const book = AuditLog.open(o.env.paths.book, { readOnly: true });
   const demo = o.demo ? (o.demo instanceof DemoSessions ? o.demo : new DemoSessions(o.demo)) : undefined;
+  const demoNotice = o.demoNotice ?? (o.publicDemo ? DEFAULT_PUBLIC_DEMO_NOTICE : undefined);
   /** Renders a page inside the shell context (request path for the current sidebar item, mounted areas, badge). */
   const page = (c: Context, el: JSX.Element, status: PageStatus = 200) => {
     const info: ShellInfo = {
@@ -213,7 +219,15 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   app.get('/', (c) =>
     !o.publicDemo && signedIn(c)
       ? c.redirect(o.console ? '/projects' : '/approvals', 303)
-      : page(c, <LandingPage console={!!o.console} demo={!!demo} publicDemo={!!o.publicDemo} />),
+      : page(
+          c,
+          <LandingPage
+            console={!!o.console}
+            demo={!!demo}
+            publicDemo={!!o.publicDemo}
+            {...(demoNotice ? { notice: demoNotice } : {})}
+          />,
+        ),
   );
 
   // Public, read-only design system showcase. Rendered without the shell context on purpose: it reads no session,
@@ -257,7 +271,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
 
   const toLogin = (c: Context) => c.redirect(`/login?next=${encodeURIComponent(c.req.path)}`, 303);
 
-  if (demo) mountDemo(app, demo);
+  if (demo) mountDemo(app, demo, demoNotice ? { notice: demoNotice } : undefined);
   if (o.assistant) mountAssistant(app, o.assistant, { signedIn, csrfOk, page, toLogin, bookDir: o.env.paths.book });
   if (o.console && hostRegistry) mountConsole(app, o.console, { signedIn, csrfOk, page, toLogin, hosts: hostRegistry });
 
