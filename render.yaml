@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: legacy-bridge-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: BRIDGE_PUBLIC_DEMO
+        value: '1'
+      - key: BRIDGE_HOME
+        value: /app/.bridge
