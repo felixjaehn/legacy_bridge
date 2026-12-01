@@ -98,6 +98,7 @@ function DemoLayout(props: {
   csrf: string;
   persona?: string;
   notice?: string;
+  publicDemo?: boolean;
   children?: Child;
 }) {
   return (
@@ -145,6 +146,20 @@ function DemoLayout(props: {
             <p>
               Every name, IBAN, price and number in the demo is invented. Works with SAP systems; not affiliated with
               SAP SE.
+              {props.publicDemo ? (
+                <>
+                  {' '}
+                  <a href="https://quietdayventures.com/" rel="noopener noreferrer">
+                    Imprint
+                  </a>
+                  {' · '}
+                  <a href="https://quietdayventures.com/privacy/" rel="noopener noreferrer">
+                    Privacy
+                  </a>
+                </>
+              ) : (
+                ''
+              )}
             </p>
           </div>
         </footer>
@@ -177,13 +192,19 @@ function ErrorNote(props: { message?: string }) {
   );
 }
 
-export function DemoChoosePage(props: { examples: DemoExample[]; csrf: string; notice?: string }) {
+export function DemoChoosePage(props: {
+  examples: DemoExample[];
+  csrf: string;
+  notice?: string;
+  publicDemo?: boolean;
+}) {
   return (
     <DemoLayout
       title="Choose an example"
       step={1}
       csrf={props.csrf}
       {...(props.notice ? { notice: props.notice } : {})}
+      {...(props.publicDemo ? { publicDemo: true } : {})}
     >
       <Heading
         step={1}
@@ -210,7 +231,7 @@ export function DemoChoosePage(props: { examples: DemoExample[]; csrf: string; n
   );
 }
 
-export function DemoInputPage(props: { ex: DemoExample; csrf: string; notice?: string }) {
+export function DemoInputPage(props: { ex: DemoExample; csrf: string; notice?: string; publicDemo?: boolean }) {
   const { ex } = props;
   return (
     <DemoLayout
@@ -220,6 +241,7 @@ export function DemoInputPage(props: { ex: DemoExample; csrf: string; notice?: s
       csrf={props.csrf}
       persona={ex.requester.name}
       {...(props.notice ? { notice: props.notice } : {})}
+      {...(props.publicDemo ? { publicDemo: true } : {})}
     >
       <Heading
         step={2}
@@ -365,6 +387,7 @@ export function DemoResultPage(props: {
   generated?: DemoGenerated;
   error?: string;
   notice?: string;
+  publicDemo?: boolean;
 }) {
   const { ex } = props;
   return (
@@ -375,6 +398,7 @@ export function DemoResultPage(props: {
       csrf={props.csrf}
       persona={ex.requester.name}
       {...(props.notice ? { notice: props.notice } : {})}
+      {...(props.publicDemo ? { publicDemo: true } : {})}
     >
       <Heading
         step={3}
@@ -514,6 +538,7 @@ export function DemoGuardedPage(props: {
   run?: DemoRun;
   error?: string;
   notice?: string;
+  publicDemo?: boolean;
 }) {
   const { ex } = props;
   return (
@@ -524,6 +549,7 @@ export function DemoGuardedPage(props: {
       csrf={props.csrf}
       persona={ex.requester.name}
       {...(props.notice ? { notice: props.notice } : {})}
+      {...(props.publicDemo ? { publicDemo: true } : {})}
     >
       <Heading
         step={4}
@@ -543,9 +569,21 @@ export function DemoGuardedPage(props: {
   );
 }
 
-export function DemoMessagePage(props: { title: string; message: string; csrf: string; notice?: string }) {
+export function DemoMessagePage(props: {
+  title: string;
+  message: string;
+  csrf: string;
+  notice?: string;
+  publicDemo?: boolean;
+}) {
   return (
-    <DemoLayout title={props.title} step={1} csrf={props.csrf} {...(props.notice ? { notice: props.notice } : {})}>
+    <DemoLayout
+      title={props.title}
+      step={1}
+      csrf={props.csrf}
+      {...(props.notice ? { notice: props.notice } : {})}
+      {...(props.publicDemo ? { publicDemo: true } : {})}
+    >
       <div class="demo-heading">
         <h1 class="public-title">{props.title}</h1>
         <p class="public-text">{props.message}</p>
@@ -568,8 +606,15 @@ document.addEventListener('submit', function (e) {
 `;
 
 /** Mounts /demo on the approval app. */
-export function mountDemo(app: Hono, sessions: DemoSessions, options?: { notice?: string }): void {
-  const noticeProps = options?.notice ? { notice: options.notice } : {};
+export function mountDemo(
+  app: Hono,
+  sessions: DemoSessions,
+  options?: { notice?: string; publicDemo?: boolean },
+): void {
+  const noticeProps = {
+    ...(options?.notice ? { notice: options.notice } : {}),
+    ...(options?.publicDemo ? { publicDemo: true } : {}),
+  };
   const page = (c: Context, el: JSX.Element, status: 200 | 400 | 403 | 404 | 409 | 429 | 500 | 503 = 200) =>
     c.html(html`<!doctype html>${el}`, status);
 

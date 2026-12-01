@@ -112,7 +112,7 @@ describe('public-demo mode', () => {
     const root = parseHtml(html);
     const hrefs = all(root, (e) => e.tag === 'a' && typeof e.attrs.href === 'string')
       .map((e) => e.attrs.href!)
-      .filter((h) => !h.startsWith('#'));
+      .filter((h) => !h.startsWith('#') && !h.startsWith('https://'));
     expect(hrefs).not.toContain('/login');
     expect(hrefs).not.toContain('/design-system');
     expect(hrefs).toContain('/demo');
@@ -146,7 +146,7 @@ describe('public-demo mode', () => {
     }
   });
 
-  it('shows the top QuietDayVentures demo disclaimer banner on / and /demo in public-demo mode only', async () => {
+  it('shows the top QuietDayVentures demo disclaimer banner and legal footer links on / and /demo in public-demo mode only', async () => {
     const expected = 'This is not an official QuietDayVentures product and is solely used for demo purposes.';
     const pub = publicDemoApp();
     for (const path of ['/', '/demo']) {
@@ -154,10 +154,13 @@ describe('public-demo mode', () => {
       expect(html, path).toContain('class="public-demo-banner"');
       expect(html, path).toContain(expected);
       expect(html.indexOf('public-demo-banner'), path).toBeLessThan(html.indexOf('<header'));
+      expect(html, path).toContain('href="https://quietdayventures.com/"');
+      expect(html, path).toContain('href="https://quietdayventures.com/privacy/"');
     }
 
     const local = setup().app;
     const localHtml = await (await local.request(`${BASE}/`)).text();
     expect(localHtml).not.toContain('public-demo-banner');
+    expect(localHtml).not.toContain('https://quietdayventures.com/');
   });
 });

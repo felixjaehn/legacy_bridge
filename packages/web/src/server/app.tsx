@@ -271,7 +271,11 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
 
   const toLogin = (c: Context) => c.redirect(`/login?next=${encodeURIComponent(c.req.path)}`, 303);
 
-  if (demo) mountDemo(app, demo, demoNotice ? { notice: demoNotice } : undefined);
+  if (demo)
+    mountDemo(app, demo, {
+      ...(demoNotice ? { notice: demoNotice } : {}),
+      ...(o.publicDemo ? { publicDemo: true } : {}),
+    });
   if (o.assistant) mountAssistant(app, o.assistant, { signedIn, csrfOk, page, toLogin, bookDir: o.env.paths.book });
   if (o.console && hostRegistry) mountConsole(app, o.console, { signedIn, csrfOk, page, toLogin, hosts: hostRegistry });
 

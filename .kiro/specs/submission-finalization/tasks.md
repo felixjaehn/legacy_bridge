@@ -68,7 +68,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blo
 
 - **Req:** B-REQ-03
 - **What:** Re-run the counting commands and update the numbers table in `docs/write-up.md`.
-- [x] Run `pnpm app:size` and capture output (`30212` template lines across 145 files / 14 packages).
+- [x] Run `pnpm app:size` and capture output (`30270` template lines across 145 files / 14 packages).
 - [x] Run `pnpm test` and capture exact pass/skip/fail counts (`121` test files, `1337` passed, `4` skipped).
 - [x] Run `grep -rl fast-check` and `grep -o "fc\.assert"` counts (`38` files, `79` calls).
 - [x] Run `git log --oneline backup/history-before-initial-commit` for commit count and date range (78 commits, 2026-11-06 to 2026-11-11).

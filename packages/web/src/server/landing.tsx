@@ -255,7 +255,16 @@ export function LandingPage(props: { console: boolean; demo?: boolean; publicDem
               Open source under Apache-2.0. Works with SAP systems; not affiliated with SAP SE. Every name and number
               shown is invented demo data.
               {props.publicDemo ? (
-                ''
+                <>
+                  {' '}
+                  <a href="https://quietdayventures.com/" rel="noopener noreferrer">
+                    Imprint
+                  </a>
+                  {' · '}
+                  <a href="https://quietdayventures.com/privacy/" rel="noopener noreferrer">
+                    Privacy
+                  </a>
+                </>
               ) : (
                 <>
                   {' '}

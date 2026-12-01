@@ -15,7 +15,7 @@ Counted on 2026-12-01 in this repository.
 
 | What                          | Number                                                                                       | How it was counted                                                     |
 | ----------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Template packages             | 14 packages, 30212 lines in 145 files                                                        | `pnpm app:size` (`packages/*/src`, `packages/*/policies`, no tests)    |
+| Template packages             | 14 packages, 30270 lines in 145 files                                                        | `pnpm app:size` (`packages/*/src`, `packages/*/policies`, no tests)    |
 | Procurement app, hand-written | 1221 lines: `app.json` 423, policies 87, `src/rules.ts` 459, helpers and demo wiring 252     | `pnpm app:size`                                                        |
 | Payroll app, hand-written     | 1167 lines: `app.json` 232, policies 66, `src/rules.ts` 504, helpers and demo wiring 365     | `pnpm app:size`                                                        |
 | Tests                         | 121 test files, 1337 tests passed, 4 skipped                                                 | `pnpm test`                                                            |
@@ -286,7 +286,7 @@ No third-party Kiro powers were installed during development. The only external 
 
 ## Try it
 
-**Live demo:** <https://legacy-bridge-demo.onrender.com/demo> (public demo mode on Render Free tier, no install required).
+**Live demo:** <https://legacy-bridge.quietdayventures.com/demo> (public demo mode on Render Free tier, no install required).
 
 ```bash
 pnpm install
