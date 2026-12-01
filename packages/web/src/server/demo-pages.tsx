@@ -349,7 +349,7 @@ function GeneratedView(props: { g: DemoGenerated }) {
                   <code>{t.tool}</code>
                 </dt>
                 <dd>
-                  {t.personalFields.map((f) => f.replace(/^(input|output)\./, '')).join(', ')}
+                  {[...new Set(t.personalFields.map((f) => f.replace(/^(input|output)\./, '')))].join(', ')}
                   {t.unconfirmedFields.length ? (
                     <span class="demo-cell-sub">
                       {t.unconfirmedFields.length} inferred, waiting for a person to confirm
@@ -467,22 +467,92 @@ function TimelineStep(props: { s: DemoStep; n: number }) {
   );
 }
 
-function RunView(props: { run: DemoRun }) {
-  const { run } = props;
+function RunView(props: { run: DemoRun; ex: DemoExample }) {
+  const { run, ex } = props;
   const caseRows = run.audit.filter((r) => r.correlationId === run.caseId);
+  const writeStep = run.steps.find((s) => s.kind === 'write');
   return (
-    <>
+    <div class="demo-run-wrap" data-demo-run="1">
       <section class="demo-section" aria-labelledby="timeline-title">
-        <h2 class="demo-h2" id="timeline-title">
-          What happened
-        </h2>
-        <ol class="demo-timeline">
+        <div class="demo-timeline-head">
+          <h2 class="demo-h2" id="timeline-title">
+            What happened
+          </h2>
+          <div class="demo-play-controls" data-demo-controls hidden>
+            <span class="demo-play-status" data-demo-status aria-live="polite">
+              Step 1 of {run.steps.length}
+            </span>
+            <button type="button" class="ui-button ui-button-outline ui-button-sm" data-demo-replay>
+              Replay
+            </button>
+            <button type="button" class="ui-button ui-button-ghost ui-button-sm" data-demo-showall>
+              Show all
+            </button>
+          </div>
+        </div>
+        <ol class="demo-timeline" data-demo-timeline>
           {run.steps.map((s, i) => (
             <TimelineStep s={s} n={i + 1} />
           ))}
         </ol>
+        <div class="demo-gate-box" data-demo-gate hidden>
+          <div class="demo-gate-head">
+            <div>
+              <h3 class="demo-gate-title">Waiting for a human decision</h3>
+              <p class="demo-gate-lead">
+                {ex.requester.name} proposed a write and was blocked from self-approving. Open the approval dashboard to
+                approve or disallow it with your own comment.
+              </p>
+            </div>
+            <button type="button" class="ui-button ui-button-primary" data-demo-open-dash>
+              Open Demo Dashboard
+            </button>
+          </div>
+          <div class="demo-dashboard" data-demo-dash hidden>
+            <dl class="demo-dash-facts">
+              <div>
+                <dt>Example</dt>
+                <dd>{ex.title}</dd>
+              </div>
+              <div>
+                <dt>Requested by</dt>
+                <dd>{ex.requester.name} (cannot approve own request)</dd>
+              </div>
+              <div>
+                <dt>Pending write</dt>
+                <dd>{writeStep ? writeStep.title : ex.script.write.tool}</dd>
+              </div>
+              <div>
+                <dt>Summary</dt>
+                <dd>{writeStep ? writeStep.explain : ex.script.write.says}</dd>
+              </div>
+            </dl>
+            <div class="demo-dash-field">
+              <label for="demo-decision-reason">Decision comment (recorded in the audit log)</label>
+              <input
+                id="demo-decision-reason"
+                type="text"
+                maxlength={200}
+                placeholder="e.g. Verified dry run and approved for booking"
+                data-demo-reason
+              />
+            </div>
+            <div class="demo-dash-actions">
+              <button type="button" class="ui-button ui-button-approve" data-demo-decide="approve">
+                Approve as {ex.approver.name}
+              </button>
+              <button type="button" class="ui-button ui-button-reject" data-demo-decide="reject">
+                Disallow as {ex.approver.name}
+              </button>
+              <button type="button" class="ui-button ui-button-outline" data-demo-decide="self">
+                Try approving as {ex.requester.name}
+              </button>
+            </div>
+            <p class="demo-dash-feedback" data-demo-feedback hidden role="status" aria-live="polite" />
+          </div>
+        </div>
       </section>
-      <section class="demo-section" aria-labelledby="audit-title">
+      <section class="demo-section" aria-labelledby="audit-title" data-demo-audit>
         <h2 class="demo-h2" id="audit-title">
           Audit log entries of the approved write
         </h2>
@@ -528,7 +598,7 @@ function RunView(props: { run: DemoRun }) {
           {run.audit.length} entries in this run's audit log in total, including the reads before the write.
         </p>
       </section>
-    </>
+    </div>
   );
 }
 
@@ -563,7 +633,7 @@ export function DemoGuardedPage(props: {
           {props.run ? 'Run again' : 'Run the guarded call'}
         </Button>
       </form>
-      {props.run ? <RunView run={props.run} /> : ''}
+      {props.run ? <RunView run={props.run} ex={ex} /> : ''}
       <Pager back={{ href: `/demo/${ex.id}/result`, label: 'Back' }} />
     </DemoLayout>
   );
@@ -594,7 +664,7 @@ export function DemoMessagePage(props: {
 }
 
 export const DEMO_JS = `
-// Demo mode: while Generate, Run or Reset is on its way, the button says so and cannot be pressed twice.
+// Demo mode: disable submit buttons while an action runs, and animate step 4 with an interactive approval dashboard.
 document.addEventListener('submit', function (e) {
   var form = e.target;
   if (!(form instanceof HTMLFormElement)) return;
@@ -603,6 +673,169 @@ document.addEventListener('submit', function (e) {
   form.setAttribute('aria-busy', 'true');
   setTimeout(function () { button.disabled = true; button.textContent = button.getAttribute('data-busy'); }, 0);
 });
+
+(function () {
+  var wrap = document.querySelector('[data-demo-run]');
+  if (!wrap) return;
+  var timeline = wrap.querySelector('[data-demo-timeline]');
+  var steps = timeline ? Array.prototype.slice.call(timeline.querySelectorAll('.demo-event')) : [];
+  var audit = wrap.querySelector('[data-demo-audit]');
+  var controls = wrap.querySelector('[data-demo-controls]');
+  var statusEl = wrap.querySelector('[data-demo-status]');
+  var replayBtn = wrap.querySelector('[data-demo-replay]');
+  var showAllBtn = wrap.querySelector('[data-demo-showall]');
+  var gate = wrap.querySelector('[data-demo-gate]');
+  var openDashBtn = wrap.querySelector('[data-demo-open-dash]');
+  var dash = wrap.querySelector('[data-demo-dash]');
+  var reasonInput = wrap.querySelector('[data-demo-reason]');
+  var feedback = wrap.querySelector('[data-demo-feedback]');
+  if (!steps.length || !gate || !dash) return;
+
+  var approveIdx = steps.findIndex(function (s) { return s.getAttribute('data-kind') === 'approve'; });
+  if (approveIdx < 1) approveIdx = Math.min(4, steps.length);
+  var timers = [];
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var stepDelay = reduced ? 0 : 620;
+
+  function clearTimers() {
+    while (timers.length) clearTimeout(timers.pop());
+  }
+
+  function removeComment() {
+    var old = timeline.querySelector('[data-demo-comment-note]');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+  }
+
+  function setStatus(n) {
+    if (statusEl) statusEl.textContent = 'Step ' + n + ' of ' + steps.length;
+  }
+
+  function markActive(idx) {
+    steps.forEach(function (el, i) {
+      el.classList.toggle('demo-event-active', i === idx);
+    });
+  }
+
+  function revealRange(fromIdx, toIdx, onDone) {
+    clearTimers();
+    for (var i = fromIdx; i < toIdx; i++) {
+      (function (idx, offset) {
+        var t = setTimeout(function () {
+          steps[idx].classList.remove('demo-event-hidden');
+          steps[idx].classList.add('demo-event-shown');
+          markActive(idx);
+          setStatus(idx + 1);
+          if (idx === toIdx - 1 && onDone) onDone();
+        }, offset * stepDelay);
+        timers.push(t);
+      })(i, i - fromIdx);
+    }
+    if (fromIdx >= toIdx && onDone) onDone();
+  }
+
+  function startPlayback() {
+    clearTimers();
+    removeComment();
+    wrap.classList.add('demo-run-animated');
+    if (controls) controls.hidden = false;
+    steps.forEach(function (el) {
+      el.classList.add('demo-event-hidden');
+      el.classList.remove('demo-event-shown', 'demo-event-active');
+    });
+    if (audit) audit.classList.add('demo-audit-hidden');
+    gate.hidden = true;
+    dash.hidden = true;
+    if (openDashBtn) openDashBtn.hidden = false;
+    if (feedback) { feedback.hidden = true; feedback.textContent = ''; feedback.removeAttribute('data-tone'); }
+    revealRange(0, approveIdx, function () {
+      gate.hidden = false;
+      if (statusEl) statusEl.textContent = 'Step ' + approveIdx + ' of ' + steps.length + ' · awaiting decision';
+    });
+  }
+
+  function showAll() {
+    clearTimers();
+    steps.forEach(function (el) {
+      el.classList.remove('demo-event-hidden');
+      el.classList.add('demo-event-shown');
+    });
+    markActive(steps.length - 1);
+    setStatus(steps.length);
+    gate.hidden = false;
+    if (audit) audit.classList.remove('demo-audit-hidden');
+  }
+
+  if (openDashBtn) {
+    openDashBtn.addEventListener('click', function () {
+      dash.hidden = false;
+      openDashBtn.hidden = true;
+      if (reasonInput) reasonInput.focus();
+    });
+  }
+
+  if (replayBtn) replayBtn.addEventListener('click', startPlayback);
+  if (showAllBtn) showAllBtn.addEventListener('click', showAll);
+
+  wrap.querySelectorAll('[data-demo-decide]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var action = btn.getAttribute('data-demo-decide');
+      var comment = reasonInput ? reasonInput.value.trim() : '';
+      if (action === 'self') {
+        feedback.hidden = false;
+        feedback.setAttribute('data-tone', 'warn');
+        feedback.textContent =
+          'Refused by Gatekeeper: the requester cannot approve their own write (Cedar four-eyes policy). Choose Approve or Disallow as the second person.';
+        return;
+      }
+      if (action === 'reject') {
+        if (!comment) {
+          feedback.hidden = false;
+          feedback.setAttribute('data-tone', 'warn');
+          feedback.textContent = 'Enter a comment above before disallowing — the audit log always records why a write was rejected.';
+          if (reasonInput) reasonInput.focus();
+          return;
+        }
+        clearTimers();
+        removeComment();
+        for (var j = approveIdx; j < steps.length; j++) {
+          steps[j].classList.add('demo-event-hidden');
+          steps[j].classList.remove('demo-event-shown', 'demo-event-active');
+        }
+        if (audit) audit.classList.add('demo-audit-hidden');
+        feedback.hidden = false;
+        feedback.setAttribute('data-tone', 'bad');
+        feedback.textContent =
+          'Disallowed · Comment recorded: "' + comment + '". The write was blocked — nothing changed in the legacy system. Click Approve to test the commit path.';
+        if (statusEl) statusEl.textContent = 'Disallowed · write blocked';
+        return;
+      }
+      if (action === 'approve') {
+        var noteText = comment || 'Approved after reviewing dry run and parameters.';
+        feedback.hidden = false;
+        feedback.setAttribute('data-tone', 'ok');
+        feedback.textContent = 'Approved · Comment recorded: "' + noteText + '". Running commit and verifying audit chain…';
+        removeComment();
+        var approveStep = steps[approveIdx];
+        if (approveStep) {
+          var body = approveStep.querySelector('.demo-event-body');
+          if (body) {
+            var p = document.createElement('p');
+            p.className = 'demo-dash-comment';
+            p.setAttribute('data-demo-comment-note', '1');
+            p.textContent = 'Approver comment: "' + noteText + '"';
+            body.appendChild(p);
+          }
+        }
+        revealRange(approveIdx, steps.length, function () {
+          if (audit) audit.classList.remove('demo-audit-hidden');
+          feedback.textContent = 'Approved & committed · Comment recorded: "' + noteText + '". Audit chain verified intact below.';
+        });
+      }
+    });
+  });
+
+  startPlayback();
+})();
 `;
 
 /** Mounts /demo on the approval app. */
