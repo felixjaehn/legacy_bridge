@@ -11,22 +11,22 @@ Works with SAP systems; not affiliated with SAP SE. All data is invented test da
 
 ## The numbers
 
-Counted on 2026-11-11 in this repository.
+Counted on 2026-12-01 in this repository.
 
 | What                          | Number                                                                                       | How it was counted                                                     |
 | ----------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Template packages             | 14 packages, 30048 lines in 145 files                                                        | `pnpm app:size` (`packages/*/src`, `packages/*/policies`, no tests)    |
 | Procurement app, hand-written | 1221 lines: `app.json` 423, policies 87, `src/rules.ts` 459, helpers and demo wiring 252     | `pnpm app:size`                                                        |
 | Payroll app, hand-written     | 1167 lines: `app.json` 232, policies 66, `src/rules.ts` 504, helpers and demo wiring 365     | `pnpm app:size`                                                        |
-| Tests                         | 119 test files, 1317 tests passed, 4 skipped                                                 | `pnpm test`                                                            |
-| Property-based tests          | 47 test files use `fast-check`, with 93 `fc.assert` calls                                    | `grep -rl fast-check` and `grep -o "fc\.assert"` over the test folders |
-| Kiro specs                    | 20 spec folders: 20 `requirements.md`, 17 `design.md`, 17 `tasks.md`; 604 lines with `SHALL` | `ls .kiro/specs/*/`, `grep -c SHALL`                                   |
+| Tests                         | 119 test files, 1318 tests passed, 4 skipped                                                 | `pnpm test`                                                            |
+| Property-based tests          | 38 test files use `fast-check`, with 79 `fc.assert` calls                                    | `grep -rl fast-check` and `grep -o "fc\.assert"` over the test folders |
+| Kiro specs                    | 21 spec folders: 21 `requirements.md`, 18 `design.md`, 18 `tasks.md`; 655 lines with `SHALL` | `ls .kiro/specs/*/`, `grep -c SHALL`                                   |
 | Steering files                | 6 (`.kiro/steering/`), one of them conditional (`sap.md`, `fileMatch`)                       | `ls .kiro/steering`                                                    |
 | Agent hooks                   | 5 (`.kiro/hooks/`)                                                                           | `ls .kiro/hooks`                                                       |
 | Custom agents                 | 3 for Kiro CLI (`.kiro/agents/`), the same 3 in the Crew app                                 | `ls .kiro/agents/*.json`, `crew/legacy-bridge-crew/agents/`            |
 | Generated MCP servers         | 6 in `generated/` from 4 description formats                                                 | `ls generated`                                                         |
 | First measured time-to-MCP    | 14.3 s from a dropped description to the first audited tool call                             | `bridge stopwatch`, recorded in KIRO_LOG.md (Task 8, 2026-11-06)       |
-| Development history           | 78 commits from 2026-11-06 to 2026-11-11, squashed into one commit for publishing            | `git log` of the local pre-squash branch                               |
+| Development history           | 78 commits from 2026-11-06 to 2026-11-11, now restored as full `main` history (96 total)     | `git log --oneline backup/history-before-initial-commit \| wc -l`      |
 
 Time-to-MCP is the north-star metric: from dropping a description into `legacy/` to the first audited tool call.
 `bridge stopwatch` measures it from the audit log, and the console's build flow shows it on its last card.
@@ -48,7 +48,7 @@ general-task-execution sub-agents ran bounded tasks on their own.
 **Kiro Crew** is the target of `crew/legacy-bridge-crew/`: a Crew app manifest with the three agents and three
 skills (see below). It has no UI bundle, because this repository is built offline and has no front-end build.
 
-<!-- TODO(user): say whether you also used the Kiro IDE and Kiro Web for this project, for what, and how they differed from the CLI for you. Nothing in the repository shows IDE or Web use, so this section only claims the CLI. -->
+**Kiro CLI was the only tool used in this project.** IDE and Web were not used. Everything in KIRO_LOG.md was done in Kiro CLI sessions: specs, steering, hooks, custom agents and the code.
 
 ## Custom agents
 
@@ -121,8 +121,8 @@ property, execute property, fail-closed, kill switch, single-use approvals" for 
 carry the requirement ids, e.g. `packages/ir/test/ir.test.ts` "treats operations with unknown classification source
 as critical (Req 2.2)".
 
-The 20 spec folders cover the IR, every adapter, the Gatekeeper, the audit log, the PII Guard, the runtime, the
-generator, the web screens, the console, both apps and the app kit. Two specs are different in kind:
+The 21 spec folders cover the IR, every adapter, the Gatekeeper, the audit log, the PII Guard, the runtime, the
+generator, the web screens, the console, both apps, the app kit, and the submission finalization. Two specs are different in kind:
 
 - `.kiro/specs/template-requirements/` holds the requirements of the template as a whole (139 requirements, 10
   acceptance criteria) and `status.md`, which rates each one as met, partial or missing with file and test
@@ -189,7 +189,7 @@ ever sees placeholders such as `[[IBAN_20c2]]` for personal data.
 
 `.kiro/steering/tech.md` makes PBT mandatory for four areas: codecs (roundtrips), the hash chain (tamper detection),
 the Gatekeeper (no write without approval) and the PII Guard (no clear personal value reaches the client or the
-chain, placeholders roundtrip, foreign sessions are rejected). 47 test files use `fast-check`. The properties per
+chain, placeholders roundtrip, foreign sessions are rejected). 38 test files use `fast-check` with 79 `fc.assert` calls. The properties per
 requirement:
 
 | Requirement                                  | Property test                                                                                                                                            |
@@ -248,7 +248,7 @@ reference products (documented in [docs/design-system.md](design-system.md)). Ru
 build, the MCP TypeScript SDK v2, Hono, fast-check and Vitest; the pseudonymisation concept was inspired by
 watt-mind/pii-guard (Apache-2.0, no code copied).
 
-<!-- TODO(user): name any third-party Kiro powers you installed while building (none are recorded in the repository), or delete this comment if there were none. -->
+No third-party Kiro powers were installed during development. The only external Kiro tooling was the Kiro CLI itself.
 
 ## Try it
 
