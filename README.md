@@ -1,6 +1,21 @@
 # Legacy Bridge
 
+> **Live demo:** _[deployment pending — URL to be added after hosting on quiet-day-ventures domain]_
+> **Category:** Kiroween 2026 · Skeleton Crew | **Repo:** <https://github.com/felixjaehn/legacy_bridge>
+
 **Any legacy interface. One command. Every call on the record.**
+
+## Quickstart (Node 22 required)
+
+```bash
+git clone https://github.com/felixjaehn/legacy_bridge.git && cd legacy_bridge
+pnpm install          # requires Node ≥ 22 — check: node -v
+pnpm bridge web       # open http://localhost:4747/demo
+```
+
+Two example apps: [`apps/procurement`](apps/procurement) (purchasing over SAP OData + RFC/BAPI) and [`apps/payroll`](apps/payroll) (payroll changes over COBOL + SOAP).
+
+---
 
 Legacy Bridge is a template for building AI apps on top of legacy systems. It turns an interface description (SAP
 OData `$metadata`, SOAP WSDL, RFC/BAPI signatures or a COBOL copybook) into a typed MCP server that any MCP client
@@ -114,7 +129,7 @@ table and the script disagree.
 | `apps/payroll`     |        232 |       66 |            504 | 365 (checks 238, demo 127)            |           **1167** |                77 | 1157 (payroll) + 265 (payee-check)    |
 | `apps/procurement` |        423 |       87 |            459 | 252 (checks 55, demo 116, pricing 81) |           **1221** |                77 | 2038 (inforecord) + 1790 (purchasing) |
 
-Template packages (`packages/*/src` and `packages/*/policies`, without tests): **30133** lines in 145 files across 14 packages.
+Template packages (`packages/*/src` and `packages/*/policies`, without tests): **30130** lines in 145 files across 14 packages.
 
 <!-- app-size:end -->
 

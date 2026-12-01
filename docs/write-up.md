@@ -15,18 +15,18 @@ Counted on 2026-12-01 in this repository.
 
 | What                          | Number                                                                                       | How it was counted                                                     |
 | ----------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Template packages             | 14 packages, 30048 lines in 145 files                                                        | `pnpm app:size` (`packages/*/src`, `packages/*/policies`, no tests)    |
+| Template packages             | 14 packages, 30130 lines in 145 files                                                        | `pnpm app:size` (`packages/*/src`, `packages/*/policies`, no tests)    |
 | Procurement app, hand-written | 1221 lines: `app.json` 423, policies 87, `src/rules.ts` 459, helpers and demo wiring 252     | `pnpm app:size`                                                        |
 | Payroll app, hand-written     | 1167 lines: `app.json` 232, policies 66, `src/rules.ts` 504, helpers and demo wiring 365     | `pnpm app:size`                                                        |
-| Tests                         | 119 test files, 1318 tests passed, 4 skipped                                                 | `pnpm test`                                                            |
+| Tests                         | 121 test files, 1336 tests passed, 4 skipped                                                 | `pnpm test`                                                            |
 | Property-based tests          | 38 test files use `fast-check`, with 79 `fc.assert` calls                                    | `grep -rl fast-check` and `grep -o "fc\.assert"` over the test folders |
 | Kiro specs                    | 21 spec folders: 21 `requirements.md`, 18 `design.md`, 18 `tasks.md`; 655 lines with `SHALL` | `ls .kiro/specs/*/`, `grep -c SHALL`                                   |
 | Steering files                | 6 (`.kiro/steering/`), one of them conditional (`sap.md`, `fileMatch`)                       | `ls .kiro/steering`                                                    |
-| Agent hooks                   | 5 (`.kiro/hooks/`)                                                                           | `ls .kiro/hooks`                                                       |
+| Agent hooks                   | 6 (`.kiro/hooks/`): 5 `command` hooks, 1 `prompt` hook (`spec-consistency`)                  | `ls .kiro/hooks`                                                       |
 | Custom agents                 | 3 for Kiro CLI (`.kiro/agents/`), the same 3 in the Crew app                                 | `ls .kiro/agents/*.json`, `crew/legacy-bridge-crew/agents/`            |
 | Generated MCP servers         | 6 in `generated/` from 4 description formats                                                 | `ls generated`                                                         |
 | First measured time-to-MCP    | 14.3 s from a dropped description to the first audited tool call                             | `bridge stopwatch`, recorded in KIRO_LOG.md (Task 8, 2026-11-06)       |
-| Development history           | 78 commits from 2026-11-06 to 2026-11-11, now restored as full `main` history (96 total)     | `git log --oneline backup/history-before-initial-commit \| wc -l`      |
+| Development history           | 78 commits from 2026-11-06 to 2026-11-11, restored as full `main` history                    | `git log --oneline backup/history-before-initial-commit \| wc -l`      |
 
 Time-to-MCP is the north-star metric: from dropping a description into `legacy/` to the first audited tool call.
 `bridge stopwatch` measures it from the audit log, and the console's build flow shows it on its last card.
@@ -93,15 +93,16 @@ gitignored and not part of the submission; the fixes and their tests are in the 
 
 ## Agent hooks
 
-Five hooks in `.kiro/hooks/`, all `command` hooks that run `scripts/hooks/kiro-hook.ts <name>`:
+Six hooks in `.kiro/hooks/`: five `command` hooks that run `scripts/hooks/kiro-hook.ts <name>` and one `prompt` hook (`spec-consistency`) that asks the agent to check spec consistency:
 
-| Hook                 | Trigger and matcher                                                          | What it does                                                                                                                                                             |
-| -------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pre-commit-guard`   | `PreToolUse` on shell tools                                                  | on `git commit`: runs the submission guard; exit 2 **blocks the commit** on a possible secret, an ignored `.kiro/`, the SAP NW RFC SDK, SAP-original artefacts or a logo |
-| `legacy-generate`    | `PostFileCreate` on `^legacy/[^/]+\.(edmx\|xml\|wsdl\|cpy\|cbl\|cob\|json)$` | runs `bridge generate`, asks the Interface Analyst for proposals (if Kiro CLI exists) and runs the new contract tests                                                    |
-| `auditor-review`     | `PostFileSave` on `generated/*/ir.json` and `*.cedar`                        | asks the Auditor for a review; never blocks                                                                                                                              |
-| `cedar-policy-tests` | `PostFileSave` on `*.cedar` and `*.cedarschema`                              | re-runs the Gatekeeper and app policy tests, including "no write without a second person"                                                                                |
-| `audit-log-tests`    | `PostFileSave` on `packages/audit-log/`                                      | re-runs the hash-chain tests, including the tamper-detection property tests                                                                                              |
+| Hook                 | Type & trigger                                                                          | What it does                                                                                                                                                             |
+| -------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pre-commit-guard`   | `command`, `PreToolUse` on shell tools                                                  | on `git commit`: runs the submission guard; exit 2 **blocks the commit** on a possible secret, an ignored `.kiro/`, the SAP NW RFC SDK, SAP-original artefacts or a logo |
+| `legacy-generate`    | `command`, `PostFileCreate` on `^legacy/[^/]+\.(edmx\|xml\|wsdl\|cpy\|cbl\|cob\|json)$` | runs `bridge generate`, asks the Interface Analyst for proposals (if Kiro CLI exists) and runs the new contract tests                                                    |
+| `auditor-review`     | `command`, `PostFileSave` on `generated/*/ir.json` and `*.cedar`                        | asks the Auditor for a review; never blocks                                                                                                                              |
+| `cedar-policy-tests` | `command`, `PostFileSave` on `*.cedar` and `*.cedarschema`                              | re-runs the Gatekeeper and app policy tests, including "no write without a second person"                                                                                |
+| `audit-log-tests`    | `command`, `PostFileSave` on `packages/audit-log/`                                      | re-runs the hash-chain tests, including the tamper-detection property tests                                                                                              |
+| `spec-consistency`   | `prompt`, `PostFileSave` on `\.kiro/specs/.*/requirements\.md$`                         | checks that `tasks.md` and `status.md` in the same spec folder cover every `SHALL` requirement and reports any gaps                                                      |
 
 **How they helped.** The test hooks turned the mandatory properties into a reflex: every save of a `.cedar` file or
 of audit-log code re-ran the properties that matter most, so a policy edit that let a principal approve itself would

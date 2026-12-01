@@ -58,18 +58,18 @@ from behind.
 The following runtime libraries are used by Legacy Bridge. Full licence texts are in `node_modules/<package>/LICENSE`
 after `pnpm install`.
 
-| Package | Version range | Licence |
-| ------- | ------------- | ------- |
-| `@cedar-policy/cedar-wasm` | ^4 | Apache-2.0 |
-| `@modelcontextprotocol/server` | ^2 | MIT |
-| `@modelcontextprotocol/client` | ^2 | MIT |
-| `@hono/node-server` | ^2 | MIT |
-| `hono` | ^4 | MIT |
-| `better-sqlite3` | ^11 | MIT |
-| `fast-check` | ^4 | MIT |
-| `vitest` | ^5 | MIT |
-| `zod` | ^3 | MIT |
-| `tsx` | ^4 | MIT |
+| Package                        | Version range | Licence    |
+| ------------------------------ | ------------- | ---------- |
+| `@cedar-policy/cedar-wasm`     | ^4            | Apache-2.0 |
+| `@modelcontextprotocol/server` | ^2            | MIT        |
+| `@modelcontextprotocol/client` | ^2            | MIT        |
+| `@hono/node-server`            | ^2            | MIT        |
+| `hono`                         | ^4            | MIT        |
+| `better-sqlite3`               | ^11           | MIT        |
+| `fast-check`                   | ^4            | MIT        |
+| `vitest`                       | ^5            | MIT        |
+| `zod`                          | ^3            | MIT        |
+| `tsx`                          | ^4            | MIT        |
 
 Concept for `packages/pii-guard` inspired by
 [watt-mind/pii-guard](https://github.com/watt-mind/pii-guard) (Apache-2.0). No code was copied.
