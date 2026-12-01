@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -193,6 +193,19 @@ describe('security scan – repository run and report', () => {
     execFileSync('git', ['init', '-q'], { cwd: dir });
     execFileSync('git', ['add', 'packages/a/src/x.ts'], { cwd: dir });
     expect(runSecurityScan(dir).findings).toEqual([]);
+  });
+
+  it('does not throw when the scan tree contains a dangling symlink', () => {
+    const dir = scratch({ 'packages/a/src/x.ts': 'export const a = 1;\n', 'pnpm-lock.yaml': LOCK_OK });
+    // Create a symlink pointing to a path that does not exist – simulates stale temp entries.
+    symlinkSync(join(dir, 'nonexistent-target'), join(dir, 'packages', 'a', 'src', 'dangling.ts'));
+    let result: ReturnType<typeof runSecurityScan> | undefined;
+    expect(() => {
+      result = runSecurityScan(dir);
+    }).not.toThrow();
+    // The clean source file is still scanned; the dangling symlink is silently skipped.
+    expect(result?.findings).toEqual([]);
+    expect(result?.scannedFiles).toBeGreaterThan(0);
   });
 
   it('is clean on this repository', () => {

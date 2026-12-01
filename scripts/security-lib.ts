@@ -232,6 +232,13 @@ export function scanLockfile(text: string, advisories: readonly Advisory[], file
   return out;
 }
 
+/**
+ * Directory names that are always skipped in the non-git walk. These mirror the top-level entries in .gitignore
+ * that hold generated runtime state, caches or vendored binaries. The git-path is unaffected because git ls-files
+ * already honours .gitignore.
+ */
+const WALK_SKIP_DIRS = new Set(['.git', 'node_modules', '.pnpm-store', '.agents', '.bridge', 'dist', 'coverage']);
+
 /** Tracked files (git ls-files) or, outside a git repository, every file below root. */
 function listFiles(root: string): string[] {
   if (existsSync(join(root, '.git'))) {
@@ -245,11 +252,25 @@ function listFiles(root: string): string[] {
   }
   const files: string[] = [];
   const walk = (dir: string) => {
-    for (const e of readdirSync(dir)) {
+    let entries: string[];
+    try {
+      entries = readdirSync(dir);
+    } catch {
+      return; // unreadable directory – skip silently
+    }
+    for (const e of entries) {
       const full = join(dir, e);
-      if (statSync(full).isDirectory()) {
-        if (e !== '.git' && e !== 'node_modules') walk(full);
-      } else files.push(relative(root, full));
+      let stat;
+      try {
+        stat = statSync(full); // follows symlinks; throws on dangling symlinks
+      } catch {
+        continue; // dangling symlink or disappeared entry – skip silently
+      }
+      if (stat.isDirectory()) {
+        if (!WALK_SKIP_DIRS.has(e)) walk(full);
+      } else {
+        files.push(relative(root, full));
+      }
     }
   };
   walk(root);
