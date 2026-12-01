@@ -8,8 +8,8 @@ Each item has a verification command. Check off items as they are completed.
 - [ ] Topics set — `gh repo view felixjaehn/legacy_bridge --json repositoryTopics` (run publish command after user OK)
 - [x] `.kiro/` present and not gitignored — `ls .kiro/ && grep -r '\.kiro' .gitignore`
 - [x] Two app folders present — `ls apps/` (`payroll`, `procurement`)
-- [ ] Live demo URL reachable — `curl -s -o /dev/null -w "%{http_code}" <LIVE_URL>/healthz` (Docker image verified locally; awaiting deployment)
-- [ ] CI passed at least once — check https://github.com/felixjaehn/legacy_bridge/actions (`cross-spawn` advisory fixed locally; push + verify CI green after user OK)
+- [x] Live demo URL reachable — `curl -s -o /dev/null -w "%{http_code}" https://legacy-bridge-demo.onrender.com/healthz` (200; live walkthrough passed 15 pages / 115 links / 0 errors; custom `quietdayventures` domain pending)
+- [x] CI passed at least once — GitHub Actions run `46722697024` on `main` (6/6 mandatory jobs green on 2026-12-01)
 - [x] `docs/write-up.md` has no TODO — `grep -c TODO docs/write-up.md` (0)
 - [x] Kiro Crew app present — `ls crew/legacy-bridge-crew/app.json`
 - [x] Demo screenshots captured — `ls docs/demo/screens/*.png` (45 screens, 0 problems in `report.md`)

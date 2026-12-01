@@ -101,7 +101,7 @@ Skeleton Crew
 
 ## Live demo URL
 
-[Pending deployment to quiet-day-ventures domain — URL to be added before submission]
+<https://legacy-bridge-demo.onrender.com/demo>
 
 ## Repository URL
 

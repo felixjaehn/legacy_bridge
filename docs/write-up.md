@@ -286,6 +286,8 @@ No third-party Kiro powers were installed during development. The only external 
 
 ## Try it
 
+**Live demo:** <https://legacy-bridge-demo.onrender.com/demo> (public demo mode on Render Free tier, no install required).
+
 ```bash
 pnpm install
 pnpm bridge web --port 4747      # then open http://localhost:4747/demo

@@ -1,77 +1,114 @@
-# Legacy Bridge
+<div align="center">
 
-> **Live demo:** _[deployment pending — URL to be added after hosting on quiet-day-ventures domain]_
-> **Category:** Kiroween 2026 · Skeleton Crew | **Repo:** <https://github.com/felixjaehn/legacy_bridge>
+# Legacy Bridge
 
 **Any legacy interface. One command. Every call on the record.**
 
-## Quickstart (Node 22 required)
+_We bring COBOL and SAP back from the dead — safely._
 
-```bash
-git clone https://github.com/felixjaehn/legacy_bridge.git && cd legacy_bridge
-pnpm install          # requires Node ≥ 22 — check: node -v
-pnpm bridge web       # open http://localhost:4747/demo
-```
+<p>
+  <a href="https://kiroween.devpost.com/"><img src="https://img.shields.io/badge/Kiroween_2026-Skeleton_Crew-111827?style=for-the-badge" alt="Kiroween 2026 Skeleton Crew" /></a>
+  <a href="https://github.com/felixjaehn/legacy_bridge/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/felixjaehn/legacy_bridge/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="GitHub Actions CI" /></a>
+  <a href="#testing-instructions"><img src="https://img.shields.io/badge/Tests-1%2C337_passing_%C2%B7_79_PBT-16a34a?style=for-the-badge&logo=vitest&logoColor=white" alt="1,337 Tests passing, 79 PBT assertions" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-2563eb?style=for-the-badge&logo=apache&logoColor=white" alt="Apache-2.0 License" /></a>
+</p>
 
-Two example apps: [`apps/procurement`](apps/procurement) (purchasing over SAP OData + RFC/BAPI) and [`apps/payroll`](apps/payroll) (payroll changes over COBOL + SOAP).
+<p>
+  <img src="https://img.shields.io/badge/Node-%3E%3D22-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node >= 22" />
+  <img src="https://img.shields.io/badge/TypeScript-Strict-3178c6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/MCP-SDK_v2-0f172a?style=for-the-badge" alt="MCP SDK v2" />
+  <img src="https://img.shields.io/badge/Policy-Cedar_WASM-d97706?style=for-the-badge" alt="Cedar Policies" />
+  <img src="https://img.shields.io/badge/Server-Hono-e36002?style=for-the-badge&logo=hono&logoColor=white" alt="Hono" />
+  <img src="https://img.shields.io/badge/Container-Docker_Ready-2496ed?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Ready" />
+</p>
+
+<p>
+  <a href="https://legacy-bridge-demo.onrender.com/demo"><img src="https://img.shields.io/badge/Try_the_Live_Demo-%E2%86%92-000000?style=for-the-badge" alt="Try the Live Demo" /></a>
+  <a href="docs/write-up.md"><img src="https://img.shields.io/badge/How_We_Built_It_with_Kiro-Read_Write--up-4f46e5?style=for-the-badge" alt="How We Built It with Kiro" /></a>
+  <a href="#quickstart"><img src="https://img.shields.io/badge/Quickstart-3_Commands-374151?style=for-the-badge" alt="Quickstart" /></a>
+</p>
+
+<p>
+  <a href="#visual-tour">Screenshots</a> ·
+  <a href="#why-legacy-bridge">Why Legacy Bridge</a> ·
+  <a href="#the-template-in-60-seconds">Architecture</a> ·
+  <a href="#two-apps-on-one-skeleton">Two Apps</a> ·
+  <a href="#built-with-kiro">Built with Kiro</a> ·
+  <a href="#testing-instructions">Testing</a>
+</p>
+
+<a href="https://legacy-bridge-demo.onrender.com/demo">
+  <img src="docs/demo/screens/40-demo-landing.png" alt="Legacy Bridge landing page — Any legacy interface. One command. Every call on the record." width="100%" />
+</a>
+
+</div>
 
 ---
 
-Legacy Bridge is a template for building AI apps on top of legacy systems. It turns an interface description (SAP
-OData `$metadata`, SOAP WSDL, RFC/BAPI signatures or a COBOL copybook) into a typed MCP server that any MCP client
-can use. Every call goes through the same guarded path:
+> **Live demo:** <https://legacy-bridge-demo.onrender.com/demo> _(no install, no sign-up — Render Free tier may take ~30 s on cold start)_
+> **Category:** Kiroween 2026 · **Skeleton Crew** · **Two apps:** [`apps/procurement`](apps/procurement) (SAP OData + RFC/BAPI) and [`apps/payroll`](apps/payroll) (COBOL copybook + SOAP WSDL) · **Kiro Crew app:** [`crew/legacy-bridge-crew`](crew/legacy-bridge-crew)
 
-- **Gatekeeper:** Cedar policies with default deny. Reads pass when a policy allows them. Every write waits for a
-  second person, unless an explicit Cedar rule allows that low-risk write to run automatically.
-- **PII Guard:** names, IBANs, salaries and ids reach the model only as session-bound placeholders such as
-  `[[IBAN_20c2]]`. Clear values appear only where a policy allows it, and every reveal is recorded. This is
-  pseudonymisation, not anonymisation.
-- **Audit log:** a hash-chained, append-only log of who asked, on whose behalf, what, why and with which result.
-  `bridge verify` names the first broken entry.
+## Quickstart
 
-On top of this skeleton, an app is a declarative `app.json` plus a small rules module. The two example apps,
-procurement and payroll, are built this way and only this way.
+Requires **Node.js 22+** (`.nvmrc`) and **pnpm 10**. Everything runs offline against local mocks — no SAP system, GnuCOBOL or Docker required.
 
-Built with [Kiro](https://kiro.dev) for Kiroween 2026, category _Skeleton Crew_.
+```bash
+git clone https://github.com/felixjaehn/legacy_bridge.git && cd legacy_bridge
+pnpm install          # requires Node >= 22 (check: node -v)
+pnpm bridge web       # open http://localhost:4747/demo
+```
 
 > Legacy Bridge is an independent open-source project and is not affiliated with, endorsed by or sponsored by SAP SE.
 > "SAP", "S/4HANA" and related names are used descriptively only. All data in this repository is invented test data.
 
-## Demo mode
+---
 
-The fastest way to see it: a guided demo in the browser, with no sign-up and no MCP client.
+## Why Legacy Bridge
 
-```bash
-pnpm bridge web --port 4747   # or: node --import tsx packages/cli/src/bin.ts web --port 4747
-```
+Legacy Bridge is a **Skeleton Crew template** for building AI apps on top of legacy systems. Drop in an interface description (SAP OData `$metadata`, SOAP WSDL, RFC/BAPI signature JSON or a COBOL copybook) and `bridge generate` turns it into a typed MCP server where every tool call passes the same deterministic security core:
 
-Open <http://localhost:4747/demo>, or click **Try the demo** on <http://localhost:4747/>. `pnpm demo:stack` serves the
-same demo on the console port: <http://localhost:4749/demo>.
+| Risk when an agent calls a legacy system directly   | How Legacy Bridge enforces it in code (not prompts)                                                                                                                             |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent modifies ERP or payroll data unchecked        | **Gatekeeper:** Cedar default-deny policies; every write waits for a **second person** (self-approval refused; `unknown` = `critical`).                                         |
+| Names, IBANs and salaries leak to the LLM           | **PII Guard:** session-bound placeholders (`[[IBAN_20c2]]`) in every tool response; foreign placeholders rejected; reveals require Cedar `revealSensitive` and are audited.     |
+| No proof of who asked, who approved or what changed | **Audit log:** append-only SHA-256 hash chain (intent before call, outcome after) with Ed25519 daily anchors and crypto-shredding. `bridge verify` pinpoints any tampered line. |
+| Every new legacy app rebuilds security from scratch | **Thin-app template:** 30,212 lines in the shared skeleton; each app is ~1,200 lines (`~4%`) of `app.json` + pure rules, guarded by an architecture boundary test.              |
 
-1. **Example:** pick one of the two reference examples: purchasing over SAP OData `$metadata` and an RFC/BAPI
-   signature, or pay data over a COBOL copybook with a SOAP verification of payee.
-2. **Input:** the description files you start from, as excerpts with file name and line count.
-3. **Result:** **Generate** runs the real generator on them (into a temporary folder of your demo session, never into
-   `generated/`) and lists the MCP tools with their read/write class, the personal fields from the data map and the
-   client config.
-4. **Guarded call:** a scripted agent runs one read (personal values come back as placeholders like `[[IBAN_9b88]]`),
-   one write that waits for approval, a refused self-approval, the approval by "Bob (demo)", the commit with its
-   document number and the audit log entries with an intact chain. Everything goes through the real Gatekeeper, PII
-   Guard and Audit log against in-process mocks.
+---
 
-**Reset demo** deletes the temporary state of your demo session. Demo mode is on by default when `bridge web` runs
-with dev login (the default); `--no-demo` turns it off and `--demo <module>` loads other examples. The two examples
-are defined in [`scripts/demo-examples.ts`](scripts/demo-examples.ts). The limits of the public demo surface are in
-[docs/threat-model.md](docs/threat-model.md#demo-mode-packagesweb-demo).
+## Visual Tour
 
-`pnpm demo:walkthrough` walks the same path without a browser, both examples from the landing page to the reset,
-and checks every link, asset and form on the way ([scripts/demo-walkthrough.ts](scripts/demo-walkthrough.ts)).
+All screenshots below were captured from the running stack via `pnpm demo:screens` (45 screens, 0 console/CSP errors — full report in [`docs/demo/screens/report.md`](docs/demo/screens/report.md)).
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/demo/screens/41-demo-step1-choose.png" alt="Interactive demo — Choose Purchasing or Pay data" /><br />
+      <sub><strong>1. Interactive Demo (<code>/demo</code>):</strong> Pick Purchasing (SAP OData + RFC) or Pay data (COBOL + SOAP) — no sign-up, isolated temp session per visitor.</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/demo/screens/44-demo-step4-guarded.png" alt="Guarded call timeline with PII Guard placeholders" /><br />
+      <sub><strong>2. Guarded Call &amp; PII Guard:</strong> The agent sees only session-bound placeholders (<code>[[IBAN_...]]</code>, <code>[[SALARY_...]]</code>); writes wait for Bob after Alice's self-approval is refused.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/demo/screens/07-datenschutz-approval-masked-iban.png" alt="Approval screen showing masked IBAN and four-eyes controls" /><br />
+      <sub><strong>3. Four-Eyes Approval Screen:</strong> Concrete parameters, SOAP payee-check verdict, dry-run output and masked sensitive fields with audited on-demand reveal.</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/demo/screens/14-traceability-audit-home.png" alt="Auditor home showing hash-chain integrity and case list" /><br />
+      <sub><strong>4. Tamper-Evident Audit Log:</strong> Live chain integrity check, daily anchor status, document-number search and CSV/PDF export.</sub>
+    </td>
+  </tr>
+</table>
+
+---
 
 ## The template in 60 seconds
 
 A description becomes a generated server once (`bridge generate`). After that, every tool call takes the same path.
-An app plugs into the runtime as configuration plus rules; it never reaches an adapter, Cedar or the audit log
-itself.
+An app plugs into the runtime as configuration plus rules; it never reaches an adapter, Cedar or the audit log itself.
 
 ```mermaid
 flowchart TB
@@ -116,7 +153,7 @@ waits for a different person unless an explicit Cedar `autoApprove` rule permits
 
 ### How much code an app needs
 
-Counted by [scripts/app-size.ts](scripts/app-size.ts) (`pnpm app:size`; lines as `wc -l` counts them; tests,
+Counted by [`scripts/app-size.ts`](scripts/app-size.ts) (`pnpm app:size`; lines as `wc -l` counts them; tests,
 `package.json`, READMEs and `node_modules` excluded). Template-rendered files (`src/index.ts`, `src/main.ts`,
 `test/package.test.ts`) come from `bridge new app`; generated targets come from `bridge generate` and leave out
 the human-owned `bridge.config.json`, policies and confirmations. `scripts/test/app-size.test.ts` fails when this
@@ -133,112 +170,75 @@ Template packages (`packages/*/src` and `packages/*/policies`, without tests): *
 
 <!-- app-size:end -->
 
-Each app is about 4 % of the template it runs on. Before the app kit, each app had a hand-written MCP server of
+Each app is about **4 %** of the template it runs on. Before the app kit, each app had a hand-written MCP server of
 more than 900 lines; now neither app registers a tool.
 
-## Contents
+---
 
-- [Demo mode](#demo-mode)
-- [The template in 60 seconds](#the-template-in-60-seconds)
-- [Requirements](#requirements)
-- [Install](#install)
-- [Five-minute quick start](#five-minute-quick-start)
-- [Run the full demo](#run-the-full-demo)
-- [Connect your own legacy system](#connect-your-own-legacy-system)
-- [Build your own app](#build-your-own-app)
-- [Use it from an MCP client](#use-it-from-an-mcp-client)
-- [Kiro Power and Kiro Crew app](#kiro-power-and-kiro-crew-app)
-- [Operate it](#operate-it)
-- [Testing instructions](#testing-instructions)
-- [Repository layout](#repository-layout)
-- [Documentation](#documentation)
-- [Limits](#limits)
-- [License](#license)
+## Two apps on one skeleton
 
-## Requirements
+|                       | [`apps/procurement`](apps/procurement/README.md)                                                       | [`apps/payroll`](apps/payroll/README.md)                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Domain**            | Purchasing price conditions & purchase orders                                                          | Payroll master changes (IBAN & salaries)                                                                                                                          |
+| **Legacy protocols**  | SAP OData V2 `$metadata` + SAP RFC/BAPI (`BAPI_PO_CREATE1`)                                            | COBOL fixed-length copybook (`COMP-3`) + SOAP 1.1 WSDL                                                                                                            |
+| **Safety pattern**    | Price scales & validities, BAPI `TESTRUN` dry run, auto-approve small orders, four-eyes for larger POs | Full PII pseudonymisation (`[[IBAN_...]]`, `[[SALARY_...]]`), SOAP Verification of Payee (`MATCH` / `CLOSE_MATCH` / `NO_MATCH`), lockfile-safe batch-input append |
+| **Hand-written code** | 1,221 lines (`app.json` + rules + policies)                                                            | 1,167 lines (`app.json` + rules + policies)                                                                                                                       |
+| **Run standalone**    | `pnpm demo:procurement`                                                                                | `pnpm demo:payroll`                                                                                                                                               |
 
-- Node.js 22 or newer (see `.nvmrc`)
-- pnpm 10 (`corepack enable` installs the version pinned in `package.json`)
-- macOS or Linux. No SAP system, Docker or GnuCOBOL is needed; everything runs against the mocks in `mocks/`.
+---
 
-## Install
+## Built with Kiro
 
-```bash
-git clone https://github.com/felixjaehn/legacy_bridge.git
-cd legacy_bridge
-corepack enable
-pnpm install
-pnpm bootstrap   # creates the local state directory .bridge/ and checks the Node version
-pnpm check       # typecheck, lint, tests, submission guard, security scan
-```
+<p>
+  <img src="https://img.shields.io/badge/Kiro_Specs-21_(655_SHALL)-6366f1?style=for-the-badge" alt="21 Kiro Specs" />
+  <img src="https://img.shields.io/badge/Steering_Docs-6_(1_fileMatch)-8b5cf6?style=for-the-badge" alt="6 Steering Docs" />
+  <img src="https://img.shields.io/badge/Agent_Hooks-6_(5_cmd_%2B_1_prompt)-ec4899?style=for-the-badge" alt="6 Agent Hooks" />
+  <img src="https://img.shields.io/badge/Custom_Agents-3-0ea5e9?style=for-the-badge" alt="3 Custom Agents" />
+  <img src="https://img.shields.io/badge/Workflow-onboard--legacy--system-14b8a6?style=for-the-badge" alt="Workflow" />
+</p>
 
-## Five-minute quick start
+Every component started as a Kiro spec in [`.kiro/specs/`](.kiro/specs) (EARS requirements → failing tests → implementation) and was verified by property-based tests and multi-agent review loops.
 
-Turn an OData description into a guarded MCP server and look at it:
+- **Kiro Power** [`power/legacy-bridge`](power/legacy-bridge/README.md) (Agent Plugins format): bundles the generated info-record MCP server plus five skills (`generate`, `connect-mcp-client`, `new-app`, `operate`, `security-rules`). Install with `kiro-cli powers install ./power/legacy-bridge`.
+- **Kiro Crew app** [`crew/legacy-bridge-crew`](crew/legacy-bridge-crew/README.md): packages the `interface-analyst`, `auditor` and `bridge-operator` agents with three team skills (`onboard-legacy-system`, `review-pending-approval`, `verify-audit-log`). Validated by `scripts/test/crew.test.ts`.
+- **Full evidence:** [`docs/write-up.md`](docs/write-up.md) (including real Kiro surprises and PBT counterexamples) and day-by-day [`KIRO_LOG.md`](KIRO_LOG.md).
+
+---
+
+## Demo mode
+
+Try it live at <https://legacy-bridge-demo.onrender.com/demo>, or run locally with no sign-up and no MCP client:
 
 ```bash
-# 1. Description -> Bridge IR, typed tools, contract tests and a README in generated/inforecord/
-pnpm bridge generate legacy/inforecord.edmx --system inforecord
-
-# 2. Which tool touches which data category, and who may see it in clear
-pnpm bridge data map generated/inforecord
-
-# 3. Serve it over stdio as user alice with read permission
-BRIDGE_PRINCIPAL=alice BRIDGE_GROUPS=inforecord-readers pnpm bridge serve generated/inforecord
-
-# 4. After some calls: recompute the hash chain of the audit log
-pnpm bridge verify
+pnpm bridge web --port 4747   # open http://localhost:4747/demo
 ```
 
-Write operations start as `critical` until a person confirms their classification (`bridge enrich apply`), so a
-freshly generated server never writes without approval.
+1. **Example:** pick Purchasing (SAP OData `$metadata` + RFC/BAPI) or Pay data (COBOL copybook + SOAP WSDL).
+2. **Input:** inspect the real legacy interface descriptions with file names and line counts.
+3. **Result:** **Generate** runs the real generator into a temporary per-visitor folder and lists every generated MCP tool, data-map personal fields and the `mcp.json` snippet.
+4. **Guarded call:** a scripted agent runs one read (personal values arrive as placeholders like `[[IBAN_9b88]]`), one write that waits for approval, a refused early commit, a refused self-approval by Alice, Bob's approval, the real commit with document number, and the hash-chain verification (`Chain intact`).
 
-## Run the full demo
+`pnpm demo:walkthrough` verifies the full path headlessly ([`scripts/demo-walkthrough.ts`](scripts/demo-walkthrough.ts)); add `--public-demo` to test the hardened public surface. Limits are documented in [`docs/threat-model.md`](docs/threat-model.md#demo-mode-packagesweb-demo).
+
+### Run the full local stack (with Approval Screen, Auditor View & Console)
 
 ```bash
 pnpm demo:stack
 ```
 
-This starts both example apps, their mocks and the console on 127.0.0.1 and prints every URL. With the default
-ports:
+Starts both example apps, all mocks and the console on `127.0.0.1` (`DEMO_PORTS=0 pnpm demo:stack` for free ports):
 
-| What                                         | URL                                 |
-| -------------------------------------------- | ----------------------------------- |
-| Demo mode (start here)                       | http://localhost:4749/demo          |
-| Procurement: approval screen                 | http://localhost:4747/approvals     |
-| Procurement: auditor view                    | http://localhost:4747/audit         |
-| Payroll: approval screen                     | http://localhost:4748/approvals     |
-| Payroll: auditor view                        | http://localhost:4748/audit         |
-| Console: projects (upload, build flow, host) | http://localhost:4749/projects      |
-| Console: generator assistant                 | http://localhost:4749/assistant     |
-| SAP mock UI                                  | http://localhost:4710/ui            |
-| Design system showcase                       | http://localhost:4747/design-system |
+| Surface                      | Default URL                                                        | Demo personas (dev login, no password)                                             |
+| ---------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Demo mode (start here)       | `http://localhost:4749/demo`                                       | No sign-in required                                                                |
+| Procurement approval & audit | `http://localhost:4747/approvals` · `/audit`                       | `alice` (requester) · `bob` (approver) · `carol` (2nd approver) · `erin` (auditor) |
+| Payroll approval & audit     | `http://localhost:4748/approvals` · `/audit`                       | Same personas; `bob` can reveal masked IBANs (audited)                             |
+| Console & build flow         | `http://localhost:4749/projects` · `/assistant`                    | Upload a description, watch 8 build stages, host `/mcp/<project>`                  |
+| SAP mock UI & Design system  | `http://localhost:4710/ui` · `http://localhost:4747/design-system` | Retro SAP table viewer + token/component gallery                                   |
 
-If a port is taken, run `DEMO_PORTS=0 pnpm demo:stack` to use free ports.
+Scene-by-scene script with prompts: [`docs/demo/storyboard.md`](docs/demo/storyboard.md).
 
-Sign in with one of the demo users (dev login, no password):
-
-| User    | Role            | Can do                                                       |
-| ------- | --------------- | ------------------------------------------------------------ |
-| `alice` | requester       | asks the agent for changes; cannot approve her own requests  |
-| `bob`   | approver        | approves or rejects writes, reveals masked values (recorded) |
-| `carol` | second approver | the second signature where four eyes are not enough          |
-| `erin`  | auditor         | reads the audit log, follows cases, exports reports          |
-
-A typical walk-through:
-
-1. Connect an MCP client to the procurement endpoint (see [below](#use-it-from-an-mcp-client)) and ask:
-   "Compare the prices of RM-1000 across all plants for 1000 pieces." The read runs on its own.
-2. Ask for a purchase order. The app prices it from the info record, runs the SAP test run and opens an approval.
-3. Sign in as `alice` and try to approve: refused, because the requester cannot approve. Sign in as `bob` and
-   approve. The agent commits and gets the purchase order number.
-4. In payroll, ask for an IBAN change. The agent only sees placeholders. The new IBAN is checked by the SOAP
-   verification of payee, and `bob` approves.
-5. Sign in as `erin` and open the auditor view. Every step is there, with intent and outcome entries.
-
-Scene-by-scene script with prompts: [docs/demo/storyboard.md](docs/demo/storyboard.md).
-
-Each app also runs on its own: `pnpm demo:procurement` or `pnpm demo:payroll`.
+---
 
 ## Connect your own legacy system
 
@@ -255,52 +255,28 @@ pnpm bridge generate legacy/<file> --system <id> [--base-url <url>]
 | SAP RFC/BAPI    | signature JSON (`.rfc.json`)  | `packages/adapter-rfc`      |
 | COBOL           | copybook (`.cpy`)             | `packages/adapter-copybook` |
 
-The output in `generated/<id>/` is readable and meant to be reviewed and committed: `ir.json`, tool definitions,
-contract tests, a README and an `mcp.json` client snippet. Then:
+1. Review Interface Analyst proposals and confirm classifications/field sensitivity with `bridge enrich apply` or `bridge enrich field`. Unconfirmed operations stay `critical`; unconfirmed fields count as at least `personal`.
+2. Adjust Cedar policies — nothing is allowed until a policy permits it.
+3. Target credentials come from env vars or the OS keychain, never from the repo.
 
-1. Review what the Interface Analyst proposed and confirm classifications and field sensitivity with
-   `bridge enrich apply` or `bridge enrich field`. Unconfirmed operations stay `critical`; unconfirmed fields count
-   as at least `personal`.
-2. Write or adjust Cedar policies. Nothing is allowed until a policy permits it.
-3. Credentials for the target system come from environment variables or the OS keychain, never from the repo. The
-   agent's token is never forwarded to the legacy system.
-
-A new system type needs an adapter with three functions, `describe()`, `invoke()` and `dryRun()`, registered with
-`registerAdapter`. Guide: [docs/skeleton.md](docs/skeleton.md).
+Extending the skeleton with a new adapter (`describe`, `invoke`, `dryRun`): [`docs/skeleton.md`](docs/skeleton.md).
 
 ## Build your own app
 
-An app is an `app.json` (targets, settings, policies, and tools as steps, conditions and actions) plus a rules
-module for domain logic. The template registers the tools and runs every step through the Gatekeeper, the PII Guard
-and the audit log. Apps cannot call adapters directly; an architecture test enforces this.
-
 ```bash
-pnpm bridge new app parcel-desk --spec .kiro/specs/app-template/app.json   # apps/parcel-desk/ from a spec
-pnpm install                                                               # link the workspace packages
-pnpm vitest run apps/parcel-desk                                           # starter test + architecture test
-pnpm bridge new app --check parcel-desk                                    # template-owned files unchanged?
+pnpm bridge new app parcel-desk --spec .kiro/specs/app-template/app.json   # scaffold apps/parcel-desk/
+pnpm install                                                               # link workspace packages
+pnpm vitest run apps/parcel-desk                                           # starter + boundary test
+pnpm bridge new app --check parcel-desk                                    # verify template-owned files
 ```
 
 - `--profile read-only` creates an app that can never write, even with a permit and an approval.
-- `--update` re-renders the template-owned files after you change the spec.
-- Tools come in four kinds: `operation` and `query` for reads, `propose` and `apply` for writes. A write is always
-  proposed, approved by a different person and then applied with exactly the approved parameters.
-
-The format is described by [packages/runtime/app.schema.json](packages/runtime/app.schema.json). Step-by-step
-guide: [docs/apps.md](docs/apps.md#build-your-own-app). Spec template:
-[.kiro/specs/app-template/requirements.md](.kiro/specs/app-template/requirements.md).
-
-The two example apps show how different apps on the same template can be:
-
-- [apps/procurement](apps/procurement/README.md): price comparison across plants with quantity scales, new price
-  validities, and purchase orders via `BAPI_PO_CREATE1` with test run, approval and commit. OData and RFC.
-- [apps/payroll](apps/payroll/README.md): bank detail and salary changes in a COBOL payroll master as batch-input
-  records, new IBANs verified over SOAP, names, IBANs and salaries only as placeholders. Copybook and SOAP.
+- `--update` re-renders template-owned files after editing `app.json`.
+- Schema: [`packages/runtime/app.schema.json`](packages/runtime/app.schema.json) · Guide: [`docs/apps.md`](docs/apps.md#build-your-own-app) · Spec template: [`.kiro/specs/app-template/requirements.md`](.kiro/specs/app-template/requirements.md).
 
 ## Use it from an MCP client
 
-**Local (stdio):** `bridge generate` writes an `mcp.json` snippet into `generated/<id>/`. Add it to your MCP
-client, for example in Kiro under `.kiro/settings/mcp.json`:
+**Local (stdio):** add the `mcp.json` snippet generated into `generated/<id>/` to any MCP client (for example `.kiro/settings/mcp.json`):
 
 ```json
 {
@@ -314,26 +290,41 @@ client, for example in Kiro under `.kiro/settings/mcp.json`:
 }
 ```
 
-**Remote (HTTP):** `bridge serve --http` or a hosted endpoint from the console (`/mcp/<project>`). The endpoint only
-accepts bearer tokens issued for its own audience. Issue one with `bridge token issue`, or get a personal token
-in the console.
+**Remote (HTTP):** `bridge serve --http` or a hosted endpoint from the console (`/mcp/<project>`), secured by audience-bound bearer tokens (`bridge token issue`). Legacy Bridge has no model or agent of its own — any MCP client works.
 
-Any MCP client works. Legacy Bridge has no model or agent of its own.
+---
 
-## Kiro Power and Kiro Crew app
+## Testing instructions
 
-- **Kiro Power** [power/legacy-bridge](power/legacy-bridge/README.md) (Agent Plugins format): the generated
-  info-record server as an MCP server plus skills for generating a server, connecting a client, building an app with
-  `bridge new app`, operating it and the security and audit rules. Install with
-  `kiro-cli powers install ./power/legacy-bridge`, or in the IDE with **Add Custom Power**.
-- **Kiro Crew app** [crew/legacy-bridge-crew](crew/legacy-bridge-crew/README.md): the Interface Analyst, Auditor and
-  bridge operator agents with skills to onboard a legacy system, review a pending approval as an auditor and verify
-  the audit log. It has no UI bundle.
+Requires **Node.js 22+** (`.nvmrc`) and **pnpm 10** (`corepack enable`).
 
-Both work against a checkout of this repository (`LEGACY_BRIDGE_HOME`). `scripts/test/power.test.ts` and
-`scripts/test/crew.test.ts` validate them. How Kiro was used to build Legacy Bridge: [docs/write-up.md](docs/write-up.md).
+```bash
+git clone https://github.com/felixjaehn/legacy_bridge.git && cd legacy_bridge
+corepack enable && pnpm install
+pnpm bootstrap          # creates local .bridge/ state dir and verifies Node >= 22
+pnpm check              # typecheck, lint, 1,337 tests, submission guard, security scan
+pnpm format:check       # Prettier check
+pnpm test:conformance   # 35 MCP protocol conformance tests
+```
 
-## Operate it
+Every check runs in GitHub Actions on every push and pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):
+
+| Check             | Command                                                                        |
+| ----------------- | ------------------------------------------------------------------------------ |
+| Type check        | `pnpm typecheck`                                                               |
+| Lint              | `pnpm lint`                                                                    |
+| Format            | `pnpm format:check`                                                            |
+| Full test suite   | `pnpm test` (121 files, 1,337 tests incl. 79 `fast-check` PBT assertions)      |
+| MCP conformance   | `pnpm test:conformance` ([`docs/mcp-conformance.md`](docs/mcp-conformance.md)) |
+| Submission guard  | `pnpm guard` (no secrets, SAP originals or ignored `.kiro/`)                   |
+| Security scan     | `pnpm security` + `pnpm audit --prod --audit-level high` in CI                 |
+| Reproducible apps | `pnpm bridge new app --check procurement` and `--check payroll`                |
+| Demo walkthrough  | `pnpm demo:walkthrough` (also runs in `pnpm test` for standard & public modes) |
+
+---
+
+<details>
+<summary><strong>Operate it (CLI cheat sheet)</strong></summary>
 
 | Task                              | Command                                                             |
 | --------------------------------- | ------------------------------------------------------------------- |
@@ -345,36 +336,18 @@ Both work against a checkout of this repository (`LEGACY_BRIDGE_HOME`). `scripts
 | Check the audit chain and anchors | `pnpm bridge verify`                                                |
 | Show the data map of a server     | `pnpm bridge data map generated/<id>`                               |
 | Start the web screens             | `pnpm web --port 4747`                                              |
+| Start the hardened public demo    | `pnpm bridge web --public-demo`                                     |
 | Start the console                 | `pnpm web --console .bridge/console`                                |
 
-State lives in `.bridge/` (or `BRIDGE_HOME`). Retention periods are configuration. Erasing a person's data destroys
-their key in the PII vault; the audit chain stays verifiable.
+State lives in `.bridge/` (or `BRIDGE_HOME`). Erasing a person's data destroys their key in the PII vault; the audit chain stays verifiable.
 
-## Testing instructions
+</details>
 
-For a quick evaluation: run the [Install](#install) steps, then [Run the full demo](#run-the-full-demo) and follow
-the walk-through. Everything runs offline against the mocks.
+<details>
+<summary><strong>Repository layout</strong></summary>
 
-Every check below runs in CI on each push to `main` and each pull request (`.github/workflows/ci.yml`):
-
-| Check             | Command                                                                      |
-| ----------------- | ---------------------------------------------------------------------------- |
-| Type check        | `pnpm typecheck`                                                             |
-| Lint              | `pnpm lint`                                                                  |
-| Format            | `pnpm format:check`                                                          |
-| Tests             | `pnpm test` (unit, property-based, end-to-end against mocks, architecture)   |
-| MCP conformance   | `pnpm test:conformance` ([docs/mcp-conformance.md](docs/mcp-conformance.md)) |
-| Submission guard  | `pnpm guard` (no secrets or real data in the repo)                           |
-| Security scan     | `pnpm security`; `pnpm audit --prod --audit-level high` in CI                |
-| Reproducible apps | `pnpm bridge new app --check procurement` and `--check payroll`              |
-| Demo walkthrough  | `pnpm demo:walkthrough` (also part of `pnpm test`)                           |
-
-`pnpm check` runs type check, lint, tests, submission guard and security scan in one go.
-
-## Repository layout
-
-```
-packages/         the template
+```text
+packages/         the template (30,212 lines across 14 packages)
   ir/               Bridge IR, the shared model of every interface
   adapter-*/        OData, SOAP, RFC/BAPI and COBOL copybook adapters
   generator/        bridge generate
@@ -382,45 +355,43 @@ packages/         the template
   gatekeeper/       Cedar evaluation, approvals, kill switch
   pii-guard/        placeholders, detectors, session-bound mapping
   audit-log/        hash chain, verify, signed daily anchor, PII vault
-  web/              approval screen, auditor view, console, generator assistant
+  web/              approval screen, auditor view, console, generator assistant, /demo
   ui-kit/           design tokens and shared components
   cli/              the bridge command
-apps/             procurement and payroll, built only on the template
-crew/             Kiro Crew app legacy-bridge-crew (agents and skills, no UI bundle)
-power/            Kiro Power legacy-bridge (Agent Plugins format: MCP server and skills)
-mocks/            SAP mock (OData + RFC), parcel tracking and payee check (SOAP), COBOL batch files
+apps/             procurement and payroll, built only on the template (~4% each)
+crew/             Kiro Crew app legacy-bridge-crew (3 agents, 3 skills)
+power/            Kiro Power legacy-bridge (Agent Plugins format: MCP server + 5 skills)
+mocks/            SAP mock (OData + RFC), parcel tracking and payee check (SOAP), COBOL batch
 legacy/           drop folder for interface descriptions
 generated/        output of bridge generate, committed and reviewed
-docs/             architecture, threat model, guides, demo script
-.kiro/            specs, steering, hooks, agents and workflows used to build it with Kiro
+deploy/           Render Free Tier & AWS container deployment guides
+docs/             architecture, threat model, guides, demo storyboard & 45 screenshots
+.kiro/            21 specs, 6 steering docs, 6 hooks, 3 agents and 1 workflow
 ```
 
-## Documentation
+</details>
 
-- [docs/skeleton.md](docs/skeleton.md): architecture, data and control flow, every extension point
-- [docs/apps.md](docs/apps.md): both apps in plain English, rules you can change, building your own
-- [docs/threat-model.md](docs/threat-model.md): security boundaries and what is deliberately not supported
-- [docs/auditability.md](docs/auditability.md): what the audit log records and how to verify it
-- [docs/hosted-console.md](docs/hosted-console.md): the console and the hosting roadmap
-- [docs/design-system.md](docs/design-system.md): tokens, components and the `/design-system` page
-- [docs/mvp-status.md](docs/mvp-status.md): what was run end to end, with the exact commands
-- [.kiro/specs/template-requirements/status.md](.kiro/specs/template-requirements/status.md): every requirement
-  of the template specification with its status and evidence
-- [KIRO_LOG.md](KIRO_LOG.md): how Kiro was used to build this, day by day
-- [docs/write-up.md](docs/write-up.md): the Kiro write-up (IDE/CLI, agents, hooks, specs, steering, MCP, PBT,
-  powers)
+<details>
+<summary><strong>Documentation index &amp; limits</strong></summary>
 
-## Limits
+- [`docs/skeleton.md`](docs/skeleton.md): architecture, data and control flow, extension points
+- [`docs/apps.md`](docs/apps.md): both apps in plain English, rules you can change, building your own
+- [`docs/threat-model.md`](docs/threat-model.md): security boundaries, public-demo hardening and non-goals
+- [`docs/auditability.md`](docs/auditability.md): what the audit log records and how to verify it
+- [`docs/hosted-console.md`](docs/hosted-console.md): the console and the hosting roadmap
+- [`docs/design-system.md`](docs/design-system.md): tokens, components and `/design-system`
+- [`docs/mvp-status.md`](docs/mvp-status.md): end-to-end verification commands and results
+- [`.kiro/specs/template-requirements/status.md`](.kiro/specs/template-requirements/status.md): all 139 requirements & 10/10 acceptance criteria with evidence
+- [`KIRO_LOG.md`](KIRO_LOG.md): day-by-day build log
+- [`docs/write-up.md`](docs/write-up.md): Kiro write-up (CLI, agents, hooks, specs, steering, MCP, PBT, powers, surprises)
+- [`deploy/render/README.md`](deploy/render/README.md) & [`deploy/aws/README.md`](deploy/aws/README.md): public demo deployment guides
 
-- Tested against mocks only. There is no real SAP system, GnuCOBOL or SAP NW RFC SDK in the repository; the RFC
-  adapter uses a mock transport.
-- Remote MCP uses Legacy Bridge's own bearer tokens. External identity providers (OIDC) are not supported yet.
-- The audit log is file-based. There is no S3 backend yet.
-- Nothing is hosted. Everything runs on 127.0.0.1; a hosted service is a roadmap item.
+**Current limits:** tested against local mocks only (no real SAP system, GnuCOBOL or SAP NW RFC SDK in the repo); remote MCP uses Legacy Bridge bearer tokens (no OIDC yet); file-based audit log (no S3 backend yet). Full list in [`status.md`](.kiro/specs/template-requirements/status.md#open-per-the-specification-not-blocking-an-acceptance-criterion).
 
-The full list of open requirements is in
-[status.md](.kiro/specs/template-requirements/status.md#open-per-the-specification-not-blocking-an-acceptance-criterion).
+</details>
+
+---
 
 ## License
 
-[Apache-2.0](LICENSE). Third-party notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[Apache-2.0](LICENSE) · Third-party notices: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
