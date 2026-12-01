@@ -33,6 +33,14 @@ export const purchasing: DemoExample = {
   title: 'Purchasing',
   summary: 'Price validities and quantity scales in an SAP system, orders through a BAPI test run and a commit.',
   inputLabel: 'SAP OData $metadata + RFC/BAPI signature',
+  scenario: {
+    agentTask:
+      'Alice asks an AI agent to compare supplier prices for 5,000 steel brackets (material RM-1000) across plants and place a replenishment purchase order in SAP.',
+    whyGuard:
+      'Letting an AI agent call SAP directly risks wrong prices, wrong plants or unchecked financial commitments with no audit trail. Legacy Bridge generates typed MCP tools from the descriptions below, forces a BAPI TESTRUN dry run, blocks Alice from approving her own order, requires Bob to decide and records every step in a tamper-evident SHA-256 chain.',
+    demoFlow:
+      'Self-contained demo with invented SAP data and in-process mocks. Next you run the real generator on these two files (Step 3), then inspect the structured price breakdown and approve or disallow the order yourself in the full approval dashboard (Step 4).',
+  },
   descriptions: [
     {
       file: repo('legacy/inforecord.edmx'),
@@ -96,6 +104,14 @@ export const payData: DemoExample = {
   title: 'Pay data',
   summary: 'Bank details in a COBOL payroll master, checked by a SOAP verification of payee before anyone approves.',
   inputLabel: 'COBOL copybook + SOAP WSDL',
+  scenario: {
+    agentTask:
+      'Alice asks an AI agent to look up an employee in a 1987-style fixed-width COBOL payroll file and update their salary bank account (IBAN) after the employee switched banks.',
+    whyGuard:
+      'Payroll files hold sensitive personal data (names, IBANs, salaries) and bank changes are a prime fraud target. Legacy Bridge replaces all personal values with session-bound placeholders like [[IBAN_20c2]] so the AI model never sees clear PII, verifies the new IBAN over SOAP first, blocks self-approval and logs every action without leaking personal data.',
+    demoFlow:
+      'Self-contained demo with invented employees, fake XX-IBANs and in-process mocks. Next you run the real generator on the COBOL copybook and WSDL below (Step 3), then review the masked bank-change request and decide on it yourself in the full approval dashboard (Step 4).',
+  },
   descriptions: [
     {
       file: repo('legacy/payroll.cpy'),

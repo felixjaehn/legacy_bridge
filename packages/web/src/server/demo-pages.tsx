@@ -217,7 +217,7 @@ export function DemoChoosePage(props: {
             <h2 class="demo-card-title" id={`ex-${ex.id}`}>
               {ex.title}
             </h2>
-            <p class="demo-card-text">{ex.summary}</p>
+            <p class="demo-card-text">{ex.scenario ? ex.scenario.agentTask : ex.summary}</p>
             <p class="demo-card-input">
               <span class="demo-muted">Input:</span> {ex.inputLabel}
             </p>
@@ -248,6 +248,26 @@ export function DemoInputPage(props: { ex: DemoExample; csrf: string; notice?: s
         title="What you start with"
         lead={`${ex.title} starts from ${ex.descriptions.length === 1 ? 'one interface description' : `${ex.descriptions.length} interface descriptions`}, as they come out of the legacy system. Nothing else is needed.`}
       />
+      {ex.scenario ? (
+        <section class="demo-scenario" aria-label="Demo scenario overview">
+          <div class="demo-scenario-item">
+            <h2 class="demo-scenario-label">1 · The agent&apos;s task</h2>
+            <p class="demo-scenario-text">{ex.scenario.agentTask}</p>
+          </div>
+          <div class="demo-scenario-item">
+            <h2 class="demo-scenario-label">2 · Why Legacy Bridge is needed</h2>
+            <p class="demo-scenario-text">
+              <Marked text={ex.scenario.whyGuard} />
+            </p>
+          </div>
+          <div class="demo-scenario-item">
+            <h2 class="demo-scenario-label">3 · What this demo does</h2>
+            <p class="demo-scenario-text">{ex.scenario.demoFlow}</p>
+          </div>
+        </section>
+      ) : (
+        ''
+      )}
       {ex.descriptions.map((d, i) => {
         const x = excerptOf(d);
         return (
@@ -426,13 +446,29 @@ export function DemoResultPage(props: {
   );
 }
 
-/** Output text with every PII Guard placeholder marked. */
-function Marked(props: { text: string }) {
-  const parts = props.text.split(/(\[\[[A-Z][A-Z0-9]{1,15}_[0-9a-f]{4,8}\]\])/);
-  return <>{parts.map((p, i) => (i % 2 ? <mark class="demo-ph">{p}</mark> : p))}</>;
+/** Output text with every PII Guard placeholder marked and approval screen URLs turned into live dashboard links. */
+function Marked(props: { text: string; approvalLink?: string }) {
+  const parts = props.text.split(
+    /(\[\[[A-Z][A-Z0-9]{1,15}_[0-9a-f]{4,8}\]\]|https?:\/\/[^\s"'<>]+\/approve\/[0-9a-f-]{36})/g,
+  );
+  return (
+    <>
+      {parts.map((p, i) => {
+        if (i % 2 === 0) return p;
+        if (p.startsWith('[[')) return <mark class="demo-ph">{p}</mark>;
+        if (props.approvalLink)
+          return (
+            <a href="#demo-dashboard" class="demo-inline-link" data-demo-open-dash-link>
+              {props.approvalLink}
+            </a>
+          );
+        return p;
+      })}
+    </>
+  );
 }
 
-function TimelineStep(props: { s: DemoStep; n: number }) {
+function TimelineStep(props: { s: DemoStep; n: number; approvalLink?: string }) {
   const { s } = props;
   return (
     <li class="demo-event" data-kind={s.kind} data-ok={s.ok ? 'true' : 'false'}>
@@ -456,7 +492,7 @@ function TimelineStep(props: { s: DemoStep; n: number }) {
         {s.output ? (
           <pre class="demo-code demo-code-small" tabindex={0} aria-label={`Output of step ${props.n}`}>
             <code>
-              <Marked text={s.output} />
+              <Marked text={s.output} {...(props.approvalLink ? { approvalLink: props.approvalLink } : {})} />
             </code>
           </pre>
         ) : (
@@ -482,7 +518,7 @@ const CHECK_WORD: Record<'green' | 'amber' | 'red', string> = {
   red: 'Failed',
 };
 
-function RunView(props: { run: DemoRun; ex: DemoExample }) {
+function RunView(props: { run: DemoRun; ex: DemoExample; origin?: string }) {
   const { run, ex } = props;
   const caseRows = run.audit.filter((r) => r.correlationId === run.caseId);
   const readStep = run.steps.find((s) => s.kind === 'read');
@@ -490,6 +526,7 @@ function RunView(props: { run: DemoRun; ex: DemoExample }) {
   const allPlaceholders = [...new Set(run.steps.flatMap((s) => s.placeholders ?? []))];
   const approval = run.approval;
   const checks = (approval?.checks ?? []).map(parseCheck).filter((c): c is NonNullable<typeof c> => !!c);
+  const approvalLink = `${props.origin ? props.origin.replace(/\/+$/, '') : ''}/demo/${ex.id}/guarded#demo-dashboard`;
   return (
     <div class="demo-run-wrap" data-demo-run="1" data-demo-approver={ex.approver.name}>
       <section class="demo-section" aria-labelledby="timeline-title">
@@ -514,7 +551,7 @@ function RunView(props: { run: DemoRun; ex: DemoExample }) {
         </div>
         <ol class="demo-timeline" data-demo-timeline>
           {run.steps.map((s, i) => (
-            <TimelineStep s={s} n={i + 1} />
+            <TimelineStep s={s} n={i + 1} approvalLink={approvalLink} />
           ))}
         </ol>
         <div class="demo-gate-box" data-demo-gate hidden>
@@ -541,7 +578,15 @@ function RunView(props: { run: DemoRun; ex: DemoExample }) {
           />
         </div>
       </section>
-      <div class="demo-fs" data-demo-dash role="dialog" aria-modal="true" aria-labelledby="demo-fs-title" hidden>
+      <div
+        id="demo-dashboard"
+        class="demo-fs"
+        data-demo-dash
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="demo-fs-title"
+        hidden
+      >
         <header class="demo-fs-bar">
           <div class="demo-fs-bar-inner">
             <div class="demo-fs-brand">
@@ -733,7 +778,7 @@ function RunView(props: { run: DemoRun; ex: DemoExample }) {
                         <p class="demo-fs-card-text">Raw Gatekeeper dry-run output:</p>
                         <pre class="demo-code demo-code-small" tabindex={0} aria-label="Dry-run output">
                           <code>
-                            <Marked text={writeStep.output} />
+                            <Marked text={writeStep.output} approvalLink={approvalLink} />
                           </code>
                         </pre>
                       </div>
@@ -866,6 +911,7 @@ export function DemoGuardedPage(props: {
   error?: string;
   notice?: string;
   publicDemo?: boolean;
+  origin?: string;
 }) {
   const { ex } = props;
   return (
@@ -890,7 +936,7 @@ export function DemoGuardedPage(props: {
           {props.run ? 'Run again' : 'Run the guarded call'}
         </Button>
       </form>
-      {props.run ? <RunView run={props.run} ex={ex} /> : ''}
+      {props.run ? <RunView run={props.run} ex={ex} {...(props.origin ? { origin: props.origin } : {})} /> : ''}
       <Pager back={{ href: `/demo/${ex.id}/result`, label: 'Back' }} />
     </DemoLayout>
   );
@@ -1064,6 +1110,12 @@ document.addEventListener('submit', function (e) {
 
   if (openDashBtn) openDashBtn.addEventListener('click', openDash);
   if (openDashTopBtn) openDashTopBtn.addEventListener('click', openDash);
+  wrap.querySelectorAll('[data-demo-open-dash-link]').forEach(function (link) {
+    link.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      openDash();
+    });
+  });
   if (closeDashBtn) closeDashBtn.addEventListener('click', closeDash);
   if (returnBtn) returnBtn.addEventListener('click', closeDash);
   document.addEventListener('keydown', function (ev) {
@@ -1249,13 +1301,23 @@ export function mountDemo(
     return page(c, <DemoResultPage ex={ex} csrf={s.csrf} {...(g ? { generated: g } : {})} {...noticeProps} />);
   });
 
+  const publicOrigin = (c: Context): string => {
+    const u = new URL(c.req.url);
+    const proto = (c.req.header('x-forwarded-proto') ?? u.protocol.replace(/:$/, '')).split(',')[0]!.trim();
+    const host = (c.req.header('x-forwarded-host') ?? c.req.header('host') ?? u.host).split(',')[0]!.trim();
+    return `${proto}://${host}`;
+  };
+
   app.get('/demo/:example/guarded', (c) => {
     const s = session(c);
     if (!s) return full(c);
     const ex = example(c);
     if (!ex) return notFound(c, s);
     const run = sessions.state(s, ex.id).run;
-    return page(c, <DemoGuardedPage ex={ex} csrf={s.csrf} {...(run ? { run } : {})} {...noticeProps} />);
+    return page(
+      c,
+      <DemoGuardedPage ex={ex} csrf={s.csrf} origin={publicOrigin(c)} {...(run ? { run } : {})} {...noticeProps} />,
+    );
   });
 
   app.post('/demo/:example/generate', async (c) => {
@@ -1285,7 +1347,14 @@ export function mountDemo(
       const run = sessions.state(s, ex.id).run;
       return page(
         c,
-        <DemoGuardedPage ex={ex} csrf={s.csrf} error={r.message} {...(run ? { run } : {})} {...noticeProps} />,
+        <DemoGuardedPage
+          ex={ex}
+          csrf={s.csrf}
+          origin={publicOrigin(c)}
+          error={r.message}
+          {...(run ? { run } : {})}
+          {...noticeProps}
+        />,
         r.status,
       );
     }

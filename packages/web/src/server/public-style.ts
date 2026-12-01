@@ -138,6 +138,12 @@ main.demo:focus { outline:none; }
 .demo-card-title { margin:0; font-size:var(--font-size-2xl); font-weight:var(--weight-regular); letter-spacing:-.02em; }
 .demo-card-text { margin:0; max-width:30rem; color:var(--color-muted); line-height:1.6; }
 .demo-card-input { margin:0 0 .5rem; font-size:var(--font-size-sm); }
+.demo-scenario { margin:0 0 2rem; padding:1.5rem; border:1px solid var(--color-line); border-radius:var(--radius-lg);
+  background:var(--color-bg); display:grid; gap:1.25rem; }
+.demo-scenario-item { display:grid; gap:.375rem; align-content:start; }
+.demo-scenario-label { margin:0; font-size:var(--font-size-xs); font-weight:var(--weight-medium); color:var(--color-ink);
+  font-family:var(--font-mono); }
+.demo-scenario-text { margin:0; color:var(--color-muted); font-size:var(--font-size-sm); line-height:1.6; }
 .demo-section { padding:2rem 0 0; margin-top:2rem; border-top:1px solid var(--color-line); }
 .demo-h2 { margin:0; font-size:var(--font-size-xl); font-weight:var(--weight-regular); letter-spacing:-.02em; }
 .demo-text { margin:.625rem 0 1rem; max-width:44rem; color:var(--color-muted); line-height:1.6; }
@@ -152,6 +158,8 @@ main.demo:focus { outline:none; }
 .demo-code-small { max-height:16rem; margin-top:.75rem; border:1px solid var(--color-line); border-radius:var(--radius);
   white-space:pre-wrap; overflow-wrap:anywhere; }
 .demo-ph { padding:0 .125rem; border-radius:var(--radius-xs); background:var(--color-neutral-bg); color:var(--color-ink); }
+.demo-inline-link { color:var(--color-ink); text-decoration:underline; text-underline-offset:.2em; }
+.demo-inline-link:hover { color:var(--color-ok); }
 .demo-action { margin:0 0 1rem; }
 .demo-error { margin:0 0 1.5rem; padding:.875rem 1rem; border:1px solid var(--color-bad); border-radius:var(--radius);
   background:var(--color-bad-bg); color:var(--color-ink); }
@@ -321,6 +329,7 @@ body.demo-dash-open { overflow:hidden; }
 @media (min-width: 60rem) {
   .demo-fs-grid { grid-template-columns:minmax(0, 1.55fr) minmax(0, 1fr); gap:2rem; }
   .demo-fs-sticky { position:sticky; top:5rem; }
+  .demo-scenario { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:1.5rem; }
 }
 @media (min-width: 64rem) {
   .public-hero-title { font-size:4.5rem; }

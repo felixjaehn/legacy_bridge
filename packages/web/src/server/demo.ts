@@ -64,6 +64,15 @@ export interface DemoTarget {
   close?: () => void | Promise<void>;
 }
 
+export interface DemoScenario {
+  /** Concrete business task the AI agent is asked to perform. */
+  agentTask: string;
+  /** Why calling the legacy interface directly is risky and what Legacy Bridge enforces. */
+  whyGuard: string;
+  /** Plain explanation that this is a self-contained mock demo and what steps 3 and 4 will show. */
+  demoFlow: string;
+}
+
 export interface DemoExample {
   /** URL segment, lowercase letters, digits and "-". */
   id: string;
@@ -72,6 +81,8 @@ export interface DemoExample {
   summary: string;
   /** Short input format label for the card, e.g. "SAP OData $metadata". */
   inputLabel: string;
+  /** Plain-English context shown on the demo pages so visitors immediately understand the story. */
+  scenario?: DemoScenario;
   /** The descriptions the example starts from; the first is the main one. */
   descriptions: DemoDescription[];
   /** The scoped demo principal the scripted agent acts for. Never an approver of its own request. */
