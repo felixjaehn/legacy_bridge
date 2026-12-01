@@ -4,7 +4,7 @@
 
 **Any legacy interface. One command. Every call on the record.**
 
-_We bring COBOL and SAP back from the dead — safely._
+_We bring COBOL and SAP back from the dead — without waking your Data Protection Officer._
 
 <p>
   <a href="https://kiroween.devpost.com/"><img src="https://img.shields.io/badge/Kiroween_2026-Skeleton_Crew-111827?style=for-the-badge" alt="Kiroween 2026 Skeleton Crew" /></a>
@@ -29,6 +29,7 @@ _We bring COBOL and SAP back from the dead — safely._
 </p>
 
 <p>
+  <a href="#the-spooky-backstory">Backstory</a> ·
   <a href="#visual-tour">Screenshots</a> ·
   <a href="#why-legacy-bridge">Why Legacy Bridge</a> ·
   <a href="#the-template-in-60-seconds">Architecture</a> ·
@@ -60,6 +61,20 @@ pnpm bridge web       # open http://localhost:4747/demo
 
 > Legacy Bridge is an independent open-source project and is not affiliated with, endorsed by or sponsored by SAP SE.
 > "SAP", "S/4HANA" and related names are used descriptively only. All data in this repository is invented test data.
+
+---
+
+## The spooky backstory
+
+> **Two things genuinely terrify Germans: bad data privacy (_Datenschutz_) — and letting an AI agent touch production.**
+
+Ghosts, zombies, vampires? Fine. An LLM reading a 1987 COBOL payroll file, seeing real IBANs and salaries in plain text, and happily committing a purchase order to SAP with zero oversight? **Pure corporate horror.**
+
+Yet those ancient systems still run the world. We wanted to stop being scared of connecting AI to legacy infrastructure — so for **Kiroween 2026** we built **Legacy Bridge**: a **Skeleton Crew** template that resurrects SAP OData, RFC/BAPI, SOAP and COBOL interfaces as typed MCP servers, wrapped in enough deterministic guardrails to let even the strictest German auditor sleep through Halloween night:
+
+- **The model never sees real personal data** — only session-bound placeholders like `[[IBAN_20c2]]` (_Datenschutz_ preserved).
+- **The agent can never approve its own writes** — every change waits for a second human (and a `TESTRUN` dry run).
+- **Every single call leaves a hash-chained paper trail** — tamper with one character and `bridge verify` catches the ghost immediately.
 
 ---
 
