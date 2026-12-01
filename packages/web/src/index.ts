@@ -10,3 +10,5 @@ export * from './server/sensitive.ts';
 export * from './server/sessions.ts';
 export * from './server/users.ts';
 export * from './server/view.ts';
+export * from './server/demo.ts';
+export * from './server/demo-pages.tsx';

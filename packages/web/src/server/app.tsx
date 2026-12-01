@@ -9,6 +9,8 @@ import type { JSX } from 'hono/jsx/jsx-runtime';
 import { APP_CSS, APPROVE_JS, FLOW_JS } from './assets.ts';
 import { mountAssistant, type AssistantOptions } from './assistant.tsx';
 import { mountConsole, type ConsoleOptions } from './console.tsx';
+import { DemoSessions, type DemoOptions } from './demo.ts';
+import { mountDemo } from './demo-pages.tsx';
 import { AuditCasePage, AuditHomePage, AuditLinePage } from './audit-pages.tsx';
 import {
   buildCases,
@@ -27,6 +29,7 @@ import { ApprovalPage, ListPage, LoginPage, NotFoundPage, ShellContext, type She
 import { SessionStore, sessionCookieName, sameOrigin, tokensEqual, type Session } from './sessions.ts';
 import { UserDirectory, type DemoUser } from './users.ts';
 import { LandingPage } from './landing.tsx';
+import { IMAGE_CACHE_CONTROL, publicImage } from './images.ts';
 import { DesignSystemPage, designSystemQuery } from './design-system.tsx';
 import { renderPdf } from './pdf.ts';
 import { approvalLookup, closedReason, mayReveal, protectCorrections, revealValue } from './sensitive.ts';
@@ -54,6 +57,12 @@ export interface ApprovalAppOptions {
   console?: ConsoleOptions;
   /** Reveals of masked values per person (default burst 10, 6 per minute). */
   revealRateLimit?: RateLimitOptions;
+  /**
+   * Enables demo mode at /demo: the reference examples, the real generator and a scripted guarded run, each visitor
+   * in an own demo session with a temporary folder. Independent of the sign-in: a demo session cannot open the
+   * approval screen, the auditor view or the console.
+   */
+  demo?: DemoSessions | DemoOptions;
 }
 
 export const DEFAULT_REVEAL_RATE_LIMIT: RateLimitOptions = { burst: 10, perMinute: 6 };
@@ -85,6 +94,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   const app = new Hono();
 
   const book = AuditLog.open(o.env.paths.book, { readOnly: true });
+  const demo = o.demo ? (o.demo instanceof DemoSessions ? o.demo : new DemoSessions(o.demo)) : undefined;
   /** Renders a page inside the shell context (request path for the current sidebar item, mounted areas, badge). */
   const page = (c: Context, el: JSX.Element, status: PageStatus = 200) => {
     const info: ShellInfo = {
@@ -151,12 +161,22 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
     c.res.headers.set('x-content-type-options', 'nosniff');
     c.res.headers.set('referrer-policy', 'same-origin');
     c.res.headers.set('x-frame-options', 'DENY');
-    c.res.headers.set('cache-control', 'no-store');
+    // Pages and API answers are never cached; only the versioned photos set their own long cache.
+    if (!c.res.headers.has('cache-control')) c.res.headers.set('cache-control', 'no-store');
   });
 
   app.get('/assets/app.css', (c) => c.body(APP_CSS, 200, { 'content-type': 'text/css; charset=utf-8' }));
   app.get('/assets/approve.js', (c) => c.body(APPROVE_JS, 200, { 'content-type': 'text/javascript; charset=utf-8' }));
   app.get('/assets/flow.js', (c) => c.body(FLOW_JS, 200, { 'content-type': 'text/javascript; charset=utf-8' }));
+  // Photos of the public pages: looked up by exact file name in a fixed table, never read from a path in the URL.
+  app.get('/assets/images/:name', (c) => {
+    const img = publicImage(c.req.param('name'));
+    if (!img) return c.text('No such image. The public pages use only the photos listed in images.ts.', 404);
+    return c.body(new Uint8Array(img.bytes), 200, {
+      'content-type': 'image/jpeg',
+      'cache-control': IMAGE_CACHE_CONTROL,
+    });
+  });
   // Browsers ask for a favicon on every page; answer "no icon" instead of a 404 in the console.
   app.get('/favicon.ico', (c) => c.body(null, 204));
 
@@ -164,7 +184,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
   app.get('/', (c) =>
     signedIn(c)
       ? c.redirect(o.console ? '/projects' : '/approvals', 303)
-      : page(c, <LandingPage console={!!o.console} />),
+      : page(c, <LandingPage console={!!o.console} demo={!!demo} />),
   );
 
   // Public, read-only design system showcase. Rendered without the shell context on purpose: it reads no session,
@@ -208,6 +228,7 @@ export function createApprovalApp(o: ApprovalAppOptions): Hono {
 
   const toLogin = (c: Context) => c.redirect(`/login?next=${encodeURIComponent(c.req.path)}`, 303);
 
+  if (demo) mountDemo(app, demo);
   if (o.assistant) mountAssistant(app, o.assistant, { signedIn, csrfOk, page, toLogin, bookDir: o.env.paths.book });
   if (o.console && hostRegistry) mountConsole(app, o.console, { signedIn, csrfOk, page, toLogin, hosts: hostRegistry });
 

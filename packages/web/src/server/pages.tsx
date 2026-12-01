@@ -28,6 +28,7 @@ import {
 } from '@legacy-bridge/ui-kit';
 import { createContext, useContext, type Child } from 'hono/jsx';
 import type { DemoUser, Role } from './users.ts';
+import { imageAttrs } from './images.ts';
 import type { MaskedValue } from './sensitive.ts';
 import {
   AGENT_STATEMENT_LABEL,
@@ -133,13 +134,15 @@ export function Layout(props: {
   breadcrumbs?: Crumb[];
   /** Extra scripts from our own origin (progressive enhancement only). */
   scripts?: string[];
+  /** Colour mode of the page. Default audit; the public sign-in page is dark like the landing page. */
+  mode?: 'audit' | 'dark';
   children?: Child;
 }) {
   const info = useContext(ShellContext);
   const user = props.user;
   const current = props.section ?? sectionOf(info.path);
   return (
-    <html lang="en" data-mode="audit">
+    <html lang="en" data-mode={props.mode ?? 'audit'}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -223,15 +226,12 @@ const ROLE_CAN: Record<Role, string> = {
 
 export function LoginPage(props: { users: DemoUser[]; devLogin: boolean; next: string; error?: string }) {
   return (
-    <Layout title="Sign in">
+    <Layout title="Sign in" mode="dark">
       <div class="auth-grid">
         <section class="auth-form" aria-labelledby="sign-in-title">
           <div class="auth-form-inner">
             <p class="auth-brand">
-              <span class="ui-brand-mark" aria-hidden="true">
-                <Icon name="shield-check" size={16} />
-              </span>
-              Legacy Bridge
+              <a href="/">Legacy Bridge</a>
             </p>
             <h1 id="sign-in-title" class="auth-title">
               Sign in
@@ -290,6 +290,9 @@ export function LoginPage(props: { users: DemoUser[]; devLogin: boolean; next: s
           </div>
         </section>
         <section class="auth-side" aria-labelledby="auth-promise">
+          <div class="public-photo">
+            <img {...imageAttrs('review-1200.jpg', 'review-720.jpg')} sizes="(min-width: 64rem) 58vw, 100vw" alt="" />
+          </div>
           <div class="auth-side-inner">
             <p class="auth-promise" id="auth-promise">
               Any legacy interface. One command. Every call on the record.

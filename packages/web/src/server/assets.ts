@@ -1,9 +1,10 @@
 /** Static assets of the approval screen. Served from our own origin so the CSP can forbid inline code. */
 import { UI_CSS } from '@legacy-bridge/ui-kit';
+import { PUBLIC_CSS } from './public-style.ts';
 
 /**
  * Shared design system (audit mode) plus the styles that only these screens use, in sections: 1 table cells and
- * small helpers, 2 sign-in, 3 approval review, 4 console pages, 5 build flow stepper, 6 auditor view, 7 landing page. No inline styles
+ * small helpers, 2 sign-in, 3 approval review, 4 console pages, 5 build flow stepper, 6 auditor view, 7 public pages (landing page, photo side of sign-in, in public-style.ts). No inline styles
  * anywhere: the CSP forbids them, so every class used by the pages is defined here or in UI_CSS. Same flat rules as
  * UI_CSS: hairline borders, no gradients, no decorative shadows, neutral selected states, status always a printed word.
  */
@@ -33,18 +34,18 @@ export const APP_CSS = `${UI_CSS}
 .progress-5 { width:62.5%; } .progress-6 { width:75%; } .progress-7 { width:87.5%; } .progress-8 { width:100%; }
 @media (min-width: 64rem) { .split { grid-template-columns:minmax(0, 2fr) minmax(0, 1fr); } }
 
-/* 2. Sign in: full-height form column, calm side panel with the promise; one person list, no cards ---------- */
+/* 2. Sign in (dark mode): form on a solid dark column, a photo under a flat scrim with the promise beside it. ---- */
 body:has(> main.auth) { display:flex; flex-direction:column; min-height:100vh; background:var(--color-bg); }
 main.auth { flex:1; display:flex; max-width:none; margin:0; padding:0; }
 main.auth:focus { outline:none; }
 .auth-grid { flex:1; display:grid; grid-template-columns:minmax(0, 1fr); }
 .auth-form { display:flex; align-items:center; justify-content:center; padding:3rem 1.25rem; background:var(--color-bg); }
 .auth-form-inner { width:100%; max-width:24rem; }
-.auth-brand { display:flex; align-items:center; gap:.5rem; margin:0 0 2.5rem; font-size:var(--font-size-sm);
-  font-weight:var(--weight-semibold); letter-spacing:-.01em; }
-.auth-brand .ui-brand-mark { width:1.5rem; height:1.5rem; }
-.auth-title { margin:0; font-size:var(--font-size-2xl); line-height:1.2; font-weight:var(--weight-semibold); letter-spacing:-.03em; }
-.auth-intro { margin:.5rem 0 1.75rem; color:var(--color-muted); font-size:var(--font-size-sm); }
+.auth-brand { display:flex; align-items:center; gap:.5rem; margin:0 0 3rem; font-size:var(--font-size-base);
+  font-weight:var(--weight-medium); letter-spacing:-.02em; }
+.auth-brand a { color:var(--color-ink); text-decoration:none; }
+.auth-title { margin:0; font-size:var(--font-size-2xl); line-height:1.2; font-weight:var(--weight-regular); letter-spacing:-.03em; }
+.auth-intro { margin:.75rem 0 2rem; color:var(--color-muted); font-size:var(--font-size-sm); line-height:1.55; }
 .auth-people { margin:0; padding:0; border:0; min-width:0; }
 .auth-people legend { margin:0 0 .5rem; padding:0; font-size:var(--font-size-sm); font-weight:var(--weight-medium); }
 .auth-people-list { overflow:hidden; border:1px solid var(--color-line); border-radius:var(--radius-lg); background:var(--color-bg); }
@@ -62,28 +63,29 @@ main.auth:focus { outline:none; }
 .auth-form .ui-field { margin:1.25rem 0 0; }
 .auth-form .ui-field label { font-size:var(--font-size-sm); }
 .auth-form input[type=text], .auth-form input[type=password] { width:100%; min-height:2.5rem; }
-.auth-submit { width:100%; margin-top:1.25rem; }
-.auth-note { margin:1.75rem 0 0; padding-top:1rem; border-top:1px solid var(--color-line); color:var(--color-muted);
+.auth-submit { width:100%; margin-top:1.5rem; }
+.auth-note { margin:2rem 0 0; padding-top:1rem; border-top:1px solid var(--color-line); color:var(--color-muted);
   font-size:var(--font-size-xs); }
-.auth-side { display:flex; align-items:center; justify-content:center; padding:3rem 1.25rem; background:var(--color-panel);
-  border-top:1px solid var(--color-line); }
-.auth-side-inner { width:100%; max-width:30rem; }
+/* The photo side: every text colour on it is a scrim colour, tested at 4.5:1 over any pixel of the photo. */
+.auth-side { position:relative; display:flex; align-items:flex-end; min-height:24rem; padding:3rem 1.25rem; overflow:hidden;
+  background:var(--color-canvas); color:var(--public-on-scrim); }
+.auth-side-inner { position:relative; width:100%; max-width:30rem; }
 /* The promise stays below the "Sign in" h1 (2xl) in size, so the task leads at every width. */
-.auth-promise { margin:0; max-width:24ch; font-size:var(--font-size-xl); line-height:1.3; font-weight:var(--weight-semibold);
-  letter-spacing:-.02em; }
-.auth-lead { margin:.5rem 0 0; color:var(--color-muted); font-size:var(--font-size-sm); }
-.auth-roles-title { margin:2rem 0 .75rem; padding-top:1.5rem; border-top:1px solid var(--color-line);
-  font-size:var(--font-size-sm); font-weight:var(--weight-medium); letter-spacing:0; }
+.auth-promise { margin:0; max-width:24ch; color:var(--public-on-scrim); font-size:var(--font-size-xl); line-height:1.3;
+  font-weight:var(--weight-regular); letter-spacing:-.02em; }
+.auth-lead { margin:.75rem 0 0; color:var(--public-on-scrim-soft); font-size:var(--font-size-sm); line-height:1.55; }
+.auth-roles-title { margin:2rem 0 .75rem; padding-top:1.5rem; border-top:1px solid var(--public-on-scrim-line);
+  color:var(--public-on-scrim); font-size:var(--font-size-sm); font-weight:var(--weight-medium); letter-spacing:0; }
 .auth-roles { display:grid; grid-template-columns:max-content minmax(0, 1fr); gap:.5rem 1.25rem; margin:0;
   font-size:var(--font-size-sm); }
-.auth-roles dt { font-weight:var(--weight-medium); }
-.auth-roles dd { margin:0; color:var(--color-muted); }
+.auth-roles dt { color:var(--public-on-scrim); font-weight:var(--weight-medium); }
+.auth-roles dd { margin:0; color:var(--public-on-scrim-soft); }
 .auth-footer { padding:1rem 1.25rem; border-top:1px solid var(--color-line); background:var(--color-bg); color:var(--color-muted);
   font-size:var(--font-size-xs); text-align:center; }
 .auth-footer p { margin:0; }
 @media (min-width: 64rem) {
-  .auth-grid { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); }
-  .auth-side { padding:4rem; border-top:0; border-left:1px solid var(--color-line); }
+  .auth-grid { grid-template-columns:minmax(0, 5fr) minmax(0, 7fr); }
+  .auth-side { padding:4rem; }
 }
 
 /* 3. Approval review: main column with the record, sticky decision column on wide screens -------------------- */
@@ -241,74 +243,7 @@ tr.after-break > td:first-child { box-shadow:inset 3px 0 0 var(--color-bad); }
   .case-facts .ui-kv-row, .split-side .ui-kv-row { grid-template-columns:1fr; }
 }
 
-/* 7. Public landing page (flat near-black dark mode). The product preview inside it is audit mode. --------------- */
-.landing-body { background:var(--color-canvas); }
-main.landing { max-width:none; margin:0; padding:0; }
-main.landing:focus { outline:none; }
-.landing code { color:var(--color-ink); }
-.landing .ui-hero-text code { font-size:.9em; }
-.ui-hero-preview-body .landing-preview { margin:0; }
-.landing-preview { display:grid; grid-template-columns:1fr; gap:.75rem; padding:.75rem; border-radius:var(--radius-lg);
-  background:var(--color-canvas); color:var(--color-ink); font-size:var(--font-size-xs); line-height:1.45; }
-.lp-sidebar { display:none; }
-.lp-brand { display:flex; align-items:center; gap:.5rem; margin:0 0 .75rem; font-weight:var(--weight-semibold); font-size:var(--font-size-sm); letter-spacing:-.01em; }
-.lp-brand .ui-brand-mark { width:1.5rem; height:1.5rem; }
-.lp-nav-heading { display:block; margin:.75rem 0 .25rem; color:var(--color-muted); font-size:var(--font-size-3xs); font-weight:var(--weight-medium); }
-.lp-nav { position:relative; display:flex; align-items:center; gap:.5rem; padding:.375rem .5rem; border-radius:var(--radius); color:var(--color-muted); }
-.lp-nav-current { background:var(--color-neutral-bg); color:var(--color-ink); font-weight:var(--weight-medium); }
-.lp-nav-current::before { content:""; position:absolute; left:0; top:.375rem; bottom:.375rem; width:2px;
-  border-radius:var(--radius-full); background:var(--color-ink); }
-.lp-count { margin-left:auto; padding:0 .375rem; border:1px solid var(--color-line); border-radius:var(--radius-sm); background:var(--color-bg);
-  color:var(--color-muted); font-size:var(--font-size-3xs); font-variant-numeric:tabular-nums; }
-.lp-main { display:grid; gap:.75rem; min-width:0; }
-.lp-card { min-width:0; padding:.875rem 1rem; border:1px solid var(--color-line); border-radius:var(--radius-lg);
-  background:var(--color-bg); }
-.lp-card-head { display:flex; flex-wrap:wrap; align-items:center; gap:.375rem .75rem; margin:0 0 .75rem; }
-.lp-eyebrow { flex-basis:100%; color:var(--color-muted); font-size:var(--font-size-3xs); font-weight:var(--weight-medium); }
-.lp-title { font-weight:var(--weight-medium); font-size:var(--font-size-sm); overflow-wrap:anywhere; }
-.lp-rows { display:grid; grid-template-columns:minmax(6rem, 9rem) minmax(0, 1fr); border-top:1px solid var(--color-line); }
-.lp-key, .lp-value { padding:.4rem 0; border-bottom:1px solid var(--color-line); }
-.lp-key { color:var(--color-muted); }
-.lp-value { display:flex; flex-wrap:wrap; align-items:center; gap:.375rem; }
-.lp-decision { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; margin-top:.75rem; }
-.lp-note { display:inline-flex; align-items:center; gap:.375rem; color:var(--color-muted); }
-.lp-buttons { display:inline-flex; gap:.375rem; }
-.lp-buttons .ui-button { cursor:default; }
-.lp-log-head { justify-content:space-between; }
-.lp-line { display:grid; grid-template-columns:2.25rem 4.5rem minmax(0, 1fr) auto; gap:.5rem; align-items:baseline;
-  padding:.4rem 0; border-top:1px solid var(--color-line); font-variant-numeric:tabular-nums; }
-.lp-seq, .lp-hash { color:var(--color-muted); }
-.lp-kind { font-weight:var(--weight-medium); }
-.lp-what { display:none; }
-@media (min-width: 40rem) {
-  .lp-line { grid-template-columns:2.25rem 4.5rem minmax(0, 1fr) minmax(0, 1.4fr) auto; }
-  .lp-what { display:block; color:var(--color-muted); }
-}
-@media (min-width: 64rem) {
-  .landing-preview { grid-template-columns:11rem minmax(0, 1fr); padding:1rem; }
-  .lp-sidebar { display:block; padding:.25rem .5rem; border-right:1px solid var(--color-line); }
-  .lp-main { grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr); align-items:start; }
-}
-.landing-split { display:grid; gap:2rem; align-items:center; }
-.landing-left { margin-left:0; text-align:left; }
-h2.landing-left { margin-top:1rem; }
-.landing-fields { display:grid; gap:0; margin:1.5rem 0 0; }
-.landing-fields > div { display:grid; grid-template-columns:6rem minmax(0, 1fr); gap:1rem; padding:.625rem 0;
-  border-bottom:1px solid var(--color-line); }
-.landing-fields dt { font-weight:var(--weight-medium); }
-.landing-fields dd { margin:0; color:var(--color-muted); }
-.landing-audit .ui-code { margin:0; }
-.landing-audit .ui-code pre { font-size:var(--font-size-xs); }
-.landing-open { border-top:1px solid var(--color-line); }
-.landing-cta { max-width:44rem; }
-.landing-footer { border-top:1px solid var(--color-line); color:var(--color-muted); font-size:var(--font-size-sm); }
-.landing-footer-inner { max-width:72rem; margin:0 auto; padding:2rem 1rem; display:flex; flex-wrap:wrap; align-items:center;
-  justify-content:space-between; gap:1rem; }
-.landing-footer-inner p { margin:0; max-width:40rem; }
-.landing-footer-link { color:var(--color-muted); }
-.landing-footer-link:hover { color:var(--color-ink); }
-@media (min-width: 64rem) { .landing-split { grid-template-columns:minmax(0, 1fr) minmax(0, 1.1fr); gap:3rem; } }
-`;
+${PUBLIC_CSS}`;
 
 /**
  * Build flow page, progressive enhancement only: without it every stage is visible and "Refresh" reloads.

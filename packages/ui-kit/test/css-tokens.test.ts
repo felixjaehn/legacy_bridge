@@ -79,11 +79,21 @@ describe('cssTokenFindings', () => {
   });
 
   it('allows display sizes only on the display selectors', () => {
-    expect(DISPLAY_SELECTORS).toEqual(['.ui-hero-title', '.ui-section-title']);
-    expect(cssTokenFindings('@media (min-width: 64rem) { .ui-hero-title { font-size:4.5rem; } }')).toEqual([]);
-    expect(cssTokenFindings('.ui-card-title { font-size:2.5rem; }')).toEqual([
-      '".ui-card-title" uses the display size 2.5rem. Display sizes are only for .ui-hero-title, .ui-section-title; use a var(--font-size-*) token.',
+    expect(DISPLAY_SELECTORS).toEqual([
+      '.ui-hero-title',
+      '.ui-section-title',
+      '.public-hero-title',
+      '.public-statement',
+      '.public-title',
     ]);
+    expect(cssTokenFindings('@media (min-width: 64rem) { .ui-hero-title { font-size:4.5rem; } }')).toEqual([]);
+    expect(cssTokenFindings('.public-statement { font-size:2.25rem; }')).toEqual([]);
+    expect(cssTokenFindings('.ui-card-title { font-size:2.5rem; }')).toEqual([
+      '".ui-card-title" uses the display size 2.5rem. Display sizes are only for .ui-hero-title, .ui-section-title, ' +
+        '.public-hero-title, .public-statement, .public-title; use a var(--font-size-*) token.',
+    ]);
+    // A public class that is not a headline gets no display size either.
+    expect(cssTokenFindings('.public-text { font-size:2.5rem; }')).toHaveLength(1);
   });
 
   it('allows motion only inside prefers-reduced-motion: no-preference', () => {

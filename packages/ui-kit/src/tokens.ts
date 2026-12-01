@@ -160,7 +160,7 @@ export const FONT_SIZE: Readonly<Record<FontSizeName, string>> = {
  * docs/design-system.md show these notes; a test ties them to the selectors that use each step.
  */
 export const FONT_SIZE_USE: Readonly<Record<FontSizeName, string>> = {
-  '3xs': 'labels in the miniature product preview only',
+  '3xs': 'reserved for small print; no screen uses it',
   '2xs': 'navigation counts, user roles, swatch values',
   xs: 'badges, table headers, navigation headings, stat labels, hints, meta text',
   sm: 'buttons, navigation, tabs, secondary text, descriptions',

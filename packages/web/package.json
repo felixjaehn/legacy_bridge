@@ -16,11 +16,12 @@
     "@legacy-bridge/pii-guard": "workspace:*",
     "@legacy-bridge/runtime": "workspace:*",
     "@legacy-bridge/ui-kit": "workspace:*",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.4.0",
     "hono": "^4.13.16"
   },
   "devDependencies": {
     "@hono/node-server": "^2.1.6",
-    "@modelcontextprotocol/client": "^2.4.0",
     "@legacy-bridge/adapters": "workspace:*",
     "@legacy-bridge/sap-mock": "workspace:*"
   }

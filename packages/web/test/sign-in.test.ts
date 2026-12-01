@@ -86,6 +86,21 @@ describe('sign-in screen markup', () => {
     expect(all(side, (e) => e.tag === 'svg' || e.tag === 'ul')).toEqual([]);
   });
 
+  it('is dark like the landing page: a decorative same-origin photo under the scrim beside the form', async () => {
+    const { html } = await signInPage();
+    const side = byClass(parseHtml(html), 'auth-side')[0]!;
+    const photo = byClass(side, 'public-photo')[0]!;
+    const imgs = all(photo, (e) => e.tag === 'img');
+    expect(imgs).toHaveLength(1);
+    const img = imgs[0]!;
+    expect(img.attrs.alt).toBe('');
+    expect(img.attrs.src).toMatch(/^\/assets\/images\/review-1200\.jpg\?v=[0-9a-f]{10}$/);
+    expect([img.attrs.width, img.attrs.height]).toEqual(['1200', '900']);
+    expect(img.attrs.loading).toBeUndefined();
+    // The brand row links home instead of repeating an icon.
+    expect(all(byClass(parseHtml(html), 'auth-brand')[0]!, (e) => e.tag === 'a')[0]!.attrs.href).toBe('/');
+  });
+
   it('has no accessibility findings with dev login, without it and with an error, in audit and dark mode', async () => {
     const pages = [
       (await signInPage()).html,
@@ -101,7 +116,8 @@ describe('sign-in screen markup', () => {
     expect(pages[2]).toContain('Sign-in failed');
     for (const html of pages) {
       expect(checkHtml(html)).toEqual([]);
-      expect(checkHtml(html.replace('data-mode="audit"', 'data-mode="dark"'))).toEqual([]);
+      expect(html).toMatch(/<html lang="en" data-mode="dark">/);
+      expect(checkHtml(html.replace('data-mode="dark"', 'data-mode="audit"'))).toEqual([]);
       expect(html).not.toMatch(/<[a-z][^>]*\sstyle=/i);
     }
   });
@@ -136,7 +152,7 @@ describe('sign-in screen CSS', () => {
       expect(body).not.toMatch(/color-mix|--color-(ok|warn|bad|info|accent)-bg|--color-accent\b/);
       expect(body).not.toMatch(/gradient\(/);
     }
-    expect(rule('.auth-side')).toMatch(/background:var\(--color-panel\)/);
+    expect(rule('.auth-side')).toMatch(/background:var\(--color-canvas\)/);
     expect(CSS).not.toMatch(/\.auth-card|\.auth-person-can/);
   });
 });

@@ -1,152 +1,79 @@
 /** @jsxImportSource hono/jsx */
 /**
- * Public landing page at "/" for visitors who are not signed in. A flat, monochrome page (fixed navigation,
- * left-aligned flat headline, primary call to action, product preview, no gradients) built from the ui-kit
- * marketing components. The template's CDN screenshots are replaced by a static HTML preview of the product rendered
- * on the server: the CSP allows images only from our own origin, and a self-hosted product makes no external requests.
- * Everything shown in the preview is invented demo data.
+ * Public landing page at "/" for visitors who are not signed in. Very dark and quiet: a full-bleed photo with the
+ * promise, a short statement, three photo-led sections (Gatekeeper, Audit log, PII Guard), three numbered steps, the
+ * template message and a plain footer. Photos come from our own origin (`/assets/images/...`, CSP `img-src 'self'`);
+ * text over a photo sits on one flat scrim colour (see public-style.ts). No gradients, no glow, no blur. The page
+ * names no app of its own: the two example apps are described by what they do, not by their names.
  */
-import {
-  Badge,
-  BrandLink,
-  ButtonLink,
-  CodeBlock,
-  FeatureGrid,
-  Hero,
-  Icon,
-  SiteNav,
-  Steps,
-} from '@legacy-bridge/ui-kit';
+import { ButtonLink } from '@legacy-bridge/ui-kit';
+import type { Child } from 'hono/jsx';
+import { imageAttrs, type ImageName } from './images.ts';
 
-const BRAND = { name: 'Legacy Bridge', href: '/' };
-const PROMISE_START = 'Any legacy interface. One command.';
-const PROMISE_END = 'Every call on the record.';
+export const PROMISE = 'Any legacy interface. One command. Every call on the record.';
 
-/** Lines of the invented audit log shown in the preview (hash prefixes only, as on the real auditor view). */
-const PREVIEW_LINES = [
-  { seq: 41, kind: 'intent', who: 'alice via Kiro', what: 'allow · clerks-write', hash: '3f9c2a1b7e04' },
-  { seq: 42, kind: 'approval', who: 'bob', what: 'approved, four eyes', hash: '9a7e51c0d2b8' },
-  { seq: 43, kind: 'outcome', who: 'legacy system', what: 'done · document 0042', hash: 'c51d08e9a3f6' },
-];
-
-/**
- * Miniature of the signed-in product, built from the same classes as the real screens and shown in audit mode inside
- * the dark page. Decorative: hidden from assistive technology, described in one sentence next to it instead.
- */
-function ProductPreview() {
-  return (
-    <>
-      <p class="visually-hidden">
-        Product preview: an approval card for a change to a record in a legacy system, the new IBAN shown only as the
-        placeholder [[IBAN_20c2]], waiting for a second person, next to three hash-chained audit log lines.
-      </p>
-      <div class="landing-preview" data-mode="audit" aria-hidden="true">
-        <div class="lp-sidebar">
-          <span class="lp-brand">
-            <span class="ui-brand-mark">
-              <Icon name="shield-check" size={14} />
-            </span>
-            Legacy Bridge
-          </span>
-          <span class="lp-nav-heading">Workspace</span>
-          <span class="lp-nav">
-            <Icon name="folder-kanban" size={14} /> Projects
-          </span>
-          <span class="lp-nav lp-nav-current">
-            <Icon name="user-check" size={14} /> Approvals <span class="lp-count">2</span>
-          </span>
-          <span class="lp-nav">
-            <Icon name="sparkles" size={14} /> Assistant
-          </span>
-          <span class="lp-nav-heading">Oversight</span>
-          <span class="lp-nav">
-            <Icon name="scroll-text" size={14} /> Audit log
-          </span>
-        </div>
-        <div class="lp-main">
-          <div class="lp-card">
-            <div class="lp-card-head">
-              <span class="lp-eyebrow">Review change</span>
-              <span class="lp-title">records_update_account on the legacy system</span>
-              <span class="badge-row">
-                <span class="ui-badge ui-badge-warn ui-status">
-                  <span class="ui-badge-dot" aria-hidden="true"></span>
-                  pending
-                </span>
-                <span class="ui-badge ui-badge-neutral">0 of 1 approvals</span>
-              </span>
-            </div>
-            <div class="lp-rows">
-              <span class="lp-key">Record id</span>
-              <span class="lp-value">10000001</span>
-              <span class="lp-key">New IBAN</span>
-              <span class="lp-value">
-                <code>[[IBAN_20c2]]</code> <span class="ui-badge ui-badge-info">masked</span>
-              </span>
-              <span class="lp-key">Name</span>
-              <span class="lp-value">
-                <code>[[NAME_7f3a]]</code> <span class="ui-badge ui-badge-info">masked</span>
-              </span>
-              <span class="lp-key">Dry run</span>
-              <span class="lp-value">
-                <span class="ui-badge ui-badge-ok ui-status">
-                  <span class="ui-badge-dot" aria-hidden="true"></span>
-                  match
-                </span>
-              </span>
-            </div>
-            <div class="lp-decision">
-              <span class="lp-note">
-                <Icon name="users" size={14} /> Requested by alice. A different person must decide.
-              </span>
-              <span class="lp-buttons">
-                <span class="ui-button ui-button-approve ui-button-sm">Approve</span>
-                <span class="ui-button ui-button-reject ui-button-sm">Reject</span>
-              </span>
-            </div>
-          </div>
-          <div class="lp-card lp-log">
-            <div class="lp-card-head lp-log-head">
-              <span class="lp-title">Audit log</span>
-              <span class="ui-badge ui-badge-ok">
-                <Icon name="shield-check" size={12} />
-                Chain intact
-              </span>
-            </div>
-            {PREVIEW_LINES.map((l) => (
-              <div class="lp-line">
-                <span class="lp-seq">#{l.seq}</span>
-                <span class="lp-kind">{l.kind}</span>
-                <span class="lp-who">{l.who}</span>
-                <span class="lp-what">{l.what}</span>
-                <code class="lp-hash">{l.hash}…</code>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </>
-  );
+interface Feature {
+  id: string;
+  label: string;
+  title: string;
+  text: Child;
+  photo: [ImageName, ImageName];
+  alt: string;
 }
 
-/** What one audit log entry records, from the audit rules. */
-const ENTRY_FIELDS = [
-  { key: 'Who', value: 'principal as a pseudonym, the agent client and model' },
-  { key: 'What', value: 'tool, system and the hash of the interface description' },
-  { key: 'Why', value: "the agent's stated intent, kept as untrusted data" },
-  { key: 'Decision', value: 'the Cedar policy that allowed or denied the call' },
-  { key: 'Approval', value: 'who approved, when, and the dry-run result' },
-  { key: 'Result', value: 'status, document number and response hash' },
+const FEATURES: Feature[] = [
+  {
+    id: 'gatekeeper',
+    label: 'Gatekeeper',
+    title: 'No write without a second person.',
+    text: 'Default deny with Cedar policies. Every write waits for a different person, who sees the concrete parameters and the dry-run result.',
+    photo: ['vault-1200.jpg', 'vault-720.jpg'],
+    alt: 'A heavy steel vault door, slightly open, set in a concrete wall.',
+  },
+  {
+    id: 'audit',
+    label: 'Audit log',
+    title: 'Two entries for every call, chained by hash.',
+    text: (
+      <>
+        The intent before the call, the outcome after it, SHA-256 chained with a signed daily anchor.{' '}
+        <code>bridge verify</code> names the first changed line.
+      </>
+    ),
+    photo: ['archive-1200.jpg', 'archive-720.jpg'],
+    alt: 'Dim archive shelves with old cloth-bound ledgers and stacks of paper.',
+  },
+  {
+    id: 'privacy',
+    label: 'PII Guard',
+    title: 'The model sees placeholders. People decide.',
+    text: (
+      <>
+        IBANs, names and other personal values reach the model only as placeholders like <code>[[IBAN_20c2]]</code>.
+        Revealing one takes a policy and leaves a record.
+      </>
+    ),
+    photo: ['review-1200.jpg', 'review-720.jpg'],
+    alt: 'A person seen from behind at an old control desk, reading a sheet of paper.',
+  },
 ];
 
-const VERIFY_SAMPLE = `$ bridge verify
-✔ Audit log intact: 43 entries, head c51d08e9a3f6…, 1 anchor(s) valid
+const STEPS = [
+  {
+    title: 'Drop a description',
+    text: (
+      <>
+        OData <code>$metadata</code>, a WSDL, an RFC/BAPI signature or a COBOL copybook becomes typed MCP tools.
+      </>
+    ),
+  },
+  { title: 'Confirm what it does', text: 'Every operation stays critical until a person confirms read or write.' },
+  { title: 'Connect any MCP client', text: 'Start the endpoint and make the first audited tool call.' },
+];
 
-# one line of a copy changed by hand
-$ BRIDGE_HOME=./copy bridge verify
-✖ Audit log BROKEN at entry 2 (line 2): hash does not match entry content (modified)`;
+const PHOTO_SIZES = '(min-width: 64rem) 55vw, 100vw';
 
-export function LandingPage(props: { console: boolean }) {
+export function LandingPage(props: { console: boolean; demo?: boolean }) {
   const start = props.console ? '/login?next=%2Fprojects%2Fnew' : '/login';
   return (
     <html lang="en" data-mode="dark">
@@ -157,150 +84,155 @@ export function LandingPage(props: { console: boolean }) {
           name="description"
           content="Legacy Bridge turns OData, SOAP, RFC/BAPI and COBOL interface descriptions into guarded, audited MCP servers."
         />
-        <title>Legacy Bridge · Any legacy interface. One command. Every call on the record.</title>
+        <title>Legacy Bridge · {PROMISE}</title>
         <link rel="stylesheet" href="/assets/app.css" />
       </head>
-      <body class="landing-body">
+      <body class="public-body">
         <a class="ui-skip" href="#content">
           Skip to content
         </a>
-        <SiteNav
-          brand={BRAND}
-          links={[
-            { label: 'How it works', href: '#how' },
-            { label: 'Security', href: '#security' },
-            { label: 'Audit log', href: '#audit' },
-            { label: 'Open source', href: '#open-source' },
-          ]}
-          signIn={{ label: 'Sign in', href: '/login' }}
-          cta={{ label: 'Start building', href: start }}
-        />
-        <main id="content" class="landing" tabindex={-1}>
-          <Hero
-            title={PROMISE_START}
-            titleAccent={PROMISE_END}
-            text={
-              <>
-                Turn OData <code>$metadata</code>, SOAP WSDL, RFC/BAPI signatures and COBOL copybooks into a guarded MCP
-                server. Every write waits for a second person, and personal data reaches the model only as placeholders.
-              </>
-            }
-            cta={{ label: 'Start building', href: start }}
-            secondary={{ label: 'See the audit log', href: '#audit' }}
-            preview={<ProductPreview />}
-          />
-
-          <Steps
-            id="how"
-            title="How it works"
-            intro="From an interface description to the first audited tool call, without writing an adapter by hand."
-            items={[
-              {
-                title: 'Drop a description',
-                text: 'Upload an OData $metadata file, a WSDL, an RFC/BAPI signature or a COBOL copybook. The generator turns it into typed MCP tools.',
-                meta: 'bridge generate legacy/service.edmx',
-              },
-              {
-                title: 'Review and confirm',
-                text: 'Every operation stays critical until a person confirms read, write or critical, and which fields hold personal data.',
-                meta: 'unconfirmed means critical',
-              },
-              {
-                title: 'Host a guarded endpoint',
-                text: 'Start the endpoint, issue a personal token and connect any MCP client. The stopwatch stops at the first audited call.',
-                meta: '/mcp/<project>',
-              },
-            ]}
-          />
-
-          <FeatureGrid
-            id="security"
-            title="Guarded by default"
-            intro="The agent never talks to the legacy system directly. Every call passes the same checks, in the same order."
-            items={[
-              {
-                title: 'Gatekeeper with Cedar',
-                text: 'Default deny. An agent may only do what a Cedar policy explicitly permits, per tool and per group.',
-              },
-              {
-                title: 'Four-eyes approval',
-                text: 'Every write waits for a different person, who sees the concrete parameters and the dry-run result.',
-              },
-              {
-                title: 'PII Guard',
-                text: 'IBANs, names and other personal values reach the model as session-bound placeholders like [[IBAN_20c2]]. Reveals are recorded.',
-              },
-              {
-                title: 'Hash-chained audit log',
-                text: 'Append-only, SHA-256 chained, with an Ed25519-signed daily anchor. A changed line is found and named.',
-              },
-              {
-                title: 'Data map',
-                text: 'Which tool touches which data category, which fields are sensitive and which policy may show them in clear.',
-              },
-              {
-                title: 'Kill switch',
-                text: 'Block one tool, or all writes at once, while reads keep working. One command, effective immediately.',
-              },
-            ]}
-          />
-
-          <section class="ui-section landing-audit" id="audit" aria-labelledby="audit-title">
-            <div class="landing-split">
-              <div>
-                <Badge tone="accent" icon="scroll-text">
-                  Audit log
-                </Badge>
-                <h2 class="ui-section-title landing-left" id="audit-title">
-                  Every call on the record
-                </h2>
-                <p class="ui-section-intro landing-left">
-                  Two entries per action: the intent before the call and the outcome after it. Personal data is not in
-                  the chain at all: it holds placeholders and keyed fingerprints, and the clear values sit encrypted
-                  next to it, one key per person, so erasure keeps the chain verifiable.
-                </p>
-                <dl class="landing-fields">
-                  {ENTRY_FIELDS.map((f) => (
-                    <div>
-                      <dt>{f.key}</dt>
-                      <dd>{f.value}</dd>
-                    </div>
-                  ))}
-                </dl>
+        <header class="public-nav">
+          <div class="public-nav-inner">
+            <a class="public-brand" href="/">
+              Legacy Bridge
+            </a>
+            <nav aria-label="Site">
+              <ul class="public-nav-links">
+                <li>
+                  <a href="#how">How it works</a>
+                </li>
+                <li>
+                  <a href="#apps">Apps</a>
+                </li>
+                {props.demo ? (
+                  <li>
+                    <a href="/demo">Demo</a>
+                  </li>
+                ) : (
+                  ''
+                )}
+                <li>
+                  <a href="/login">Sign in</a>
+                </li>
+              </ul>
+            </nav>
+          </div>
+        </header>
+        <main id="content" class="public" tabindex={-1}>
+          <section class="public-hero" aria-labelledby="hero-title">
+            <div class="public-photo">
+              <img
+                {...imageAttrs('hero-1600.jpg', 'hero-960.jpg')}
+                sizes="100vw"
+                alt="A dark aisle between rows of mainframe cabinets at night."
+                fetchpriority="high"
+              />
+            </div>
+            <div class="public-hero-inner">
+              <h1 class="public-hero-title" id="hero-title">
+                {PROMISE}
+              </h1>
+              <p class="public-hero-text">
+                Legacy Bridge turns an interface description into a guarded, audited MCP server.
+              </p>
+              <div class="public-actions">
+                {props.demo ? (
+                  <ButtonLink href="/demo" variant="primary" size="lg">
+                    Try the demo
+                  </ButtonLink>
+                ) : (
+                  ''
+                )}
+                <ButtonLink href="/login" variant={props.demo ? 'outline' : 'primary'} size="lg">
+                  Sign in
+                </ButtonLink>
+                <ButtonLink href="#apps" variant="outline" size="lg">
+                  Build your own app
+                </ButtonLink>
               </div>
-              <CodeBlock code={VERIFY_SAMPLE} label="Terminal" />
             </div>
           </section>
 
-          <section class="ui-section landing-open" id="open-source" aria-labelledby="open-source-title">
-            <div class="landing-cta">
-              <h2 class="ui-section-title" id="open-source-title">
-                Open source, on your own servers
-              </h2>
-              <p class="ui-section-intro">
-                Apache-2.0. The bridge runs next to your systems and makes no calls to any cloud service. It brings no
-                model or agent of its own: any MCP client can use it.
-              </p>
-              <div class="ui-hero-actions">
-                <ButtonLink href={start} variant="primary" size="lg" iconRight="arrow-right">
-                  Start building
-                </ButtonLink>
-                <ButtonLink href="/login" variant="outline" size="lg">
-                  Sign in
-                </ButtonLink>
+          <section class="public-statement-section" aria-labelledby="statement">
+            <h2 class="public-statement" id="statement">
+              Old systems still run the business. Agents may use them, with a person in the loop and a record of every
+              call.
+            </h2>
+          </section>
+
+          {FEATURES.map((f, i) => (
+            <section
+              class={i % 2 ? 'public-feature public-feature-flip' : 'public-feature'}
+              id={f.id}
+              aria-labelledby={`${f.id}-title`}
+            >
+              <div class="public-feature-photo">
+                <img {...imageAttrs(...f.photo)} sizes={PHOTO_SIZES} alt={f.alt} loading="lazy" decoding="async" />
               </div>
+              <div class="public-feature-body">
+                <p class="public-label">{f.label}</p>
+                <h2 class="public-title" id={`${f.id}-title`}>
+                  {f.title}
+                </h2>
+                <p class="public-text">{f.text}</p>
+              </div>
+            </section>
+          ))}
+
+          <section class="public-section" id="how" aria-labelledby="how-title">
+            <p class="public-label">How it works</p>
+            <h2 class="public-title" id="how-title">
+              From a description to the first audited call.
+            </h2>
+            <ol class="public-steps">
+              {STEPS.map((s, i) => (
+                <li class="public-step">
+                  <span class="public-step-number" aria-hidden="true">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <h3 class="public-step-title">{s.title}</h3>
+                  <p class="public-step-text">{s.text}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section class="public-section" id="apps" aria-labelledby="apps-title">
+            <p class="public-label">Template</p>
+            <h2 class="public-title" id="apps-title">
+              One template, very different apps.
+            </h2>
+            <p class="public-text">
+              Gatekeeper, Audit log, PII Guard and Data map are the template. Apps use only its public package APIs.
+            </p>
+            <dl class="public-apps">
+              <div>
+                <dt>Purchasing</dt>
+                <dd>Price validities and scales over OData; orders through a BAPI test run, approval and commit.</dd>
+              </div>
+              <div>
+                <dt>Pay data</dt>
+                <dd>
+                  Bank and pay changes in a COBOL copybook, checked by a SOAP verification of the payment receiver.
+                </dd>
+              </div>
+            </dl>
+            <div class="public-actions">
+              <code class="public-command">bridge new app</code>
+              <ButtonLink href={start} variant="primary" size="lg">
+                Start building
+              </ButtonLink>
             </div>
           </section>
         </main>
-        <footer class="landing-footer">
-          <div class="landing-footer-inner">
-            <BrandLink brand={BRAND} />
-            <a class="landing-footer-link" href="/design-system">
-              Design system
+        <footer class="public-footer">
+          <div class="public-footer-inner">
+            <a class="public-brand" href="/">
+              Legacy Bridge
             </a>
             <p>
-              Works with SAP systems; not affiliated with SAP SE. Every name, number and IBAN shown here is invented
-              demo data.
+              Open source under Apache-2.0. Works with SAP systems; not affiliated with SAP SE. Every name and number
+              shown is invented demo data. <a href="/design-system">Design system</a>
             </p>
           </div>
         </footer>

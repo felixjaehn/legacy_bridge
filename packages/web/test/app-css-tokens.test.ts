@@ -36,10 +36,8 @@ describe('APP_CSS is driven by tokens', () => {
         .join(';');
     expect(rule('.auth-person:has(input:checked)')).not.toMatch(/box-shadow/);
     expect(rule('.auth-person:has(input:checked)')).toMatch(/background:var\(--color-neutral-bg\)/);
-    expect(rule('.lp-nav-current')).toMatch(/background:var\(--color-neutral-bg\)/);
-    // Same "you are here" marker as the real sidebar: a 2px ink edge, not a fill alone.
-    expect(rule('.lp-nav')).toMatch(/position:relative/);
-    expect(rule('.lp-nav-current::before')).toMatch(/width:2px/);
-    expect(rule('.lp-nav-current::before')).toMatch(/background:var\(--color-ink\)/);
+    // The public pages are flat too: no shadow and no blur anywhere in their rules.
+    for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+      if (/\.public-|\.auth-side/.test(sel!)) expect(body, sel).not.toMatch(/shadow|filter/);
   });
 });
